@@ -1,4 +1,4 @@
-CREATE PROCEDURE dbo.RestablecerFactura
+﻿CREATE PROCEDURE dbo.RestablecerFactura
     @id_factura   INT,
     @id_empresa   INT,
     @id_usuario   INT,

@@ -134,6 +134,146 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
         return resultado;
     }
 
+    public async Task<ReporteFacturacionConsulta> ObtenerReporteFacturacionAsync(
+        string token,
+        ReporteFacturacionFiltro filtro,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var consulta = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(filtro.Periodo))
+            consulta.Add($"periodo={Uri.EscapeDataString(filtro.Periodo.Trim())}");
+
+        if (!string.IsNullOrWhiteSpace(filtro.TipoFactura))
+            consulta.Add($"tipoFactura={Uri.EscapeDataString(filtro.TipoFactura.Trim())}");
+
+        if (!string.IsNullOrWhiteSpace(filtro.OrdenarPor))
+            consulta.Add($"ordenarPor={Uri.EscapeDataString(filtro.OrdenarPor.Trim())}");
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerReporteFacturacion");
+        var url = consulta.Count == 0
+            ? endpoint
+            : $"{endpoint}?{string.Join("&", consulta)}";
+
+        using var solicitud = new HttpRequestMessage(HttpMethod.Get, url);
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+
+        if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "La sesión no está autorizada para consultar facturas.",
+                null,
+                HttpStatusCode.Unauthorized);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "No tiene permisos para consultar facturas.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        respuesta.EnsureSuccessStatusCode();
+
+        var resultado = await respuesta.Content
+            .ReadFromJsonAsync<ReporteFacturacionConsulta>(Json, ct);
+
+        if (resultado == null)
+        {
+            throw new InvalidOperationException(
+                "La API no devolvió el reporte de facturación.");
+        }
+
+        resultado.Grupos ??= new List<ReporteFacturacionGrupo>();
+        foreach (var grupo in resultado.Grupos)
+            grupo.Facturas ??= new List<ReporteFacturacionLinea>();
+
+        return resultado;
+    }
+
+    public async Task<ReporteFacturacionDetalle> ObtenerDetalleReporteFacturacionAsync(
+        string token,
+        int idFactura,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerReporteFacturacion");
+        using var solicitud = new HttpRequestMessage(HttpMethod.Get, $"{endpoint}/{idFactura}");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.NotFound);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "La sesión no está autorizada para consultar facturas.",
+                null,
+                HttpStatusCode.Unauthorized);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "No tiene permisos para consultar facturas.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        respuesta.EnsureSuccessStatusCode();
+
+        var detalle = await respuesta.Content
+            .ReadFromJsonAsync<ReporteFacturacionDetalle>(Json, ct);
+
+        if (detalle?.Factura == null)
+        {
+            throw new InvalidOperationException(
+                "La API no devolvió el detalle del reporte de facturación.");
+        }
+
+        detalle.NotasCredito ??= new List<ReporteNotaCredito>();
+        return detalle;
+    }
+
     public async Task<FlujoFacturaDetalle> ObtenerFlujoFacturaAsync(
         string token,
         int idFactura,
@@ -397,6 +537,95 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
 
         return await respuesta.Content.ReadFromJsonAsync<FacturaDetalle>(Json, ct)
             ?? throw new InvalidOperationException("La API no devolvió el detalle de la factura.");
+    }
+
+    public Task<FacturaCambioEstadoRespuesta> ConfirmarFacturaAsync(
+        string token,
+        int idFactura,
+        byte[] versionFila,
+        CancellationToken ct)
+    {
+        return CambiarEstadoFacturaAsync(token, idFactura, "confirmar", versionFila, ct);
+    }
+
+    public Task<FacturaCambioEstadoRespuesta> RestablecerFacturaAsync(
+        string token,
+        int idFactura,
+        byte[] versionFila,
+        CancellationToken ct)
+    {
+        return CambiarEstadoFacturaAsync(token, idFactura, "restablecer", versionFila, ct);
+    }
+
+    private async Task<FacturaCambioEstadoRespuesta> CambiarEstadoFacturaAsync(
+        string token,
+        int idFactura,
+        string accion,
+        byte[] versionFila,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerFacturas");
+        using var solicitud = new HttpRequestMessage(
+            HttpMethod.Put,
+            $"{endpoint}/{idFactura}/{accion}");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+        solicitud.Content = JsonContent.Create(
+            new FacturaCambioEstadoRequest { VersionFila = versionFila });
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+
+        if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.NotFound);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Conflict)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.Conflict);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "La sesión no está autorizada para consultar facturas.",
+                null,
+                HttpStatusCode.Unauthorized);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "No tiene permisos para consultar facturas.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        respuesta.EnsureSuccessStatusCode();
+
+        return await respuesta.Content.ReadFromJsonAsync<FacturaCambioEstadoRespuesta>(Json, ct)
+            ?? throw new InvalidOperationException(
+                "La API no devolvió el resultado del cambio de estado.");
     }
 
     private async Task<List<T>> LeerListaAsync<T>(

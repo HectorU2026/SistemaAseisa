@@ -1,4 +1,4 @@
-﻿
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -48,13 +48,23 @@
 
             </a>
 
-            <div class="erp-sidebar-scroll">
+            <div class="erp-sidebar-scroll">                @if(User.IsInRole("Superadministrador")){
+                    <div class="erp-sidebar-caption">PLATAFORMA ASEISA</div><nav class="erp-nav">
+                    <a asp-page="/Plataforma/Index" class="erp-nav-link"><i class="bi bi-grid-1x2"></i><span>Panel principal</span></a>
+                    <a asp-page="/Plataforma/Empresas" class="erp-nav-link"><i class="bi bi-buildings"></i><span>Empresas</span></a>
+                    <a asp-page="/Plataforma/Administradores" class="erp-nav-link"><i class="bi bi-people"></i><span>Administradores</span></a>
+                    <a asp-page="/Plataforma/Bitacora" class="erp-nav-link"><i class="bi bi-journal-text"></i><span>Bitácora de plataforma</span></a>
+                    <a asp-page="/Seguridad/Logout" class="erp-nav-link"><i class="bi bi-box-arrow-right"></i><span>Cerrar sesión</span></a></nav>
+                }else{
 
                 <div class="erp-sidebar-caption">
                     GENERAL
                 </div>
 
-                <nav class="erp-nav">
+                <nav class="erp-nav">                    @if(User.IsInRole("Administrador"))
+                    {
+                        <a asp-page="/Usuarios/Index" class="erp-nav-link"><i class="bi bi-people"></i><span>Usuarios y solicitudes</span></a>
+                    }
 
                     <a asp-page="/Index"
                        class="erp-nav-link"
@@ -156,8 +166,9 @@
 
                 </nav>
 
-            </div>
 
+                }
+            </div>
             <div class="erp-sidebar-bottom">
 
                 <div class="erp-sidebar-profile">

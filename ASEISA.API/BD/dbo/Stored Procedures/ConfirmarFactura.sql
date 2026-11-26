@@ -1,4 +1,4 @@
-CREATE PROCEDURE dbo.ConfirmarFactura
+﻿CREATE PROCEDURE dbo.ConfirmarFactura
     @id_factura          INT,
     @id_empresa          INT,
     @id_usuario          INT,
