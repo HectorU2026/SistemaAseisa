@@ -1,15 +1,14 @@
-using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using System.Text.Json;
 using Web.Helpers;
+using Web.Servicios;
 
 namespace Web.Pages.Reportes
 {
     public class ReporteCuentasPorPagarModel : PageModel
     {
-        private readonly IConfiguracion _configuracion;
+        private readonly ReportesApiService _apiService;
 
         public ReporteCuentaPorPagarResponse Reporte { get; set; } = new();
 
@@ -22,47 +21,74 @@ namespace Web.Pages.Reportes
         [BindProperty(SupportsGet = true)]
         public bool SoloVencidas { get; set; } = false;
 
-        public ReporteCuentasPorPagarModel(IConfiguracion configuracion)
+        [TempData]
+        public string? MensajeError { get; set; }
+
+        public ReporteCuentasPorPagarModel(ReportesApiService apiService)
         {
-            _configuracion = configuracion;
+            _apiService = apiService;
         }
 
-        public async Task OnGetAsync()
+        public async Task<IActionResult> OnGetAsync()
         {
-            var cliente = ObtenerClienteConToken();
-            string endpoint = _configuracion.ObtenerMetodo("ApiEndPoints", "ReporteCuentaPorPagar");
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
 
-            string url = $"{endpoint}?soloVencidas={SoloVencidas}";
-            var respuesta = await cliente.GetAsync(url);
-
-            if (respuesta.IsSuccessStatusCode)
+            try
             {
-                var contenido = await respuesta.Content.ReadAsStringAsync();
-                var opciones = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                Reporte = JsonSerializer.Deserialize<ReporteCuentaPorPagarResponse>(contenido, opciones) ?? new();
+                // Llamada directa, sin trucos raros
+                Reporte = await _apiService.ObtenerCuentasPorPagarAsync(
+                    SoloVencidas, token, HttpContext.RequestAborted);
 
+                // Ordenamiento
                 if (!string.IsNullOrEmpty(OrdenarPor))
-                {
                     Reporte.Proveedores = OrdenarReportes.Ordenar(Reporte.Proveedores, OrdenarPor, Ascendente);
-                }
                 else
-                {
-                    // Por defecto, ordenamos alfabéticamente
                     Reporte.Proveedores = OrdenarReportes.Ordenar(Reporte.Proveedores, "NombreProveedor", true);
-                }
+
+                return Page();
+            }
+            catch (Exception ex) when (ReportesApiService.EsErrorDeCarga(ex, HttpContext.RequestAborted))
+            {
+                MensajeError = "No se pudo cargar el reporte.";
+                Reporte.Resumen.FechaCorte = DateTime.Today; // Para que no salga 01/01/0001
+                return Page();
             }
         }
 
-        private HttpClient ObtenerClienteConToken()
+        public async Task<IActionResult> OnPostExportarExcelAsync()
         {
-            var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
-            if (tokenClaim != null)
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
             {
-                cliente.DefaultRequestHeaders.Authorization =
-                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokenClaim.Value);
+                // 1. Armamos el diccionario con los filtros de ESTE reporte específico
+                var filtros = new Dictionary<string, string>
+                {
+                    { "solo_vencidas", SoloVencidas.ToString().ToLower() }
+                };
+
+                // 2. Llamamos al servicio genérico
+                var archivo = await _apiService.ExportarExcelAsync(
+                    "cuentasporpagar", filtros, token, HttpContext.RequestAborted);
+
+                if (archivo == null) return RedirectToPage("./ReporteCuentasPorPagar");
+
+                return File(archivo.Value.Contenido,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    archivo.Value.NombreArchivo);
             }
-            return cliente;
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./ReporteCuentasPorPagar", new { soloVencidas = SoloVencidas });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Ocurrió un error al generar el archivo Excel.";
+                return RedirectToPage("./ReporteCuentasPorPagar", new { soloVencidas = SoloVencidas });
+            }
         }
     }
 }

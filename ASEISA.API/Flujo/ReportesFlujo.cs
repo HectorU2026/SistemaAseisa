@@ -1,6 +1,7 @@
 ﻿using Abstracciones.Interfaces.DA;
 using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
+using Flujo.Helpers;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -38,6 +39,58 @@ namespace Flujo
             ValidarId(idEmpresa, nameof(idEmpresa));    
             ValidarFechaCorte(request.FechaCorte);
             return await _reportesDA.ObtenerReporteCuentaPorPagar(idEmpresa, request);
+        }
+
+
+        public async Task<byte[]> ExportarExcelAsync(string tipoReporte, int idEmpresa, Dictionary<string, string> filtros)
+        {
+            if (idEmpresa <= 0)
+                throw new ValidationException("El id de la empresa debe ser mayor que cero.");
+
+            string nombreSP;
+            string tituloReporte;
+
+            switch (tipoReporte.ToLower())
+            {
+                case "cuentasporpagar":
+                    nombreSP = "ObtenerReporteCuentasPorPagar";
+                    tituloReporte = "Cuentas por Pagar";
+                    break;
+                // ...
+                default:
+                    throw new ValidationException("El tipo de reporte no es válido.");
+            }
+
+            var parametros = new Dictionary<string, object>
+    {
+        { "id_empresa", idEmpresa }
+    };
+
+            // 1. Agregamos los filtros convirtiendo su valor
+            foreach (var filtro in filtros)
+            {
+                // 2. FILTRO DE SEGURIDAD: Ignoramos la llave "reporte" o cualquier otra que no sea un filtro real
+                if (filtro.Key.Equals("reporte", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                parametros[filtro.Key] = ConvertirValor(filtro.Value);
+            }
+
+            // 3. Aseguramos que el SP reciba la fecha de corte si es obligatoria
+            if (tipoReporte.ToLower() == "cuentasporpagar" && !parametros.ContainsKey("fecha_corte"))
+            {
+                parametros["fecha_corte"] = DateTime.Today;
+            }
+
+            var datos = await _reportesDA.EjecutarSP(nombreSP, parametros);
+
+            if (datos == null || datos.Count == 0)
+                throw new ValidationException("No existen datos para exportar con los filtros seleccionados.");
+
+            string nombreEmpresa = "ASEISA";
+            byte[] excelBytes = ExcelHelper.GenerarExcelGenerico(datos, tituloReporte, nombreEmpresa);
+
+            return excelBytes;
         }
 
 
@@ -84,6 +137,16 @@ namespace Flujo
                 if (fecha.Value.Date > DateTime.Today)
                     throw new ValidationException("La fecha de corte no puede ser posterior a la fecha actual.");
             }
+        }
+
+        private static object ConvertirValor(string valor)
+        {
+            if (string.IsNullOrEmpty(valor)) return null;
+            if (bool.TryParse(valor, out var b)) return b;
+            if (int.TryParse(valor, out var i)) return i;
+            if (decimal.TryParse(valor, out var d)) return d;
+            if (DateTime.TryParse(valor, out var dt)) return dt;
+            return valor; 
         }
 
         #endregion

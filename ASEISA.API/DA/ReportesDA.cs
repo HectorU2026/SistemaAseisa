@@ -122,6 +122,40 @@ namespace DA
 
             return response;
         }
+
+        public async Task<List<Dictionary<string, object>>> EjecutarSP(string nombreSP, Dictionary<string, object> parametros)
+        {
+            try
+            {
+                // 1. Usamos una conexión limpia y local, no el _sqlConnection compartido
+                using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
+
+                var dp = new DynamicParameters();
+                foreach (var kvp in parametros)
+                {
+                    dp.Add(kvp.Key, kvp.Value);
+                }
+
+                var resultado = await conexion.QueryAsync(
+                    nombreSP,
+                    dp,
+                    commandType: CommandType.StoredProcedure);
+
+                var listaDiccionarios = new List<Dictionary<string, object>>();
+                foreach (var fila in resultado)
+                {
+                    var diccionario = (IDictionary<string, object>)fila;
+                    listaDiccionarios.Add(new Dictionary<string, object>(diccionario));
+                }
+
+                return listaDiccionarios;
+            }
+            catch (Exception ex)
+            {
+                // 2. Lanzamos la excepción para que el Controlador la atrape
+                throw new Exception($"Error al ejecutar el SP {nombreSP}: {ex.Message}", ex);
+            }
+        }
     }
 }
     

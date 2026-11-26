@@ -2,6 +2,7 @@
 using Abstracciones.Modelos;
 using Flujo;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace API.Controllers
@@ -65,6 +66,38 @@ namespace API.Controllers
             }
             return Ok(resultado);
         }
+
+
+        [HttpGet("ExportarExcel")]
+        public async Task<IActionResult> ExportarExcel(
+        [FromQuery] string reporte,
+        [FromQuery] Dictionary<string, string> filtros)
+        {
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var idUsuario) || idUsuario <= 0)
+                return Unauthorized();
+
+            var idEmpresa = await _usuarioFlujo.ObtenerEmpresaUsuarioActivo(idUsuario);
+            if (idEmpresa is null or <= 0) return Forbid();
+
+            try
+            {
+                // Pasamos el tipo de reporte, la empresa, y el diccionario de filtros
+                byte[] excelBytes = await _reportesFlujo.ExportarExcelAsync(reporte, idEmpresa.Value, filtros);
+
+                string nombreArchivo = $"{reporte}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+
+                return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "Ocurrió un error al generar el archivo Excel.");
+            }
+        }
+
 
 
         #region "Helpers"
