@@ -8,5 +8,6 @@ namespace Abstracciones.Interfaces.Flujo
     public interface IBodegaFlujo
     {
         Task<int> RegistrarBodega(Bodega bodega);
+        Task<IReadOnlyList<BodegaCatalogoItem>> ObtenerBodegas(int idEmpresa);
     }
 }

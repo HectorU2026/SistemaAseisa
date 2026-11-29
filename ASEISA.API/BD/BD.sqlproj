@@ -121,6 +121,9 @@
     <Build Include="dbo\Stored Procedures\EditarProducto.sql" />
     <Build Include="dbo\Stored Procedures\InhabilitarProducto.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerProductos.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerBodegas.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerEstadosProducto.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerProducto.sql" />
     <Build Include="dbo\Stored Procedures\RegistrarInventarioFisico.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerExistencia.sql" />
     <Build Include="dbo\Stored Procedures\RegistrarIngresoProducto.sql" />
