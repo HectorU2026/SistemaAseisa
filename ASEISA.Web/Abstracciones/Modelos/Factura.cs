@@ -120,3 +120,20 @@ public class FacturaCambioEstadoRespuesta
     public byte[]? VersionFila { get; set; }
     public string? Mensaje { get; set; }
 }
+
+public class FacturaPagoRequest
+{
+    public decimal Monto { get; set; }
+    public string MetodoPago { get; set; } = string.Empty;
+}
+
+public class FacturaPagoRespuesta
+{
+    public string? Mensaje { get; set; }
+    public int? IdFactura { get; set; }
+    public string? NumeroFactura { get; set; }
+    public string? Estado { get; set; }
+    public decimal? SaldoPendiente { get; set; }
+    public int? IdPagoCliente { get; set; }
+    public byte[]? VersionFila { get; set; }
+}
