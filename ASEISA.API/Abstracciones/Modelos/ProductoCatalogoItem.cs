@@ -7,6 +7,7 @@ namespace Abstracciones.Modelos
     public class ProductoCatalogoItem
     {
         public int IdProducto { get; set; }
+        public string Codigo { get; set; } = string.Empty;
         public string Nombre { get; set; }
         public string TipoProducto { get; set; }
         public string PoliticaFacturacion { get; set; }

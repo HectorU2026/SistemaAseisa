@@ -47,14 +47,26 @@
         </div>
         @if (Model.PuedeGestionar)
         {
-            <a class="btn btn-contacto-primary"
-               asp-page="/Inventario/Registrar"
-               asp-route-Nombre="@Model.Nombre"
-               asp-route-Pagina="@Model.Pagina"
-               asp-route-TamanoPagina="@Model.TamanoPagina">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                Nuevo producto
-            </a>
+            <div class="inventario-header-acciones">
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/RegistrarBodega">
+                    <i class="bi bi-building" aria-hidden="true"></i>
+                    Nueva bodega
+                </a>
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/Existencia">
+                    <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+                    Consultar existencia
+                </a>
+                <a class="btn btn-contacto-primary"
+                   asp-page="/Inventario/Registrar"
+                   asp-route-Nombre="@Model.Nombre"
+                   asp-route-Pagina="@Model.Pagina"
+                   asp-route-TamanoPagina="@Model.TamanoPagina">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Nuevo producto
+                </a>
+            </div>
         }
     </div>
 
@@ -157,7 +169,13 @@
                                                 aria-label="Ver información adicional de @producto.Nombre">
                                             <i class="bi bi-chevron-right" aria-hidden="true"></i>
                                         </button>
-                                        <strong>@producto.Nombre</strong>
+                                        <span class="inventario-producto-texto">
+                                            <strong>@producto.Nombre</strong>
+                                            @if (!string.IsNullOrWhiteSpace(producto.Codigo))
+                                            {
+                                                <span class="inventario-producto-codigo">@producto.Codigo</span>
+                                            }
+                                        </span>
                                     </div>
                                 </td>
                                 <td>@PresentarTipo(producto.TipoProducto)</td>

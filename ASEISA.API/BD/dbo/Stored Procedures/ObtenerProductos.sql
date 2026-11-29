@@ -25,6 +25,7 @@ BEGIN
 
     SELECT
         p.id_producto AS IdProducto,
+        p.codigo AS Codigo,
         p.nombre AS Nombre,
         p.tipo_producto AS TipoProducto,
         p.politica_facturacion AS PoliticaFacturacion,
