@@ -11,6 +11,7 @@ public class ProductoFiltro
 public class ProductoCatalogoItem
 {
     public int IdProducto { get; set; }
+    public string Codigo { get; set; } = string.Empty;
     public string Nombre { get; set; } = string.Empty;
     public string TipoProducto { get; set; } = string.Empty;
     public string PoliticaFacturacion { get; set; } = string.Empty;
@@ -110,4 +111,20 @@ public class ProductoEscritura
     public int? IdBodega { get; set; }
     public decimal? Cantidad { get; set; }
     public int? IdEstado { get; set; }
+}
+
+public class BodegaRegistro
+{
+    public string? Codigo { get; set; }
+    public string? Nombre { get; set; }
+    public string? Ubicacion { get; set; }
+    public int IdEstado { get; set; }
+}
+
+public class ExistenciaConsulta
+{
+    public int IdProducto { get; set; }
+    public int IdBodega { get; set; }
+    public decimal CantidadDisponible { get; set; }
+    public decimal CantidadReservada { get; set; }
 }

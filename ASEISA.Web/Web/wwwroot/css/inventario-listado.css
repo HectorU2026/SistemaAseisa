@@ -39,6 +39,19 @@
     font-weight: 700;
 }
 
+.inventario-producto-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.inventario-producto-codigo {
+    color: #8a909e;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
 .inventario-expandir {
     display: inline-flex;
     align-items: center;
@@ -150,5 +163,78 @@
 @media (min-width: 768px) {
     .inventario-listado .table-responsive {
         overflow-x: visible;
+    }
+}
+
+.inventario-listado .inventario-existencia-tabla {
+    table-layout: fixed;
+}
+
+.inventario-listado .inventario-seleccionar,
+.inventario-listado .contactos-table thead th.inventario-seleccionar {
+    width: 56px;
+    padding-left: 6px;
+    padding-right: 6px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.2;
+    font-size: 12px;
+}
+
+.inventario-header-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.inventario-existencia-cantidades {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.inventario-cantidad {
+    padding: 16px;
+    border: 1px solid #edf0f4;
+    border-radius: 12px;
+    background: #fafbfc;
+}
+
+.inventario-cantidad span {
+    display: block;
+    margin-bottom: 4px;
+    color: #8a909e;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.inventario-cantidad strong {
+    color: #202535;
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.inventario-cantidad.reservada strong {
+    color: #535c6c;
+}
+
+.inventario-existencia-cero {
+    margin: 12px 0 0;
+    color: #535c6c;
+    font-size: 13px;
+}
+
+@media (max-width: 767.98px) {
+    .inventario-header-acciones,
+    .inventario-header-acciones .btn {
+        width: 100%;
+    }
+
+    .inventario-existencia-cantidades {
+        grid-template-columns: 1fr;
     }
 }
