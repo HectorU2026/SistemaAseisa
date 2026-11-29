@@ -46,5 +46,43 @@ namespace Web.Pages.Reportes
                 return Page();
             }
         }
+
+        public async Task<IActionResult> OnPostExportarExcelAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                var filtros = new Dictionary<string, string>
+        {
+            { "fecha_corte_1", FechaCorte1.ToString("yyyy-MM-dd") },
+            { "incluir_sin_mov", IncluirSinMovimiento.ToString().ToLower() }
+        };
+
+                if (FechaCorte2.HasValue)
+                    filtros.Add("fecha_corte_2", FechaCorte2.Value.ToString("yyyy-MM-dd"));
+
+                var archivo = await _apiService.ExportarExcelAsync(
+                    "balancegeneral", filtros, token, HttpContext.RequestAborted);
+
+                if (archivo == null)
+                    return RedirectToPage("./BalanceGeneral", new { FechaCorte1, FechaCorte2, IncluirSinMovimiento });
+
+                return File(archivo.Value.Contenido,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    archivo.Value.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./BalanceGeneral", new { FechaCorte1, FechaCorte2, IncluirSinMovimiento });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Ocurrió un error al generar el archivo Excel.";
+                return RedirectToPage("./BalanceGeneral", new { FechaCorte1, FechaCorte2, IncluirSinMovimiento });
+            }
+        }
     }
 }

@@ -6,7 +6,30 @@ namespace Web.Servicios;
 
 public class ReportesApiService(HttpClient cliente, IConfiguration configuracion)
 {
-    // Obtener el reporte de Cuentas por Pagar
+
+    public async Task<FlujoEfectivoResponse> ObtenerFlujoEfectivoAsync(
+    DateTime fechaInicio, DateTime fechaFin, bool incluirPendientes, string token, CancellationToken cancelacion)
+    {
+        string ruta = $"Reportes/ObtenerFlujoEfectivo?fechaInicio={fechaInicio:yyyy-MM-dd}" +
+                      $"&fechaFin={fechaFin:yyyy-MM-dd}&incluirPendientes={incluirPendientes.ToString().ToLower()}";
+
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                throw new InvalidOperationException(error);
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        return await respuesta.Content.ReadFromJsonAsync<FlujoEfectivoResponse>(cancellationToken: cancelacion) ?? new();
+    }
+
+
+
     public async Task<ReporteCuentaPorPagarResponse> ObtenerCuentasPorPagarAsync(
         bool soloVencidas, string token, CancellationToken cancelacion)
     {
@@ -41,14 +64,14 @@ public class ReportesApiService(HttpClient cliente, IConfiguration configuracion
             ?? new BalanceGeneralResponse();
     }
 
-    // Exportar XLS de Reporte
+
     public async Task<(byte[] Contenido, string NombreArchivo)?> ExportarExcelAsync(
         string tipoReporte, Dictionary<string, string> filtros, string token, CancellationToken cancelacion)
     {
         var baseApi = configuracion["ApiEndPoints:UrlBase"]
             ?? throw new InvalidOperationException("No se configuró la URL de la API.");
 
-        // Armamos la URL: ?reporte=cuentasporpagar&soloVencidas=true&idProveedor=1
+
         var query = new List<string> { $"reporte={tipoReporte}" };
         foreach (var filtro in filtros)
         {
@@ -80,7 +103,73 @@ public class ReportesApiService(HttpClient cliente, IConfiguration configuracion
         return (contenido, nombreArchivo);
     }
 
-    // Método base para enviar la petición
+    public async Task<List<DiccionarioVista>> ObtenerDiccionarioAdHocAsync(string token, CancellationToken cancelacion)
+    {
+        var baseApi = configuracion["ApiEndPoints:UrlBase"] ?? throw new InvalidOperationException("Falta URL");
+        var url = $"{baseApi.TrimEnd('/')}/Reportes/Diccionario";
+
+        using var solicitud = new HttpRequestMessage(HttpMethod.Get, url);
+        solicitud.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        using var respuesta = await cliente.SendAsync(solicitud, cancelacion);
+        respuesta.EnsureSuccessStatusCode();
+
+        return await respuesta.Content.ReadFromJsonAsync<List<DiccionarioVista>>(cancellationToken: cancelacion) ?? new();
+    }
+
+    public async Task<List<Dictionary<string, object>>> EjecutarReporteAdHocAsync(
+        AdHocRequest request, string token, CancellationToken cancelacion)
+    {
+        var baseApi = configuracion["ApiEndPoints:UrlBase"] ?? throw new InvalidOperationException("Falta URL");
+        var url = $"{baseApi.TrimEnd('/')}/Reportes/Ejecutar";
+
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, url);
+        solicitud.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        solicitud.Content = JsonContent.Create(request);
+
+        using var respuesta = await cliente.SendAsync(solicitud, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            throw new InvalidOperationException(error);
+        }
+
+        return await respuesta.Content.ReadFromJsonAsync<List<Dictionary<string, object>>>(cancellationToken: cancelacion) ?? new();
+    }
+
+
+    public async Task<(byte[] Contenido, string NombreArchivo)?> ExportarAdHocAsync(
+    AdHocRequest request, string token, CancellationToken cancelacion)
+    {
+        var baseApi = configuracion["ApiEndPoints:UrlBase"]
+            ?? throw new InvalidOperationException("No se configuró la URL de la API.");
+
+        var url = $"{baseApi.TrimEnd('/')}/Reportes/ExportarAdHoc";
+
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, url);
+        solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        solicitud.Content = JsonContent.Create(request);
+
+        using var respuesta = await cliente.SendAsync(solicitud, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            throw new InvalidOperationException(string.IsNullOrEmpty(error)
+                ? "Error al exportar el reporte."
+                : error);
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(cancelacion);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? $"AdHoc_{DateTime.Now:yyyyMMdd}.xlsx";
+
+        return (contenido, nombreArchivo);
+    }
+
+
+
     private async Task<HttpResponseMessage> EnviarAsync(HttpMethod metodo, string ruta,
         string token, CancellationToken cancelacion)
     {

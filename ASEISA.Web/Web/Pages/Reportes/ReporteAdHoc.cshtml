@@ -1,0 +1,186 @@
+﻿@page
+@model Web.Pages.Reportes.ReporteAdHocModel
+@{
+    ViewData["Title"] = "Reporte Ad-Hoc";
+}
+
+<link rel="stylesheet" href="~/css/reporte-adhoc.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+
+<div class="container-fluid mt-4 mb-4" style="max-width: 1600px;">
+
+    <div class="reporte-header mb-4">
+        <div>
+            <h1 class="reporte-title">Constructor de Reportes Ad-Hoc</h1>
+            <p class="reporte-subtitle">Configure sus filtros a la izquierda y visualice los resultados a la derecha</p>
+        </div>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger shadow-sm mb-4">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.MensajeError))
+    {
+        <div class="alert alert-warning shadow-sm mb-4">
+            <i class="bi bi-exclamation-circle-fill me-2"></i> @Model.MensajeError
+        </div>
+    }
+    
+    <div class="adhoc-layout">
+
+        <div class="adhoc-sidebar">
+            <form method="post" id="formEjecutar">
+
+                <h6 class="fw-bold mb-3" style="color: #202535;">Configuración</h6>
+
+                <div class="mb-4">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">Módulo</label>
+                    <select id="selectModulo" class="form-select shadow-sm" onchange="filtrarModulo()">
+                        <option value="">-- Seleccione un módulo --</option>
+                        @foreach (var grupo in Model.Diccionario.GroupBy(x => x.Modulo))
+                        {
+                            <option value="@grupo.Key">@grupo.Key</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">Columnas</label>
+                    <div id="contenedorColumnas" class="adhoc-checkbox-group p-3 bg-light rounded border">
+                        <span class="text-muted small">Seleccione un módulo primero...</span>
+                    </div>
+                </div>
+
+            </form>
+        </div>
+
+        <div class="adhoc-main">
+
+            <div class="d-flex justify-content-between align-items-center p-3 border-bottom flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h6 class="fw-bold mb-0 text-dark">Resultados</h6>
+                    @if (Model.Resultados != null && Model.Resultados.Any())
+                    {
+                        <span class="badge bg-light text-dark border ms-2">@Model.Resultados.Count registros</span>
+                    }
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a href="/Reportes/ReporteAdHoc" class="btn btn-light border shadow-sm fw-semibold d-flex align-items-center gap-1">
+                        <i class="bi bi-eraser"></i> Limpiar
+                    </a>
+
+                    <button type="submit" form="formEjecutar" asp-page-handler="Ejecutar" class="btn-venta-primary shadow-sm d-flex align-items-center gap-1">
+                        <i class="bi bi-play-fill fs-5"></i> Generar Reporte
+                    </button>
+
+                    @if (Model.Resultados != null && Model.Resultados.Any())
+                    {
+                        <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                            <input type="hidden" name="columnasJson"
+                                   value='@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ColumnasSeleccionadasJson))' />
+                            <button type="submit" class="btn btn-success shadow-sm fw-semibold d-flex align-items-center gap-1 text-white">
+                                <i class="bi bi-file-earmark-excel"></i> Exportar
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+
+            <div class="adhoc-table-container">
+                @if (Model.Resultados != null && Model.Resultados.Any())
+                {
+                    <table class="table table-reporte table-hover mb-0">
+                        <thead>
+                            <tr>
+                                @foreach (var col in Model.ColumnasParaMostrar)
+                                {
+                                    <th class="bg-light text-nowrap">@col</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fila in Model.Resultados)
+                            {
+                                <tr>
+                                    @foreach (var col in Model.ColumnasParaMostrar)
+                                    {
+                                        <td class="text-nowrap">@(fila.ContainsKey(col) ? fila[col] : "")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <div class="adhoc-empty-state">
+                        <i class="bi bi-table"></i>
+                        <h5 class="fw-bold">Sin resultados</h5>
+                        <p class="text-center small mb-0">Configure los filtros y haga clic en "Generar Reporte" para ver los datos aquí.</p>
+                    </div>
+                }
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const diccionario = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Diccionario));
+
+        const columnasSeleccionadas = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ColumnasSeleccionadasJson ?? new List<string>()));
+
+        function filtrarModulo() {
+            const moduloSeleccionado = document.getElementById("selectModulo").value;
+            const contenedor = document.getElementById("contenedorColumnas");
+
+            contenedor.innerHTML = "";
+
+            if (!moduloSeleccionado) {
+                contenedor.innerHTML = '<span class="text-muted small">Seleccione un módulo primero...</span>';
+                return;
+            }
+
+            const vistasDelModulo = diccionario.filter(v => v.Modulo === moduloSeleccionado);
+
+            vistasDelModulo.forEach(vista => {
+                if (vistasDelModulo.length > 1) {
+                    const titulo = document.createElement("div");
+                    titulo.className = "adhoc-group-title";
+                    titulo.innerHTML = `<i class="bi bi-table me-1"></i> ${vista.Vista.replace("VW_AdHoc_", "")}`;
+                    contenedor.appendChild(titulo);
+                }
+
+                vista.Columnas.forEach(col => {
+                    const jsonValue = `{"Vista":"${vista.Vista}","Columna":"${col.Columna}"}`;
+                    const isChecked = columnasSeleccionadas.includes(jsonValue) ? "checked" : "";
+
+                    const div = document.createElement("div");
+                    div.className = "form-check";
+                    div.innerHTML = `
+                        <input class="form-check-input" type="checkbox"
+                               name="ColumnasSeleccionadasJson"
+                               value='${jsonValue}'
+                               id="chk_${vista.Vista}_${col.Columna}" ${isChecked} />
+                        <label class="form-check-label" for="chk_${vista.Vista}_${col.Columna}">
+                            ${col.NombreAmigable}
+                        </label>
+                    `;
+                    contenedor.appendChild(div);
+                });
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const selectModulo = document.getElementById("selectModulo");
+            if (selectModulo.value) {
+                filtrarModulo();
+            }
+        });
+    </script>
+}

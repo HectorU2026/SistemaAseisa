@@ -36,7 +36,6 @@ namespace Web.Pages.Reportes
 
             try
             {
-                // Llamada directa, sin trucos raros
                 Reporte = await _apiService.ObtenerCuentasPorPagarAsync(
                     SoloVencidas, token, HttpContext.RequestAborted);
 
@@ -63,13 +62,11 @@ namespace Web.Pages.Reportes
 
             try
             {
-                // 1. Armamos el diccionario con los filtros de ESTE reporte específico
                 var filtros = new Dictionary<string, string>
                 {
                     { "solo_vencidas", SoloVencidas.ToString().ToLower() }
                 };
 
-                // 2. Llamamos al servicio genérico
                 var archivo = await _apiService.ExportarExcelAsync(
                     "cuentasporpagar", filtros, token, HttpContext.RequestAborted);
 
