@@ -106,6 +106,12 @@ public class FacturaCambioEstadoRequest
     public byte[] VersionFila { get; set; } = Array.Empty<byte>();
 }
 
+public class FacturaInactivarRequest
+{
+    public byte[] VersionFila { get; set; } = Array.Empty<byte>();
+    public string MotivoAnulacion { get; set; } = string.Empty;
+}
+
 public class FacturaCambioEstadoRespuesta
 {
     public int? IdFactura { get; set; }
@@ -113,4 +119,49 @@ public class FacturaCambioEstadoRespuesta
     public string? Estado { get; set; }
     public byte[]? VersionFila { get; set; }
     public string? Mensaje { get; set; }
+}
+
+public class FacturaPagoRequest
+{
+    public decimal Monto { get; set; }
+    public string MetodoPago { get; set; } = string.Empty;
+}
+
+public class FacturaPagoRespuesta
+{
+    public string? Mensaje { get; set; }
+    public int? IdFactura { get; set; }
+    public string? NumeroFactura { get; set; }
+    public string? Estado { get; set; }
+    public decimal? SaldoPendiente { get; set; }
+    public int? IdPagoCliente { get; set; }
+    public byte[]? VersionFila { get; set; }
+}
+
+public class FacturaNotaCreditoRequest
+{
+    public string Motivo { get; set; } = string.Empty;
+    public decimal Monto { get; set; }
+    public string? DescripcionAdicional { get; set; }
+}
+
+public class FacturaNotaCreditoRespuesta
+{
+    public string? Mensaje { get; set; }
+    public int? IdNotaCredito { get; set; }
+    public string? NumeroNotaCredito { get; set; }
+    public int? IdFactura { get; set; }
+    public string? NumeroFactura { get; set; }
+    public decimal? Monto { get; set; }
+}
+
+public class FacturaEnvioRespuesta
+{
+    public string? Mensaje { get; set; }
+    public int? IdFactura { get; set; }
+    public string? NumeroFactura { get; set; }
+    public string? CorreoCliente { get; set; }
+    public bool? Reenvio { get; set; }
+    public string? Estado { get; set; }
+    public bool? BitacoraRegistrada { get; set; }
 }
