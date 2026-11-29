@@ -92,7 +92,151 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
         return resultado;
     }
 
+    public Task<IReadOnlyList<BodegaCatalogoItem>> ObtenerBodegasAsync(
+        string token, CancellationToken ct) =>
+        ObtenerListaAsync<BodegaCatalogoItem>(
+            token, "ObtenerBodegas", "No se pudieron consultar las bodegas.", ct);
+
+    public Task<IReadOnlyList<EstadoProductoItem>> ObtenerEstadosAsync(
+        string token, CancellationToken ct) =>
+        ObtenerListaAsync<EstadoProductoItem>(
+            token, "ObtenerEstadosProducto", "No se pudieron consultar los estados.", ct);
+
+    public Task<IReadOnlyList<CuentaProductoItem>> ObtenerCuentasAsync(
+        string token, CancellationToken ct) =>
+        ObtenerListaAsync<CuentaProductoItem>(
+            token, "ObtenerCuentasProducto", "No se pudieron consultar las cuentas.", ct);
+
+    public async Task<ProductoDetalle> ObtenerProductoAsync(
+        string token, int idProducto, CancellationToken ct)
+    {
+        ValidarToken(token);
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerProducto");
+        using var solicitud = Crear(HttpMethod.Get, $"{endpoint}/{idProducto}", token);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorAsync(respuesta, "No se pudo consultar el producto.", ct);
+
+        var producto = await respuesta.Content.ReadFromJsonAsync<ProductoDetalle>(Json, ct);
+        if (producto == null)
+        {
+            throw new InvalidOperationException("La API no devolvió el producto.");
+        }
+
+        producto.Existencias ??= new List<ProductoExistenciaDetalle>();
+        return producto;
+    }
+
+    public Task<string> RegistrarProductoAsync(
+        string token, ProductoEscritura producto, CancellationToken ct) =>
+        EnviarEscrituraAsync(token, HttpMethod.Post, "RegistrarProducto", producto, ct);
+
+    public Task<string> EditarProductoAsync(
+        string token, ProductoEscritura producto, CancellationToken ct) =>
+        EnviarEscrituraAsync(token, HttpMethod.Post, "EditarProducto", producto, ct);
+
+    public Task<string> InhabilitarProductoAsync(
+        string token, int idProducto, CancellationToken ct) =>
+        EnviarEscrituraAsync(
+            token,
+            HttpMethod.Post,
+            "InhabilitarProducto",
+            new { idProducto },
+            ct);
+
     public static bool EsErrorDeCarga(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException or JsonException or InvalidOperationException
         || (ex is OperationCanceledException && !ct.IsCancellationRequested);
+
+    private async Task<IReadOnlyList<T>> ObtenerListaAsync<T>(
+        string token,
+        string metodo,
+        string mensajePredeterminado,
+        CancellationToken ct)
+    {
+        ValidarToken(token);
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", metodo);
+        using var solicitud = Crear(HttpMethod.Get, endpoint, token);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorAsync(respuesta, mensajePredeterminado, ct);
+
+        var lista = await respuesta.Content.ReadFromJsonAsync<List<T>>(Json, ct);
+        return lista ?? new List<T>();
+    }
+
+    private async Task<string> EnviarEscrituraAsync(
+        string token,
+        HttpMethod metodoHttp,
+        string metodo,
+        object cuerpo,
+        CancellationToken ct)
+    {
+        ValidarToken(token);
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", metodo);
+        using var solicitud = Crear(metodoHttp, endpoint, token);
+        solicitud.Content = JsonContent.Create(cuerpo, options: JsonEscritura);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorAsync(respuesta, "No se pudo completar la operación.", ct);
+        return await LeerTextoAsync(respuesta, ct);
+    }
+
+    private static void ValidarToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+    }
+
+    private static HttpRequestMessage Crear(HttpMethod metodo, string? ruta, string token)
+    {
+        var solicitud = new HttpRequestMessage(metodo, ruta);
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+        return solicitud;
+    }
+
+    private static async Task LanzarSiErrorAsync(
+        HttpResponseMessage respuesta,
+        string mensajePredeterminado,
+        CancellationToken ct)
+    {
+        if (respuesta.IsSuccessStatusCode)
+            return;
+
+        var texto = await LeerTextoAsync(respuesta, ct);
+        var mensaje = string.IsNullOrWhiteSpace(texto) ? mensajePredeterminado : texto;
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+            mensaje = "La sesión no está autorizada para esta operación.";
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+            mensaje = "No tiene permisos para esta operación.";
+
+        throw new HttpRequestException(mensaje, null, respuesta.StatusCode);
+    }
+
+    private static async Task<string> LeerTextoAsync(
+        HttpResponseMessage respuesta, CancellationToken ct)
+    {
+        var texto = (await respuesta.Content.ReadAsStringAsync(ct)).Trim();
+        if (texto.Length >= 2 && texto[0] == '"' && texto[^1] == '"')
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<string>(texto) ?? texto;
+            }
+            catch (JsonException)
+            {
+                return texto.Trim('"');
+            }
+        }
+
+        return texto;
+    }
+
+    private static readonly JsonSerializerOptions JsonEscritura = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
 }

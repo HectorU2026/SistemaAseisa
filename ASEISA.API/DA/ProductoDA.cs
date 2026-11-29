@@ -1,3 +1,4 @@
+using System.Data;
 using Abstracciones.Interfaces.DA;
 using Abstracciones.Modelos;
 using Dapper;
@@ -112,6 +113,48 @@ namespace DA
                 Total = total,
                 Items = items
             };
+        }
+
+        public async Task<IReadOnlyList<EstadoProductoItem>> ObtenerEstadosProducto()
+        {
+            var estados = await _sqlConnection.QueryAsync<EstadoProductoItem>(
+                "ObtenerEstadosProducto",
+                commandType: CommandType.StoredProcedure);
+
+            return estados.ToList();
+        }
+
+        public async Task<IReadOnlyList<CuentaContableResponse>> ObtenerCuentasProducto(int idEmpresa)
+        {
+            var cuentas = await _sqlConnection.QueryAsync<CuentaContableResponse>(
+                "dbo.ObtenerCuentasContables",
+                new { id_empresa = idEmpresa },
+                commandType: CommandType.StoredProcedure);
+
+            return cuentas.ToList();
+        }
+
+        public async Task<ProductoDetalle?> ObtenerProducto(int idProducto, int idEmpresa)
+        {
+            using var resultado = await _sqlConnection.QueryMultipleAsync(
+                "ObtenerProducto",
+                new
+                {
+                    id_producto = idProducto,
+                    id_empresa = idEmpresa
+                },
+                commandType: CommandType.StoredProcedure);
+
+            var producto = await resultado.ReadFirstOrDefaultAsync<ProductoDetalle>();
+            var existencias = (await resultado.ReadAsync<ProductoExistenciaDetalle>()).ToList();
+
+            if (producto == null)
+            {
+                return null;
+            }
+
+            producto.Existencias = existencias;
+            return producto;
         }
     }
 }

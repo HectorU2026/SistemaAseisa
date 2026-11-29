@@ -1,3 +1,4 @@
+using System.Data;
 using Abstracciones.Interfaces.DA;
 using Abstracciones.Modelos;
 using Dapper;
@@ -31,6 +32,16 @@ namespace DA
                 });
 
             return resultado.FirstOrDefault();
+        }
+
+        public async Task<IReadOnlyList<BodegaCatalogoItem>> ObtenerBodegas(int idEmpresa)
+        {
+            var bodegas = await _sqlConnection.QueryAsync<BodegaCatalogoItem>(
+                "ObtenerBodegas",
+                new { id_empresa = idEmpresa },
+                commandType: CommandType.StoredProcedure);
+
+            return bodegas.ToList();
         }
     }
 }
