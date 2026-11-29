@@ -28,6 +28,7 @@
         && esContador
         && (string.Equals(factura.Estado, "Emitida", StringComparison.Ordinal)
             || string.Equals(factura.Estado, "Pagada", StringComparison.Ordinal));
+    var puedeDocumento = puedeRegistrarNota;
     var totalNota = factura?.Total.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
         ?? "0.00";
     var versionFila = factura?.VersionFila is { Length: 8 }
@@ -47,6 +48,12 @@
             </div>
             <h1>@(factura?.NumeroFactura ?? "Detalle de factura")</h1>
             <p>Consulte la información de la factura de su empresa.</p>
+            @if (puedeDocumento)
+            {
+                <p class="text-muted small mb-0">
+                    El XML descargado es un documento interno de ASEISA y no es un comprobante oficial de Hacienda.
+                </p>
+            }
         </div>
         <div class="d-flex flex-wrap gap-2">
             @if (puedeConfirmar)
@@ -101,6 +108,25 @@
                         data-bs-toggle="modal"
                         data-bs-target="#modalRegistrarNotaCredito">
                     Registrar nota de crédito
+                </button>
+            }
+            @if (puedeDocumento && factura is not null)
+            {
+                <a class="btn btn-contacto-outline"
+                   asp-page-handler="DescargarPdf"
+                   asp-route-idFactura="@factura.IdFactura">
+                    Descargar PDF
+                </a>
+                <a class="btn btn-contacto-outline"
+                   asp-page-handler="DescargarXml"
+                   asp-route-idFactura="@factura.IdFactura">
+                    Descargar XML
+                </a>
+                <button type="button"
+                        class="btn btn-contacto-outline"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalEnviarFactura">
+                    Enviar factura
                 </button>
             }
             <a asp-page="/Facturacion/Listado" class="btn btn-contacto-outline">
@@ -964,6 +990,75 @@
                     marcar(motivo, errorMotivo, "");
                     marcar(monto, errorMonto, "");
                     marcar(descripcion, errorDescripcion, "");
+                    enviando = false;
+                    if (boton)
+                        boton.disabled = false;
+                });
+            }
+        })();
+    </script>
+}
+
+@if (puedeDocumento && factura is not null)
+{
+    <div class="modal fade"
+         id="modalEnviarFactura"
+         tabindex="-1"
+         aria-labelledby="modalEnviarFacturaTitulo"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content contacto-modal">
+                <div class="modal-body text-center">
+                    <div class="contacto-modal-icono activar">
+                        <i class="bi bi-envelope" aria-hidden="true"></i>
+                    </div>
+                    <h3 id="modalEnviarFacturaTitulo">Enviar factura</h3>
+                    <p class="contacto-modal-descripcion">
+                        Se enviará el PDF de <strong>@factura.NumeroFactura</strong>
+                        a <strong>@(string.IsNullOrWhiteSpace(factura.CorreoCliente) ? "sin correo registrado" : factura.CorreoCliente)</strong>.
+                        El destinatario no se puede modificar.
+                    </p>
+                    <form method="post" asp-page-handler="EnviarFactura" data-enviar-factura>
+                        <div class="contacto-modal-acciones">
+                            <button type="button"
+                                    class="btn btn-contacto-outline"
+                                    data-bs-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="btn btn-contacto-confirmar activar">
+                                Enviar factura
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var formulario = document.querySelector("[data-enviar-factura]");
+            if (!formulario)
+                return;
+
+            var boton = formulario.querySelector("[type='submit']");
+            var enviando = false;
+
+            formulario.addEventListener("submit", function (evento) {
+                if (enviando) {
+                    evento.preventDefault();
+                    return;
+                }
+
+                enviando = true;
+                window.setTimeout(function () {
+                    if (boton)
+                        boton.disabled = true;
+                }, 0);
+            });
+
+            var modal = document.getElementById("modalEnviarFactura");
+            if (modal) {
+                modal.addEventListener("hidden.bs.modal", function () {
                     enviando = false;
                     if (boton)
                         boton.disabled = false;

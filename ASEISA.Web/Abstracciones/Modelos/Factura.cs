@@ -154,3 +154,14 @@ public class FacturaNotaCreditoRespuesta
     public string? NumeroFactura { get; set; }
     public decimal? Monto { get; set; }
 }
+
+public class FacturaEnvioRespuesta
+{
+    public string? Mensaje { get; set; }
+    public int? IdFactura { get; set; }
+    public string? NumeroFactura { get; set; }
+    public string? CorreoCliente { get; set; }
+    public bool? Reenvio { get; set; }
+    public string? Estado { get; set; }
+    public bool? BitacoraRegistrada { get; set; }
+}
