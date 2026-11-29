@@ -18,6 +18,12 @@
     var puedeReactivar = factura is not null
         && esContador
         && string.Equals(factura.Estado, "Inactiva", StringComparison.Ordinal);
+    var puedeRegistrarPago = factura is not null
+        && esContador
+        && string.Equals(factura.Estado, "Emitida", StringComparison.Ordinal)
+        && factura.SaldoPendiente > 0;
+    var saldoPago = factura?.SaldoPendiente.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+        ?? "0.00";
     var versionFila = factura?.VersionFila is { Length: 8 }
         ? Convert.ToBase64String(factura.VersionFila)
         : string.Empty;
@@ -71,6 +77,15 @@
                         data-bs-toggle="modal"
                         data-bs-target="#modalReactivarFactura">
                     Reactivar factura
+                </button>
+            }
+            @if (puedeRegistrarPago)
+            {
+                <button type="button"
+                        class="btn btn-contacto-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalRegistrarPago">
+                    Registrar pago
                 </button>
             }
             <a asp-page="/Facturacion/Listado" class="btn btn-contacto-outline">
@@ -521,5 +536,198 @@
                 }, 0);
             });
         });
+    </script>
+}
+
+@if (puedeRegistrarPago && factura is not null)
+{
+    <div class="modal fade"
+         id="modalRegistrarPago"
+         tabindex="-1"
+         aria-labelledby="modalRegistrarPagoTitulo"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content contacto-modal">
+                <div class="modal-body">
+                    <div class="text-center">
+                        <div class="contacto-modal-icono activar">
+                            <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                        </div>
+                        <h3 id="modalRegistrarPagoTitulo">Registrar pago</h3>
+                        <p class="contacto-modal-descripcion">
+                            El abono se registra en la moneda de la factura, sin conversión.
+                        </p>
+                    </div>
+                    <div class="row g-2 text-start mb-3">
+                        <div class="col-12">
+                            <span class="text-muted small d-block">Número de factura</span>
+                            <strong>@factura.NumeroFactura</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted small d-block">Moneda</span>
+                            <strong>@(string.IsNullOrWhiteSpace(factura.Moneda) ? "—" : factura.Moneda)</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted small d-block">Saldo pendiente</span>
+                            <strong>@factura.SaldoPendiente.ToString("N2")</strong>
+                        </div>
+                    </div>
+                    <form method="post"
+                          asp-page-handler="RegistrarPago"
+                          data-registrar-pago
+                          data-saldo="@saldoPago">
+                        <div class="text-start mb-3">
+                            <label class="form-label" for="montoPago">Monto del pago</label>
+                            <input id="montoPago"
+                                   name="monto"
+                                   class="form-control"
+                                   type="text"
+                                   inputmode="decimal"
+                                   autocomplete="off"
+                                   required
+                                   aria-describedby="montoPagoError" />
+                            <div id="montoPagoError" class="invalid-feedback"></div>
+                        </div>
+                        <div class="text-start mb-3">
+                            <label class="form-label" for="metodoPago">Método de pago</label>
+                            <input id="metodoPago"
+                                   name="metodoPago"
+                                   class="form-control"
+                                   type="text"
+                                   maxlength="50"
+                                   autocomplete="off"
+                                   required
+                                   aria-describedby="metodoPagoError metodoPagoConteo" />
+                            <div id="metodoPagoError" class="invalid-feedback">
+                                Por favor, rellene los campos obligatorios
+                            </div>
+                            <div id="metodoPagoConteo" class="form-text text-end">0/50</div>
+                        </div>
+                        <div class="contacto-modal-acciones">
+                            <button type="button"
+                                    class="btn btn-contacto-outline"
+                                    data-bs-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="btn btn-contacto-confirmar activar">
+                                Registrar pago
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var formulario = document.querySelector("[data-registrar-pago]");
+            if (!formulario)
+                return;
+
+            var monto = document.getElementById("montoPago");
+            var metodo = document.getElementById("metodoPago");
+            var errorMonto = document.getElementById("montoPagoError");
+            var errorMetodo = document.getElementById("metodoPagoError");
+            var conteo = document.getElementById("metodoPagoConteo");
+            var boton = formulario.querySelector("[type='submit']");
+            var enviando = false;
+            var mensajeObligatorio = "Por favor, rellene los campos obligatorios";
+            var mensajeSaldo = "El monto no puede ser mayor al saldo pendiente";
+            var maximo = 9999999999999999.99;
+
+            var centavos = function (texto) {
+                var valor = texto.trim();
+                if (!/^\d{1,16}(\.\d{1,2})?$/.test(valor))
+                    return null;
+
+                var partes = valor.split(".");
+                var enteros = partes[0].replace(/^0+(?=\d)/, "");
+                var decimales = (partes[1] || "").padEnd(2, "0");
+                var monto = Number(enteros + "." + decimales);
+                if (!Number.isFinite(monto) || monto < 0.01 || monto > maximo)
+                    return null;
+
+                return (BigInt(enteros) * 100n) + BigInt(decimales);
+            };
+
+            var marcar = function (campo, error, mensaje) {
+                var visible = mensaje.length > 0;
+                campo.classList.toggle("is-invalid", visible);
+                campo.setAttribute("aria-invalid", visible ? "true" : "false");
+                if (error) {
+                    error.textContent = mensaje;
+                    error.classList.toggle("d-block", visible);
+                }
+            };
+
+            var validarMonto = function () {
+                var valor = centavos(monto.value);
+                if (valor === null)
+                    return mensajeObligatorio;
+
+                var saldo = centavos(formulario.getAttribute("data-saldo") || "");
+                if (saldo !== null && valor > saldo)
+                    return mensajeSaldo;
+
+                return "";
+            };
+
+            var validarMetodo = function () {
+                var texto = metodo.value.trim();
+                if (texto.length === 0 || texto.length > 50)
+                    return mensajeObligatorio;
+
+                return "";
+            };
+
+            metodo.addEventListener("input", function () {
+                conteo.textContent = metodo.value.length + "/50";
+                if (validarMetodo().length === 0)
+                    marcar(metodo, errorMetodo, "");
+            });
+
+            monto.addEventListener("input", function () {
+                if (validarMonto().length === 0)
+                    marcar(monto, errorMonto, "");
+            });
+
+            formulario.addEventListener("submit", function (evento) {
+                if (enviando) {
+                    evento.preventDefault();
+                    return;
+                }
+
+                var falloMonto = validarMonto();
+                var falloMetodo = validarMetodo();
+                marcar(monto, errorMonto, falloMonto);
+                marcar(metodo, errorMetodo, falloMetodo);
+
+                if (falloMonto.length > 0 || falloMetodo.length > 0) {
+                    evento.preventDefault();
+                    (falloMonto.length > 0 ? monto : metodo).focus();
+                    return;
+                }
+
+                enviando = true;
+                window.setTimeout(function () {
+                    if (boton)
+                        boton.disabled = true;
+                }, 0);
+            });
+
+            var modal = document.getElementById("modalRegistrarPago");
+            if (modal) {
+                modal.addEventListener("hidden.bs.modal", function () {
+                    monto.value = "";
+                    metodo.value = "";
+                    conteo.textContent = "0/50";
+                    marcar(monto, errorMonto, "");
+                    marcar(metodo, errorMetodo, "");
+                    enviando = false;
+                    if (boton)
+                        boton.disabled = false;
+                });
+            }
+        })();
     </script>
 }
