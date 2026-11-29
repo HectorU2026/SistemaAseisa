@@ -11,5 +11,8 @@ namespace Abstracciones.Interfaces.Flujo
         Task<int> EditarProducto(Producto producto, int idEmpresa);
         Task<int> InhabilitarProducto(ProductoInhabilitar producto, int idEmpresa);
         Task<ProductoCatalogoRespuesta> ObtenerProductos(ProductoFiltro filtro);
+        Task<IReadOnlyList<EstadoProductoItem>?> ObtenerEstadosProducto();
+        Task<IReadOnlyList<CuentaContableResponse>> ObtenerCuentasProducto(int idEmpresa);
+        Task<ProductoDetalle?> ObtenerProducto(int idProducto, int idEmpresa);
     }
 }

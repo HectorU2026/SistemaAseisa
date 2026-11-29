@@ -1,0 +1,34 @@
+@page
+@model Web.Pages.Inventario.RegistrarModel
+
+@{
+    ViewData["Title"] = "Registrar producto";
+}
+
+<link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/producto-formulario.css" asp-append-version="true" />
+
+<div class="contactos-page">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb">
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
+                <span>Operaciones / Inventario</span>
+            </div>
+            <h1>Nuevo producto</h1>
+            <p>Registre un producto de su empresa.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeError
+        </div>
+    }
+
+    <section class="contactos-panel producto-formulario-panel">
+        <partial name="_FormularioProducto" model="Model" />
+    </section>
+</div>
