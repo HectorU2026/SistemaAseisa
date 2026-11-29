@@ -24,6 +24,12 @@
         && factura.SaldoPendiente > 0;
     var saldoPago = factura?.SaldoPendiente.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
         ?? "0.00";
+    var puedeRegistrarNota = factura is not null
+        && esContador
+        && (string.Equals(factura.Estado, "Emitida", StringComparison.Ordinal)
+            || string.Equals(factura.Estado, "Pagada", StringComparison.Ordinal));
+    var totalNota = factura?.Total.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+        ?? "0.00";
     var versionFila = factura?.VersionFila is { Length: 8 }
         ? Convert.ToBase64String(factura.VersionFila)
         : string.Empty;
@@ -86,6 +92,15 @@
                         data-bs-toggle="modal"
                         data-bs-target="#modalRegistrarPago">
                     Registrar pago
+                </button>
+            }
+            @if (puedeRegistrarNota)
+            {
+                <button type="button"
+                        class="btn btn-contacto-outline"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalRegistrarNotaCredito">
+                    Registrar nota de crédito
                 </button>
             }
             <a asp-page="/Facturacion/Listado" class="btn btn-contacto-outline">
@@ -723,6 +738,232 @@
                     conteo.textContent = "0/50";
                     marcar(monto, errorMonto, "");
                     marcar(metodo, errorMetodo, "");
+                    enviando = false;
+                    if (boton)
+                        boton.disabled = false;
+                });
+            }
+        })();
+    </script>
+}
+
+@if (puedeRegistrarNota && factura is not null)
+{
+    <div class="modal fade"
+         id="modalRegistrarNotaCredito"
+         tabindex="-1"
+         aria-labelledby="modalRegistrarNotaCreditoTitulo"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content contacto-modal">
+                <div class="modal-body">
+                    <div class="text-center">
+                        <div class="contacto-modal-icono desactivar">
+                            <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                        </div>
+                        <h3 id="modalRegistrarNotaCreditoTitulo">Registrar nota de crédito</h3>
+                        <p class="contacto-modal-descripcion">
+                            La nota no modifica el saldo ni el estado de la factura.
+                        </p>
+                    </div>
+                    <div class="row g-2 text-start mb-3">
+                        <div class="col-12">
+                            <span class="text-muted small d-block">Número de factura</span>
+                            <strong>@factura.NumeroFactura</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted small d-block">Moneda</span>
+                            <strong>@(string.IsNullOrWhiteSpace(factura.Moneda) ? "—" : factura.Moneda)</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted small d-block">Total</span>
+                            <strong>@factura.Total.ToString("N2")</strong>
+                        </div>
+                    </div>
+                    <form method="post"
+                          asp-page-handler="RegistrarNotaCredito"
+                          data-registrar-nota
+                          data-total="@totalNota">
+                        <div class="text-start mb-3">
+                            <label class="form-label" for="motivoNotaCredito">Motivo</label>
+                            <textarea id="motivoNotaCredito"
+                                      name="motivo"
+                                      class="form-control"
+                                      maxlength="500"
+                                      rows="3"
+                                      required
+                                      aria-describedby="motivoNotaCreditoError motivoNotaCreditoConteo"></textarea>
+                            <div id="motivoNotaCreditoError" class="invalid-feedback">
+                                Por favor, rellene los campos obligatorios
+                            </div>
+                            <div id="motivoNotaCreditoConteo" class="form-text text-end">0/500</div>
+                        </div>
+                        <div class="text-start mb-3">
+                            <label class="form-label" for="montoNotaCredito">Monto</label>
+                            <input id="montoNotaCredito"
+                                   name="monto"
+                                   class="form-control"
+                                   type="text"
+                                   inputmode="decimal"
+                                   autocomplete="off"
+                                   required
+                                   aria-describedby="montoNotaCreditoError" />
+                            <div id="montoNotaCreditoError" class="invalid-feedback"></div>
+                        </div>
+                        <div class="text-start mb-3">
+                            <label class="form-label" for="descripcionNotaCredito">Descripción adicional</label>
+                            <textarea id="descripcionNotaCredito"
+                                      name="descripcionAdicional"
+                                      class="form-control"
+                                      maxlength="500"
+                                      rows="2"
+                                      aria-describedby="descripcionNotaCreditoError descripcionNotaCreditoConteo"></textarea>
+                            <div id="descripcionNotaCreditoError" class="invalid-feedback">
+                                Por favor, rellene los campos obligatorios
+                            </div>
+                            <div id="descripcionNotaCreditoConteo" class="form-text text-end">0/500</div>
+                        </div>
+                        <div class="contacto-modal-acciones">
+                            <button type="button"
+                                    class="btn btn-contacto-outline"
+                                    data-bs-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="btn btn-contacto-confirmar desactivar">
+                                Registrar nota de crédito
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var formulario = document.querySelector("[data-registrar-nota]");
+            if (!formulario)
+                return;
+
+            var motivo = document.getElementById("motivoNotaCredito");
+            var monto = document.getElementById("montoNotaCredito");
+            var descripcion = document.getElementById("descripcionNotaCredito");
+            var errorMotivo = document.getElementById("motivoNotaCreditoError");
+            var errorMonto = document.getElementById("montoNotaCreditoError");
+            var errorDescripcion = document.getElementById("descripcionNotaCreditoError");
+            var conteoMotivo = document.getElementById("motivoNotaCreditoConteo");
+            var conteoDescripcion = document.getElementById("descripcionNotaCreditoConteo");
+            var boton = formulario.querySelector("[type='submit']");
+            var enviando = false;
+            var mensajeObligatorio = "Por favor, rellene los campos obligatorios";
+            var mensajeTotal = "La suma de notas de crédito no puede superar el total de la factura";
+            var maximo = 9999999999999999.99;
+
+            var centavos = function (texto) {
+                var valor = texto.trim();
+                if (!/^\d{1,16}(\.\d{1,2})?$/.test(valor))
+                    return null;
+
+                var partes = valor.split(".");
+                var enteros = partes[0].replace(/^0+(?=\d)/, "");
+                var decimales = (partes[1] || "").padEnd(2, "0");
+                var numero = Number(enteros + "." + decimales);
+                if (!Number.isFinite(numero) || numero < 0.01 || numero > maximo)
+                    return null;
+
+                return (BigInt(enteros) * 100n) + BigInt(decimales);
+            };
+
+            var marcar = function (campo, error, mensaje) {
+                var visible = mensaje.length > 0;
+                campo.classList.toggle("is-invalid", visible);
+                campo.setAttribute("aria-invalid", visible ? "true" : "false");
+                if (error) {
+                    error.textContent = mensaje;
+                    error.classList.toggle("d-block", visible);
+                }
+            };
+
+            var validarMotivo = function () {
+                var texto = motivo.value.trim();
+                if (texto.length === 0 || texto.length > 500)
+                    return mensajeObligatorio;
+
+                return "";
+            };
+
+            var validarMonto = function () {
+                var valor = centavos(monto.value);
+                if (valor === null)
+                    return mensajeObligatorio;
+
+                var total = centavos(formulario.getAttribute("data-total") || "");
+                if (total !== null && valor > total)
+                    return mensajeTotal;
+
+                return "";
+            };
+
+            var validarDescripcion = function () {
+                if (descripcion.value.trim().length > 500)
+                    return mensajeObligatorio;
+
+                return "";
+            };
+
+            motivo.addEventListener("input", function () {
+                conteoMotivo.textContent = motivo.value.length + "/500";
+                if (validarMotivo().length === 0)
+                    marcar(motivo, errorMotivo, "");
+            });
+
+            monto.addEventListener("input", function () {
+                if (validarMonto().length === 0)
+                    marcar(monto, errorMonto, "");
+            });
+
+            descripcion.addEventListener("input", function () {
+                conteoDescripcion.textContent = descripcion.value.length + "/500";
+                if (validarDescripcion().length === 0)
+                    marcar(descripcion, errorDescripcion, "");
+            });
+
+            formulario.addEventListener("submit", function (evento) {
+                if (enviando) {
+                    evento.preventDefault();
+                    return;
+                }
+
+                var falloMotivo = validarMotivo();
+                var falloMonto = validarMonto();
+                var falloDescripcion = validarDescripcion();
+                marcar(motivo, errorMotivo, falloMotivo);
+                marcar(monto, errorMonto, falloMonto);
+                marcar(descripcion, errorDescripcion, falloDescripcion);
+
+                if (falloMotivo.length > 0 || falloMonto.length > 0 || falloDescripcion.length > 0) {
+                    evento.preventDefault();
+                    (falloMotivo.length > 0 ? motivo : falloMonto.length > 0 ? monto : descripcion).focus();
+                    return;
+                }
+
+                enviando = true;
+                window.setTimeout(function () {
+                    if (boton)
+                        boton.disabled = true;
+                }, 0);
+            });
+
+            var modal = document.getElementById("modalRegistrarNotaCredito");
+            if (modal) {
+                modal.addEventListener("hidden.bs.modal", function () {
+                    motivo.value = "";
+                    monto.value = "";
+                    descripcion.value = "";
+                    conteoMotivo.textContent = "0/500";
+                    conteoDescripcion.textContent = "0/500";
+                    marcar(motivo, errorMotivo, "");
+                    marcar(monto, errorMonto, "");
+                    marcar(descripcion, errorDescripcion, "");
                     enviando = false;
                     if (boton)
                         boton.disabled = false;

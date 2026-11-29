@@ -221,6 +221,105 @@ public class DetalleModel(FacturaApiService servicio) : PageModel
         return RedirectToPage(new { idFactura });
     }
 
+    public async Task<IActionResult> OnPostRegistrarNotaCreditoAsync(
+        int idFactura,
+        string? motivo,
+        string? monto,
+        string? descripcionAdicional,
+        CancellationToken ct)
+    {
+        if (!User.IsInRole("Contador"))
+            return Forbid();
+
+        if (idFactura <= 0)
+        {
+            TempData["MensajeError"] = "La factura solicitada no es válida.";
+            return RedirectToPage(new { idFactura });
+        }
+
+        var motivoNormalizado = motivo?.Trim();
+        var descripcion = string.IsNullOrWhiteSpace(descripcionAdicional)
+            ? null
+            : descripcionAdicional.Trim();
+        var montoValido = TryInterpretarMonto(monto, out var montoNota);
+        var motivoValido = !string.IsNullOrWhiteSpace(motivoNormalizado)
+            && motivoNormalizado.Length <= 500;
+        var descripcionValida = descripcion == null || descripcion.Length <= 500;
+
+        if (!montoValido || !motivoValido || !descripcionValida)
+        {
+            TempData["MensajeError"] = "Por favor, rellene los campos obligatorios";
+            return RedirectToPage(new { idFactura });
+        }
+
+        var token = User.FindFirst("Token")?.Value;
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToPage("/Seguridad/Login");
+
+        try
+        {
+            var factura = await servicio.ObtenerFacturaAsync(token, idFactura, ct);
+
+            if (montoNota > factura.Total)
+            {
+                TempData["MensajeError"] =
+                    "La suma de notas de crédito no puede superar el total de la factura";
+                return RedirectToPage(new { idFactura });
+            }
+
+            var resultado = await servicio.RegistrarNotaCreditoAsync(
+                token,
+                idFactura,
+                motivoNormalizado!,
+                montoNota,
+                descripcion,
+                ct);
+            var mensaje = string.IsNullOrWhiteSpace(resultado.Mensaje)
+                ? "Nota de crédito registrada"
+                : resultado.Mensaje.Trim();
+            if (!string.IsNullOrWhiteSpace(resultado.NumeroNotaCredito))
+                mensaje = $"{mensaje} {resultado.NumeroNotaCredito.Trim()}";
+            TempData["MensajeExito"] = mensaje;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return Forbid();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "La factura no existe."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No se pudo completar la operación."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "La factura fue modificada por otro usuario."
+                : ex.Message;
+        }
+        catch (Exception ex) when (FacturaApiService.EsErrorDeCarga(ex, ct))
+        {
+            TempData["MensajeError"] =
+                "No fue posible completar la operación. Intente nuevamente.";
+        }
+
+        return RedirectToPage(new { idFactura });
+    }
+
     private async Task<IActionResult> EjecutarCambioEstadoAsync(
         int idFactura,
         string? versionFila,

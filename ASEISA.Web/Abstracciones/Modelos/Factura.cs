@@ -137,3 +137,20 @@ public class FacturaPagoRespuesta
     public int? IdPagoCliente { get; set; }
     public byte[]? VersionFila { get; set; }
 }
+
+public class FacturaNotaCreditoRequest
+{
+    public string Motivo { get; set; } = string.Empty;
+    public decimal Monto { get; set; }
+    public string? DescripcionAdicional { get; set; }
+}
+
+public class FacturaNotaCreditoRespuesta
+{
+    public string? Mensaje { get; set; }
+    public int? IdNotaCredito { get; set; }
+    public string? NumeroNotaCredito { get; set; }
+    public int? IdFactura { get; set; }
+    public string? NumeroFactura { get; set; }
+    public decimal? Monto { get; set; }
+}
