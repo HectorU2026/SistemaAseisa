@@ -320,6 +320,160 @@ public class DetalleModel(FacturaApiService servicio) : PageModel
         return RedirectToPage(new { idFactura });
     }
 
+    public Task<IActionResult> OnGetDescargarPdfAsync(int idFactura, CancellationToken ct)
+    {
+        return DescargarDocumentoAsync(
+            idFactura,
+            "application/pdf",
+            servicio.DescargarPdfAsync,
+            ct);
+    }
+
+    public Task<IActionResult> OnGetDescargarXmlAsync(int idFactura, CancellationToken ct)
+    {
+        return DescargarDocumentoAsync(
+            idFactura,
+            "application/xml",
+            servicio.DescargarXmlAsync,
+            ct);
+    }
+
+    public async Task<IActionResult> OnPostEnviarFacturaAsync(int idFactura, CancellationToken ct)
+    {
+        if (!User.IsInRole("Contador"))
+            return Forbid();
+
+        if (idFactura <= 0)
+        {
+            TempData["MensajeError"] = "La factura solicitada no es válida.";
+            return RedirectToPage(new { idFactura });
+        }
+
+        var token = User.FindFirst("Token")?.Value;
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToPage("/Seguridad/Login");
+
+        try
+        {
+            var resultado = await servicio.EnviarFacturaAsync(token, idFactura, ct);
+            TempData["MensajeExito"] = string.IsNullOrWhiteSpace(resultado.Mensaje)
+                ? "La factura fue enviada exitosamente"
+                : resultado.Mensaje;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return Forbid();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "La factura no existe."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No se pudo completar la operación."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.InternalServerError)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No fue posible completar la operación."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadGateway)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No se pudo enviar el correo de la factura"
+                : ex.Message;
+        }
+        catch (Exception ex) when (FacturaApiService.EsErrorDeCarga(ex, ct))
+        {
+            TempData["MensajeError"] =
+                "No fue posible completar la operación. Intente nuevamente.";
+        }
+
+        return RedirectToPage(new { idFactura });
+    }
+
+    private async Task<IActionResult> DescargarDocumentoAsync(
+        int idFactura,
+        string tipoContenido,
+        Func<string, int, CancellationToken, Task<FacturaArchivoDescarga>> descarga,
+        CancellationToken ct)
+    {
+        if (!User.IsInRole("Contador"))
+            return Forbid();
+
+        if (idFactura <= 0)
+        {
+            TempData["MensajeError"] = "La factura solicitada no es válida.";
+            return RedirectToPage(new { idFactura });
+        }
+
+        var token = User.FindFirst("Token")?.Value;
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToPage("/Seguridad/Login");
+
+        try
+        {
+            var archivo = await descarga(token, idFactura, ct);
+            return File(archivo.Contenido, tipoContenido, archivo.NombreArchivo);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return Forbid();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "La factura no existe."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No se pudo completar la operación."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.InternalServerError)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No fue posible completar la operación."
+                : ex.Message;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadGateway)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No se pudo completar la operación."
+                : ex.Message;
+        }
+        catch (Exception ex) when (FacturaApiService.EsErrorDeCarga(ex, ct))
+        {
+            TempData["MensajeError"] =
+                "No fue posible completar la operación. Intente nuevamente.";
+        }
+
+        return RedirectToPage(new { idFactura });
+    }
+
     private async Task<IActionResult> EjecutarCambioEstadoAsync(
         int idFactura,
         string? versionFila,
