@@ -660,6 +660,82 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
                 "La API no devolvió el resultado del pago.");
     }
 
+    public async Task<FacturaNotaCreditoRespuesta> RegistrarNotaCreditoAsync(
+        string token,
+        int idFactura,
+        string motivo,
+        decimal monto,
+        string? descripcionAdicional,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerFacturas");
+        using var solicitud = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{endpoint}/{idFactura}/notas-credito");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+        solicitud.Content = JsonContent.Create(new FacturaNotaCreditoRequest
+        {
+            Motivo = motivo,
+            Monto = monto,
+            DescripcionAdicional = descripcionAdicional
+        });
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+
+        if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.NotFound);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Conflict)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.Conflict);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "La sesión no está autorizada para consultar facturas.",
+                null,
+                HttpStatusCode.Unauthorized);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "No tiene permisos para consultar facturas.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        respuesta.EnsureSuccessStatusCode();
+
+        return await respuesta.Content.ReadFromJsonAsync<FacturaNotaCreditoRespuesta>(Json, ct)
+            ?? throw new InvalidOperationException(
+                "La API no devolvió el resultado de la nota de crédito.");
+    }
+
     private async Task<FacturaCambioEstadoRespuesta> CambiarEstadoFacturaAsync(
         string token,
         int idFactura,
