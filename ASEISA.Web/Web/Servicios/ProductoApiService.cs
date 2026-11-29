@@ -143,6 +143,33 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
             new { idProducto },
             ct);
 
+    public Task<string> RegistrarBodegaAsync(
+        string token, BodegaRegistro bodega, CancellationToken ct) =>
+        EnviarEscrituraAsync(token, HttpMethod.Post, "RegistrarBodega", bodega, ct);
+
+    public async Task<ExistenciaConsulta> ObtenerExistenciaAsync(
+        string token,
+        int idEmpresa,
+        int idProducto,
+        int idBodega,
+        CancellationToken ct)
+    {
+        ValidarToken(token);
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerExistencia");
+        var ruta = $"{endpoint}?idEmpresa={idEmpresa}&idProducto={idProducto}&idBodega={idBodega}";
+        using var solicitud = Crear(HttpMethod.Get, ruta, token);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorAsync(respuesta, "No se pudo consultar la existencia.", ct);
+
+        var existencia = await respuesta.Content.ReadFromJsonAsync<ExistenciaConsulta>(Json, ct);
+        if (existencia == null)
+        {
+            throw new InvalidOperationException("La API no devolvió la existencia.");
+        }
+
+        return existencia;
+    }
+
     public static bool EsErrorDeCarga(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException or JsonException or InvalidOperationException
         || (ex is OperationCanceledException && !ct.IsCancellationRequested);

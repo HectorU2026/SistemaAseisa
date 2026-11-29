@@ -1,0 +1,86 @@
+@page
+@model Web.Pages.Inventario.RegistrarBodegaModel
+
+@{
+    ViewData["Title"] = "Registrar bodega";
+}
+
+<link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/producto-formulario.css" asp-append-version="true" />
+
+<div class="contactos-page">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb">
+                <i class="bi bi-building" aria-hidden="true"></i>
+                <span>Operaciones / Inventario</span>
+            </div>
+            <h1>Nueva bodega</h1>
+            <p>Registre una bodega de su empresa.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeError
+        </div>
+    }
+
+    <section class="contactos-panel producto-formulario-panel">
+        <form method="post" class="producto-formulario" data-bodega-form>
+            <p class="producto-formulario-nota">Los campos marcados con * son obligatorios.</p>
+
+            <section class="producto-seccion">
+                <h2>Información de la bodega</h2>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label obligatorio" asp-for="Formulario.Codigo">Código</label>
+                        <input class="form-control" asp-for="Formulario.Codigo" maxlength="50" required />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label obligatorio" asp-for="Formulario.Nombre">Nombre</label>
+                        <input class="form-control" asp-for="Formulario.Nombre" maxlength="150" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label obligatorio" asp-for="Formulario.Ubicacion">Ubicación</label>
+                        <input class="form-control" asp-for="Formulario.Ubicacion" maxlength="300" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label obligatorio" asp-for="Formulario.IdEstado">Estado</label>
+                        <select class="form-select" asp-for="Formulario.IdEstado" required>
+                            <option value="">Seleccione</option>
+                            @foreach (var estado in Model.Estados)
+                            {
+                                <option value="@estado.IdEstado">@estado.NombreEstado</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <div class="producto-formulario-acciones">
+                <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+                <button type="submit" class="btn btn-contacto-primary">Registrar bodega</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<script>
+    (function () {
+        var formulario = document.querySelector("[data-bodega-form]");
+        if (!formulario) return;
+        var enviando = false;
+        formulario.addEventListener("submit", function (evento) {
+            if (enviando) {
+                evento.preventDefault();
+                return;
+            }
+            enviando = true;
+            var boton = formulario.querySelector("[type=submit]");
+            if (boton) setTimeout(function () { boton.disabled = true; }, 0);
+        });
+    })();
+</script>
