@@ -26,10 +26,17 @@ public class ListadoModel(ProductoApiService servicio) : PageModel
 
     public string? MensajeError { get; private set; }
 
+    public string? MensajeExito { get; private set; }
+
     public bool PuedeVerCostos =>
         User.IsInRole("Administrador")
         || User.IsInRole("Contador")
         || User.IsInRole("Comprador");
+
+    public bool PuedeGestionar => PuedeVerCostos;
+
+    public bool PuedeInhabilitar =>
+        User.IsInRole("Administrador") || User.IsInRole("Contador");
 
     public int TotalPaginas =>
         TamanoPagina <= 0
@@ -38,6 +45,8 @@ public class ListadoModel(ProductoApiService servicio) : PageModel
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
+        MensajeExito = TempData["MensajeExito"] as string;
+        var mensajeOperacion = TempData["MensajeError"] as string;
         var token = User.FindFirst("Token")?.Value;
         if (string.IsNullOrWhiteSpace(token))
             return RedirectToPage("/Seguridad/Login");
@@ -92,13 +101,76 @@ public class ListadoModel(ProductoApiService servicio) : PageModel
         {
             MensajeError = string.IsNullOrWhiteSpace(ex.Message)
                 ? "No se pudo consultar los productos."
-                : ex.Message;
+                : ASEISA.Errores.MensajesErrores.DesdeExcepcion(ex,!HttpMethods.IsGet(Request.Method));
         }
         catch (Exception ex) when (ProductoApiService.EsErrorDeCarga(ex, ct))
         {
             MensajeError = "No fue posible cargar los productos. Intente nuevamente.";
         }
 
+        if (string.IsNullOrWhiteSpace(MensajeError))
+            MensajeError = mensajeOperacion;
+
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostInhabilitarAsync(int idProducto, CancellationToken ct)
+    {
+        if (!PuedeInhabilitar)
+            return Forbid();
+
+        var token = User.FindFirst("Token")?.Value;
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToPage("/Seguridad/Login");
+
+        var empresa = User.FindFirst("Empresa")?.Value;
+        if (!int.TryParse(empresa, out var idEmpresa) || idEmpresa <= 0)
+            return RedirectToPage("/Seguridad/Login");
+
+        if (Pagina < 1)
+            Pagina = 1;
+        if (TamanoPagina < 1)
+            TamanoPagina = 10;
+        if (TamanoPagina > 100)
+            TamanoPagina = 100;
+        Nombre = string.IsNullOrWhiteSpace(Nombre) ? null : Nombre.Trim();
+
+        if (idProducto <= 0)
+        {
+            TempData["MensajeError"] = "El producto no existe";
+            return RedirectToPage(new { Nombre, Pagina, TamanoPagina });
+        }
+
+        try
+        {
+            var mensaje = await servicio.InhabilitarProductoAsync(token, idProducto, ct);
+            TempData["MensajeExito"] = string.IsNullOrWhiteSpace(mensaje)
+                ? "Producto inhabilitado con éxito"
+                : mensaje;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return RedirectToPage("/Seguridad/Login");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return Forbid();
+        }
+        catch (HttpRequestException ex)
+        {
+            TempData["MensajeError"] = string.IsNullOrWhiteSpace(ex.Message)
+                ? "No se pudo inhabilitar el producto."
+                : ex.Message;
+        }
+        catch (Exception ex) when (ProductoApiService.EsErrorDeCarga(ex, ct))
+        {
+            TempData["MensajeError"] = "No fue posible completar la operación. Intente nuevamente.";
+        }
+
+        return RedirectToPage(new { Nombre, Pagina, TamanoPagina });
     }
 }

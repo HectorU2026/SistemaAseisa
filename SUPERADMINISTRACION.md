@@ -2,15 +2,15 @@
 
 ## Estado y alcance
 
-Implementación local en ASEISA.API, Seguridad.API, ASEISA.Web y el proyecto autoritativo ASEISA.API/BD. No se ha publicado SQL, modificado datos, creado la primera cuenta ni enviado correos. No se implementó SES-008 ni un catálogo de permisos de módulos empresariales.
+Implementación local en ASEISA.API, Seguridad.API, ASEISA.Web y el proyecto autoritativo ASEISA.API/BD. En esta entrega no se ha publicado SQL, modificado datos ni enviado correos. La cuenta inicial creada previamente por el operador se conserva sin modificaciones. No se implementó SES-008 ni un catálogo de permisos de módulos empresariales.
 
-Las tres aplicaciones y los dos ejecutores de pruebas compilan. Se ejecutaron 90 casos aislados de ASEISA y 17 JavaScript; no equivalen a pruebas integrales. El ejecutor Seguridad sólo se compila por su bloqueo previo de Smart App Control. No se modificaron políticas ni se intentó eludir ese bloqueo.
+Las tres aplicaciones y los dos ejecutores de pruebas compilan. Se ejecutaron 128 casos aislados de ASEISA y 17 JavaScript en la ampliación actual; no equivalen a pruebas integrales. El ejecutor Seguridad sólo se compila por su bloqueo previo de Smart App Control. No se modificaron políticas ni se intentó eludir ese bloqueo.
 
 ## Modelo de identidad y dependencias
 
 USUARIO.id_empresa pasa a nullable y se agrega es_plataforma BIT NOT NULL DEFAULT 0. CK_USUARIO_Ambito exige empresa para identidades ordinarias y empresa nula para plataforma. Los usuarios existentes conservan su empresa, roles y versión; no se trasladan ni convierten cuentas automáticamente. No se crean empresas ficticias ni se utiliza cero como empresa de plataforma.
 
-El rol Superadministrador se resuelve por nombre en el catálogo; sólo la utilidad manual puede crear la primera cuenta y el rol si falta. Deben existir los estados Activo/Inactivo y un catálogo no ambiguo. Las cuentas de plataforma sólo pueden tener ese rol, incluso considerando asignaciones ordinarias inactivas. Triggers protegen asignaciones y cambios de nombre/estado del rol. No existe interfaz ni endpoint para crear superadministradores adicionales o desactivar la propia cuenta de plataforma.
+El rol Superadministrador se resuelve por nombre en el catálogo; sólo la utilidad manual puede crear la primera cuenta y el rol si falta. Deben existir los estados Activo/Inactivo y un catálogo no ambiguo. Las cuentas de plataforma sólo pueden tener ese rol, incluso considerando asignaciones ordinarias inactivas. Triggers protegen asignaciones y cambios de nombre/estado del rol. Existe una sección protegida para administrar otras cuentas de plataforma; no permite administrar la propia cuenta.
 
 Se revisaron USUARIO, ROL_USUARIO, ROL, EMPRESA, BITACORA, SOLICITUD_CONTRASENA y CORREO_ENLACE, DA/Flujo de contexto en ambas API, login, JWT, sesión HTTP, cookie y consumidores administrativos. Las tablas comerciales continúan sin cambios. Las consultas administrativas ordinarias siguen utilizando empresa obligatoria y sus catálogos excluyen Superadministrador.
 
@@ -44,7 +44,7 @@ Se conserva la auditoría de alta, invitación, login, contraseña, roles y esta
 
 ## Invitaciones, recuperación y credenciales
 
-SOLICITUD_CONTRASENA admite empresa nula para cuentas de plataforma. Emisión, reserva del correo y consumo comparan empresas nulas correctamente, revalidan UsuarioVigente, estado, correo y versión. La recuperación pública permite una cuenta de plataforma elegible, con la respuesta genérica habitual. El restablecimiento administrativo desde plataforma sólo admite administradores de la empresa objetivo; la inicialización es la única emisión administrativa para la propia cuenta nueva de plataforma.
+SOLICITUD_CONTRASENA admite empresa nula para cuentas de plataforma. Emisión, reserva del correo y consumo comparan empresas nulas correctamente, revalidan UsuarioVigente, estado, correo y versión. La recuperación pública permite una cuenta de plataforma elegible, con la respuesta genérica habitual. El flujo empresarial conserva su restricción a administradores de la empresa objetivo. El nuevo flujo de superadministradores exige confirmación de identidad para emitir enlaces a otras cuentas de plataforma; la inicialización sigue siendo la única emisión administrativa para la propia cuenta nueva.
 
 Se conservan vencimiento de 30 minutos, un solo uso, hash del token, sobre AES-GCM, cola SQL, reservas/reintentos y consumo transaccional. Cambiar la contraseña incrementa la versión también para plataforma. La credencial inicial es aleatoria, desconocida y hasheada mediante ContrasenasSeguras.Crear; no se entrega ni registra. El primer acceso requiere establecer una contraseña mediante el enlace. La inicialización y el alta no envían SMTP en la petición.
 
@@ -80,7 +80,7 @@ Después de la inicialización, arrancar Seguridad.API normalmente en el destino
 
 ## SQL incremental y compatibilidad
 
-Única fuente: ASEISA.API/BD. Seguridad.API/BD permanece con 29 enlaces None; no produce DACPAC.
+Única fuente: ASEISA.API/BD. Seguridad.API/BD permanece con 38 enlaces None; no produce DACPAC.
 
 Cambios de tablas: USUARIO (empresa nullable, es_plataforma y CHECK), BITACORA (empresa nullable y empresa objetivo), SOLICITUD_CONTRASENA (empresa nullable). No se reescriben asignaciones existentes ni se altera la tabla EMPRESA.
 
@@ -119,3 +119,76 @@ Pendiente de entorno autorizado y datos sintéticos:
 - Recorrido visual de escritorio/móvil, filtros, formularios, modales, errores y accesos directos. No se inició Web contra una conexión desconocida para probar el diseño.
 
 No se afirma validación integral de SQL, API, concurrencia o SMTP. La decisión sobre posibles cuentas heredadas de superadministración queda pendiente del preflight autorizado; el resto de componentes está preparado sin migrar datos.
+## Ajuste del alta de administradores: persona y empresa separadas
+
+El formulario `/Plataforma/Administrador/{empresa}` muestra Empresa asociada como sólo lectura con nombre obtenido del backend. La empresa fija se determina exclusivamente desde los valores de ruta del servidor, sin aceptar una sustitución desde campos POST. Desde Administradores > Nuevo administrador se utiliza `/Plataforma/Administrador`, con un selector de empresas activas. Se conservan los campos y la selección ante errores.
+
+El alta de la cuenta representa a una persona física: se retira NombreRazonSocial de PersonaPlataforma y del formulario. TipoCliente conserva por compatibilidad su nombre técnico, pero sólo admite Persona física; se muestra readonly y se valida también en ambas API. La cédula personal usa la máscara/regla física existente. No se agregaron DIMEX, pasaporte u otros tipos no definidos. Las validaciones de razón social de EMPRESA y de los registros público/ordinario permanecen intactas.
+
+Seguridad.API fija Persona física y sigue resolviendo Administrador y estado desde el catálogo. ValidarAdministradorPlataforma y RegistroUsuario conservan la comprobación SQL del superadministrador vigente y la empresa activa; no hubo cambios SQL. Credenciales, invitaciones, auditoría y protección del último administrador no se alteraron.
+
+Validación del ajuste: las tres aplicaciones compilan sin errores en salidas temporales, con advertencias existentes. Pasaron 102 casos aislados .NET, incluidos 12 nuevos de contrato y handlers del formulario con HTTP simulado: sin razón social, rechazo del tipo jurídico, empresa contextual, rechazo de sustitución por POST, selector de activas, selección obligatoria, empresa inactiva/inexistente, alta general y conservación de datos ante errores. Pendiente revisión visual y prueba integral contra las API/SQL en entorno autorizado. No se consultaron ni modificaron bases, configuraciones o secretos; no hubo publicación, correos, commit ni push.
+## Superadministradores adicionales — implementación local
+
+Nueva sección **Plataforma > Superadministradores**, después de Administradores: búsqueda por nombre/apellidos, cédula (con o sin máscara), correo o usuario y filtro Activo/Inactivo. El usuario autenticado aparece con «Tu cuenta», sin Administrar. Web bloquea GET/POST propio antes de HTTP y SQL rechaza tanto la consulta administrativa propia como las mutaciones. No hay eliminación física ni edición de empresa, ámbito, roles o nombre de usuario.
+
+Rutas nuevas en ambas API: GET `/api/Plataforma/superadministradores?usuario=...`, POST `/confirmacion`, POST `/ejecutar` y PUT `/datos` bajo ese prefijo. Exigen Superadministrador, JWT criptográficamente válido y revalidación central vigente. ASEISA.API es una fachada HTTPS sin redirecciones hacia Seguridad.API; reenvía el Bearer. Seguridad.API concentra la comprobación de contraseña, DA/Flujo, criptografía e invitaciones. Los contratos nuevos están enlazados desde Compartido/Plataforma/Superadministradores.cs.
+
+### Confirmación de identidad y operaciones
+
+Web emite una intención desde el servidor y luego remite la contraseña actual por HTTPS. No guarda contraseña ni confirmación en cookies, TempData o almacenamiento del navegador. El formulario siempre renderiza la contraseña vacía, limpia ModelState/modelo después del POST y borra los controles al cerrar modales o abandonar la página.
+
+Seguridad.API verifica la contraseña con ContrasenasSeguras.Verificar. Cada intención contiene solamente hashes de la confirmación aleatoria de 256 bits, del JWT exacto y de la representación canónica de operación/datos, junto al actor, objetivo, versión y vencimiento. La contraseña actual no se persiste. El JWT incluye un jti aleatorio por inicio de sesión; es necesario **cerrar sesión y volver a entrar** tras actualizar las aplicaciones para utilizar las operaciones nuevas. Los JWT antiguos mantienen el comportamiento existente, pero no sirven para estas operaciones.
+
+Confirmación: vence en 2 minutos, una reserva/intento de contraseña por intención y consumo transaccional en la mutación. Se limita a 20 intenciones/minuto y 5 intentos fallidos o pendientes de validación por actor en 15 minutos, incluyendo sesiones distintas. Los procesos interrumpidos después de reservar también cuentan de forma conservadora. 429 indica límite temporal; 403 rechaza contraseña/confirmación/permisos; 400 datos incompatibles; 409 duplicados; 503 fallo técnico. Se conserva 401 para JWT/sesión revocados o sin jti en el nuevo flujo. No se reintenta automáticamente una mutación cuyo resultado sea incierto.
+
+Crear, Estado, Enlace y Correo requieren confirmación. Datos sólo permite modificar información personal con el mismo correo existente; no sirve para eludir la confirmación del cambio de correo. La operación, todos sus datos y el objetivo deben coincidir exactamente con la intención reservada. SQL vuelve a validar al actor y su versión al consumir. La consulta del hash del actor sólo existe en el contrato interno DA, nunca en respuestas HTTP. Los endpoints nuevos envían no-store.
+
+El alta resuelve estados y rol desde los catálogos, genera el usuario inmutable y una contraseña aleatoria desconocida con ContrasenasSeguras.Crear. CredencialesFlujo se reutiliza mediante un contrato adicional; no se duplican token, cifrado, invitaciones ni envío. GestionarSuperadministrador crea cuenta, rol exclusivo, perfil, solicitud y outbox en la misma transacción, con auditoría de actor de plataforma. Un error revierte toda el alta.
+
+### Cambio de correo y cuenta existente
+
+Cambiar el correo de otra cuenta incrementa version_credencial, invalida solicitudes/correos pendientes anteriores y establece correo_verificado=0. Se reserva la dirección nueva mediante la unicidad de USUARIO.correo y se crea un enlace VerificarCorreo para esa dirección. La cuenta queda excluida de EsSuperadministradorActivo y no puede iniciar sesión ni reutilizar JWT antiguos hasta consumirlo.
+
+La página de establecimiento de contraseña existente consume el enlace con la misma validación y transacción de un solo uso. Sólo entonces marca el correo verificado, establece la contraseña elegida por el destinatario e incrementa nuevamente la versión. Conserva id_estado: verificar el correo de una cuenta inactiva **no la activa**. Se permite reenviar esa verificación con otra confirmación; la recuperación pública no autoriza una cuenta pendiente de verificación. Un enlace sustituido, vencido, consumido o de una versión/dirección anterior no es válido.
+
+PERFIL_SUPERADMINISTRADOR guarda cédula física normalizada única y teléfono opcional XXXX-XXXX. El bootstrap anterior no persistía estos datos; no se inventan ni se rellenan datos de la cuenta ya existente. Cuando falte perfil se muestra «Sin registrar». La duplicidad de cédulas se garantiza sobre perfiles registrados; una cédula histórica desconocida no puede compararse sin una regularización de datos autorizada aparte. Las futuras inicializaciones sí guardan el perfil. La utilidad sigue rechazando cualquier cuenta o asignación Superadministrador previa, incluso inactiva; no es un flujo de recuperación ni alta ordinaria.
+
+### Último superadministrador y concurrencia
+
+ProtegerSuperadministradores serializa operaciones de plataforma mediante un applock transaccional global. Se reutilizan y amplían los triggers de usuario, asignaciones y catálogo para conservar al menos una cuenta activa, aprobada, verificada y con rol exclusivo vigente. Los triggers sólo solicitan este bloqueo para cambios de plataforma; no se serializan innecesariamente todas las operaciones empresariales. El consumo de enlaces de plataforma lo adquiere antes del bloqueo de usuario. Las sentencias SQL directas que bloqueen filas antes de entrar a un trigger pueden sufrir deadlock y rollback; la seguridad se mantiene denegando la escritura, sin reintentos ciegos. Esto requiere prueba concurrente real antes de producción.
+
+### SQL pendiente de publicar
+
+Nuevos objetos autoritativos (9):
+- dbo.PERFIL_SUPERADMINISTRADOR y dbo.CONFIRMACION_PLATAFORMA (tablas, constraints e índice de intenciones).
+- dbo.EsCuentaSuperadministrador (función estructural, independiente de actividad/verificación para administrar cuentas inactivas).
+- dbo.ProtegerSuperadministradores, dbo.ConsultarSuperadministradores, dbo.CrearConfirmacionPlataforma, dbo.ReservarConfirmacionPlataforma, dbo.ValidarConfirmacionPlataforma y dbo.GestionarSuperadministrador.
+
+Modificados: USUARIO (correo_verificado DEFAULT 1 para conservar compatibilidad de cuentas existentes), EsSuperadministradorActivo, CHECK de propósitos en SOLICITUD_CONTRASENA, InicializarSuperadministrador, CrearSolicitudContrasena, TomarCorreoEnlace, ConsumirSolicitudContrasena y tres triggers de protección existentes. CrearSolicitudContrasena conserva parámetros anteriores y agrega confirmación interna y un control opcional de resultset para la composición transaccional; los consumidores anteriores siguen recibiendo su fila habitual. No se modificaron RegistroUsuario, ObtenerUsuario ni CambiarEstadoUsuario en esta ampliación.
+
+BD.sqlproj autoritativo compila los objetos. El secundario añade 9 enlaces None y conserva todos sus bloqueos de compilación/publicación. Comprobar-EsquemaSql.ps1 verifica los 38 enlaces. No hay nuevas copias físicas SQL.
+
+### Compilación y pruebas de esta entrega
+
+- ASEISA.API, Seguridad.API y ASEISA.Web: compilación sin errores a salidas temporales, sin iniciar aplicaciones ni interferir con los binarios abiertos en Visual Studio. Persisten advertencias de nulabilidad, modelo heredado y System.Data.SqlClient obsoleto; no se hizo una migración transversal de proveedor.
+- Proyecto autoritativo: compilación **real MSBuild/SSDT Sql160** con referencia master 160, sin errores ni advertencias SQL. Se generó un DACPAC temporal separado; el proyecto conserva Sql170 permanentemente. PostDeploy se empaquetó, no se ejecutó.
+- Ejecutores ASEISA y Seguridad: ambos compilan. Sólo se ejecutó ASEISA: **128 pruebas aisladas aprobadas**, 21 nuevas de contratos y handlers con HTTP simulado (sin SQL/red). Incluyen normalización, campos restringidos, propia cuenta GET/POST, contraseña obligatoria, confirmación encadenada, rechazo/límite, edición sin cambio de correo, cambio de correo, estado, enlace y limpieza de credenciales.
+- **17 pruebas JavaScript** existentes aprobadas de máscaras, correo y teléfono compartidos.
+- PruebasConfirmacionSuper compila contra el flujo real de Seguridad, con DA/credenciales simulados: contraseña incorrecta/correcta, reserva rechazada y prohibición de operación sensible por ruta Datos. **No se ejecutó** por la limitación previa de Code Integrity. No se afirma haber probado en C# la expiración o concurrencia implementadas en SQL.
+- Comprobación de referencias SQL aprobada. No se consultaron/modificaron bases ni secretos; no se enviaron correos, publicaron objetos, ejecutaron servicios, modificaron políticas, hicieron commits o push.
+
+### Configuración y prueba del segundo superadministrador
+
+No requiere secretos nuevos. Se reutilizan JWT compatible en ambas API, Servicios:SeguridadUrl, URLs Web/API, CorreoEnlaces:ClaveCifrado estable, App:BaseUrl, configuración SMTP y CorreoEnlaces:EnviosHabilitados. No habilitar envíos en un entorno con destinatarios no autorizados. La tabla de confirmaciones conserva metadatos sin secretos; definir retención operativa bajo autorización si el volumen lo requiere.
+
+Antes de probar:
+1. En un entorno aislado autorizado, respaldo/reversión y DeployReport/script completo del DACPAC Sql160, con protecciones de plataforma/pérdida de datos y ScriptDatabaseOptions=False. Revisar cambios previos y PostDeploy; esta entrega **no publica** nada.
+2. Publicar bajo autorización separada y desplegar ambas API/Web coordinadamente. Verificar permisos EXECUTE de procedimientos nuevos y permisos de las tablas necesarias, sin dar al navegador acceso SQL ni al hash del actor.
+3. Iniciar sesión nuevamente como superadministrador existente. Abrir Plataforma > Superadministradores. Comprobar «Tu cuenta» sin Administrar y rechazo de ruta/POST propio; no cambiar la cuenta real para probar.
+4. Nuevo superadministrador: datos sintéticos de persona física, correo de pruebas controlado y **contraseña actual del actor**, sin contraseña nueva/empresa/roles. Verificar creación única, perfil, rol, solicitud/outbox y auditoría. Forzar un fallo de invitación en una base sintética para comprobar rollback total.
+5. Sólo con envío autorizado, procesar invitación, establecer contraseña y entrar como la nueva cuenta. Probar enlaces de un uso, expiración, sustitución y consumo simultáneo.
+6. Entre cuentas sintéticas distintas: editar datos, desactivar/reactivar y enviar restablecimiento. Probar contraseña incorrecta, límite 429, confirmación vencida/reutilizada y cambios de actor/JWT/objetivo/datos. Ningún rechazo debe ejecutar la operación.
+7. Cambiar correo sintético: revocación inmediata, cancelación del sobre/enlace anterior, dirección pendiente sin acceso, verificación y nueva contraseña. Probar cuenta inactiva para asegurar que verificar no reactiva. Comprobar duplicados de correo/cédula y usuario generado.
+8. Concurrencia: dos desactivaciones cruzadas y cambios de rol/catálogo/multirregistro deben conservar al menos un superadministrador habilitado o revertir la transacción. Probar segunda inicialización, incluida existencia de cuenta inactiva. Verificar que las cuentas empresariales no accedan a ninguna ruta nueva y que sus catálogos sigan excluyendo Superadministrador.
+9. Revisar visualmente escritorio/móvil, modales, teclado, hover y mensajes. Regresión de registro público, usuarios/administradores empresariales, sesiones y auditoría. No declarar validación integral hasta completar estas pruebas contra SQL/API reales.

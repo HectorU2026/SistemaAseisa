@@ -1,0 +1,214 @@
+@page
+@model Web.Pages.Inventario.ExistenciaModel
+
+@{
+    ViewData["Title"] = "Consultar existencia";
+    var textoTotal = Model.Total == 1 ? "1 registro" : $"{Model.Total} registros";
+    string Cantidad(decimal valor) => valor.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
+
+    string PresentarTipo(string? tipo)
+    {
+        if (string.IsNullOrWhiteSpace(tipo))
+            return "—";
+
+        var texto = tipo.Trim().ToLowerInvariant();
+        return texto switch
+        {
+            "bienes" => "Bienes",
+            "servicios" => "Servicios",
+            "combo" => "Combo",
+            _ => char.ToUpper(texto[0]) + texto[1..]
+        };
+    }
+}
+
+<link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/inventario-listado.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/producto-formulario.css" asp-append-version="true" />
+
+<div class="contactos-page inventario-listado">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb">
+                <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+                <span>Operaciones / Inventario</span>
+            </div>
+            <h1>Consultar existencia</h1>
+            <p>Busque un producto y elija la bodega para ver sus cantidades.</p>
+        </div>
+        <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeError
+        </div>
+    }
+
+    <section class="contactos-panel">
+        <div class="contactos-panel-header">
+            <div>
+                <h2>Productos</h2>
+                <p>La búsqueda recorre el catálogo por páginas.</p>
+            </div>
+            <span class="contactos-count">@textoTotal</span>
+        </div>
+
+        <form method="get" class="contactos-filtros">
+            <div class="contactos-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="text"
+                       name="Nombre"
+                       value="@Model.Nombre"
+                       placeholder="Buscar por nombre..."
+                       aria-label="Buscar productos por nombre" />
+            </div>
+            <input type="hidden" name="Pagina" value="1" />
+            <input type="hidden" name="TamanoPagina" value="@Model.TamanoPagina" />
+            <input type="hidden" name="IdProducto" value="@Model.IdProducto" />
+            <input type="hidden" name="IdBodega" value="@Model.IdBodega" />
+            <button type="submit" class="btn btn-contacto-primary">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                Buscar
+            </button>
+        </form>
+
+        <form method="get">
+            <input type="hidden" name="Nombre" value="@Model.Nombre" />
+            <input type="hidden" name="Pagina" value="@Model.Pagina" />
+            <input type="hidden" name="TamanoPagina" value="@Model.TamanoPagina" />
+            <input type="hidden" name="Consultar" value="true" />
+            <input type="hidden" name="IdProducto" id="producto-elegido" value="@Model.IdProducto" />
+
+            <div class="table-responsive">
+                <table class="table contactos-table inventario-existencia-tabla align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="inventario-seleccionar">Seleccionar</th>
+                            <th scope="col">Producto</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Productos.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4" class="contactos-empty text-center">
+                                    <strong>No se encontraron productos</strong>
+                                    <span>No hay productos que coincidan con la búsqueda.</span>
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var producto in Model.Productos)
+                        {
+                            <tr>
+                                <td class="inventario-seleccionar">
+                                    <input type="radio"
+                                           name="producto-opcion"
+                                           value="@producto.IdProducto"
+                                           @(Model.IdProducto == producto.IdProducto ? "checked" : null)
+                                           aria-label="Seleccionar @producto.Nombre"
+                                           onchange="document.getElementById('producto-elegido').value = this.value" />
+                                </td>
+                                <td>
+                                    <span class="inventario-producto-texto">
+                                        <strong>@producto.Nombre</strong>
+                                        @if (!string.IsNullOrWhiteSpace(producto.Codigo))
+                                        {
+                                            <span class="inventario-producto-codigo">@producto.Codigo</span>
+                                        }
+                                    </span>
+                                </td>
+                                <td>@PresentarTipo(producto.TipoProducto)</td>
+                                <td>@producto.Estado</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="contactos-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Página @Model.Pagina de @Model.TotalPaginas</span>
+                <div class="d-flex gap-2">
+                    @if (Model.Pagina > 1)
+                    {
+                        <a class="btn btn-contacto-outline"
+                           asp-page="/Inventario/Existencia"
+                           asp-route-Nombre="@Model.Nombre"
+                           asp-route-Pagina="@(Model.Pagina - 1)"
+                           asp-route-TamanoPagina="@Model.TamanoPagina"
+                           asp-route-IdProducto="@Model.IdProducto"
+                           asp-route-IdBodega="@Model.IdBodega"
+                           asp-route-Consultar="@(Model.Resultado != null ? true : null)">
+                            Anterior
+                        </a>
+                    }
+                    @if (Model.Pagina < Model.TotalPaginas)
+                    {
+                        <a class="btn btn-contacto-outline"
+                           asp-page="/Inventario/Existencia"
+                           asp-route-Nombre="@Model.Nombre"
+                           asp-route-Pagina="@(Model.Pagina + 1)"
+                           asp-route-TamanoPagina="@Model.TamanoPagina"
+                           asp-route-IdProducto="@Model.IdProducto"
+                           asp-route-IdBodega="@Model.IdBodega"
+                           asp-route-Consultar="@(Model.Resultado != null ? true : null)">
+                            Siguiente
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <div class="row g-3 px-3 pb-3">
+                <div class="col-md-8">
+                    <label class="form-label" for="IdBodega">Bodega</label>
+                    <select class="form-select" id="IdBodega" name="IdBodega" required>
+                        <option value="">Seleccione</option>
+                        @foreach (var bodega in Model.Bodegas)
+                        {
+                            var texto = string.IsNullOrWhiteSpace(bodega.Codigo)
+                                ? bodega.Nombre
+                                : $"{bodega.Codigo} - {bodega.Nombre}";
+                            if (!string.IsNullOrWhiteSpace(bodega.Estado))
+                                texto = $"{texto} ({bodega.Estado})";
+                            <option value="@bodega.IdBodega" selected="@(Model.IdBodega == bodega.IdBodega)">@texto</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <button type="submit" class="btn btn-contacto-primary w-100">Consultar existencia</button>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    @if (Model.Resultado != null)
+    {
+        <section class="contactos-panel producto-formulario-panel mt-3">
+            <h2 class="h5 mb-1">Resultado</h2>
+            <p class="mb-0">@Model.ProductoSeleccionado</p>
+            @if (!string.IsNullOrWhiteSpace(Model.CodigoSeleccionado))
+            {
+                <p class="inventario-producto-codigo mb-0">@Model.CodigoSeleccionado</p>
+            }
+            <p class="text-muted mb-0">@Model.BodegaSeleccionada</p>
+            <div class="inventario-existencia-cantidades">
+                <div class="inventario-cantidad">
+                    <span>Cantidad disponible</span>
+                    <strong>@Cantidad(Model.Resultado.CantidadDisponible)</strong>
+                </div>
+                <div class="inventario-cantidad reservada">
+                    <span>Cantidad reservada</span>
+                    <strong>@Cantidad(Model.Resultado.CantidadReservada)</strong>
+                </div>
+            </div>
+            @if (Model.Resultado.CantidadDisponible == 0 && Model.Resultado.CantidadReservada == 0)
+            {
+                <p class="inventario-existencia-cero">La existencia existe y sus cantidades son cero.</p>
+            }
+        </section>
+    }
+</div>

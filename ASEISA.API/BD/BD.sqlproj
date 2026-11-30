@@ -135,6 +135,9 @@
     <Build Include="dbo\Stored Procedures\EditarProducto.sql" />
     <Build Include="dbo\Stored Procedures\InhabilitarProducto.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerProductos.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerBodegas.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerEstadosProducto.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerProducto.sql" />
     <Build Include="dbo\Stored Procedures\RegistrarInventarioFisico.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerExistencia.sql" />
     <Build Include="dbo\Stored Procedures\RegistrarIngresoProducto.sql" />
@@ -278,5 +281,16 @@
     <Build Include="dbo\Triggers\ProtegerRolPlataforma.sql" />
     <Build Include="dbo\Triggers\ProtegerUsuarioPlataforma.sql" />
     <Build Include="dbo\Triggers\ValidarAmbitoBitacora.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="dbo\Functions\EsCuentaSuperadministrador.sql" />
+    <Build Include="dbo\Tables\PERFIL_SUPERADMINISTRADOR.sql" />
+    <Build Include="dbo\Tables\CONFIRMACION_PLATAFORMA.sql" />
+    <Build Include="dbo\Stored Procedures\ProtegerSuperadministradores.sql" />
+    <Build Include="dbo\Stored Procedures\ConsultarSuperadministradores.sql" />
+    <Build Include="dbo\Stored Procedures\CrearConfirmacionPlataforma.sql" />
+    <Build Include="dbo\Stored Procedures\ReservarConfirmacionPlataforma.sql" />
+    <Build Include="dbo\Stored Procedures\ValidarConfirmacionPlataforma.sql" />
+    <Build Include="dbo\Stored Procedures\GestionarSuperadministrador.sql" />
   </ItemGroup>
 </Project>

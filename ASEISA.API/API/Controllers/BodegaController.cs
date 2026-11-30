@@ -52,5 +52,23 @@ namespace API.Controllers
 
             return Ok("Bodega registrada con éxito");
         }
+
+        [HttpGet("ObtenerBodegas")]
+        [Authorize(Roles = "Administrador,Contador,Comprador")]
+        public async Task<ActionResult<IReadOnlyList<BodegaCatalogoItem>>> ObtenerBodegas()
+        {
+            var valor = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!int.TryParse(valor, out var idUsuario) || idUsuario <= 0)
+                return Unauthorized();
+
+            var idEmpresa = await usuarioFlujo.ObtenerEmpresaUsuarioActivo(idUsuario);
+
+            if (!idEmpresa.HasValue || idEmpresa.Value <= 0)
+                return Forbid();
+
+            var resultado = await bodegaFlujo.ObtenerBodegas(idEmpresa.Value);
+            return Ok(resultado);
+        }
     }
 }

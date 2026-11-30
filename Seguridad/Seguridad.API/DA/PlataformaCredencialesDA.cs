@@ -21,7 +21,7 @@ public sealed class PlataformaCredencialesDA:IPlataformaCredencialesDA
         var identidad=await c.QuerySingleAsync<string>("SELECT CONVERT(NVARCHAR(128),SERVERPROPERTY('ServerName'))+'/'+DB_NAME()");
         if(!string.Equals(identidad,destino,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("El destino confirmado no coincide con la conexion efectiva.");
         using var tx=c.BeginTransaction();
-        var id=await c.QuerySingleAsync<int>(new CommandDefinition("dbo.InicializarSuperadministrador",new{nombre=p.Nombre.Trim(),primer_apellido=p.PrimerApellido.Trim(),segundo_apellido=p.SegundoApellido?.Trim(),correo=p.Correo.Trim(),nombre_usuario=usuario,contrasena_hash=hash},tx,commandType:CommandType.StoredProcedure,cancellationToken:ct));
+        var id=await c.QuerySingleAsync<int>(new CommandDefinition("dbo.InicializarSuperadministrador",new{nombre=p.Nombre.Trim(),primer_apellido=p.PrimerApellido.Trim(),segundo_apellido=p.SegundoApellido?.Trim(),correo=p.Correo.Trim(),nombre_usuario=usuario,contrasena_hash=hash,identificacion=ASEISA.Usuarios.ReglasRegistroUsuario.NormalizarIdentificacion(p.Identificacion),telefono=ASEISA.Usuarios.ReglasRegistroUsuario.NormalizarTelefono(p.Telefono)},tx,commandType:CommandType.StoredProcedure,cancellationToken:ct));
         var invitacion=await c.QuerySingleAsync<Abstracciones.Modelos.DestinatarioContrasena>(new CommandDefinition("dbo.CrearSolicitudContrasena",new{hash_token=resumen,token_cifrado=cifrado,proposito="Invitacion",id_usuario=id,id_empresa=(int?)null,id_usuario_accion=id},tx,commandType:CommandType.StoredProcedure,cancellationToken:ct));
         tx.Commit();return id;
     }

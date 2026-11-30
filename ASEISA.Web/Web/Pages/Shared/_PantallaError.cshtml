@@ -1,0 +1,18 @@
+@model Web.Errores.ErrorPaginaVista
+@{Layout=null;var icono=Model.Error.Estado==403?"M12 3 4 7v5c0 5 8 9 8 9s8-4 8-9V7l-8-4Z":Model.Error.Estado==404?"M14 2H6a2 2 0 0 0-2 2v6m10-8 6 6v12a2 2 0 0 1-2 2h-6M14 2v6h6M9 16l3 3M8 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z":"M12 8v5m0 4h.01M10 3 2 18a2 2 0 0 0 2 3h16a2 2 0 0 0 2-3L14 3a2 2 0 0 0-4 0Z";}
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex,nofollow" /><title>@Model.Titulo · ASEISA</title><link rel="stylesheet" href="~/css/errores.css" asp-append-version="true" /></head>
+<body class="error-aseisa"><header class="error-cabecera"><strong>ASEISA</strong><span>Sistema de gestión empresarial</span></header>
+<main class="error-contenedor"><section class="error-tarjeta" aria-labelledby="error-titulo"><div class="error-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="@icono" /></svg></div>
+@if(!Model.ConfirmarSalida){<p class="error-codigo">@Model.Error.Estado</p>}
+<h1 id="error-titulo">@Model.Titulo</h1>
+<p class="error-descripcion">@(Model.ConfirmarSalida?"Puede cerrar la sesión en este dispositivo, aunque los servicios no estén disponibles.":Model.Sesion?"No fue posible confirmar su identidad por un problema temporal del servicio. Por seguridad, no se ha permitido el acceso a información protegida.":Model.Error.Mensaje)</p>
+<div class="error-acciones">
+@if(Model.ConfirmarSalida||Model.Sesion){
+    @if(Model.Sesion){<a class="error-boton error-principal" href="@(Url.Content("~/Seguridad/Reintentar")+"?returnUrl="+Uri.EscapeDataString(Model.Retorno))"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7a9 9 0 1 0 1 9M20 2v6h-6" /></svg> Reintentar</a>}
+    <form method="post" action="@Url.Content("~/Seguridad/Logout")">@Html.AntiForgeryToken()<button class="error-boton @(Model.ConfirmarSalida?"error-principal":"error-secundario")" type="submit"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4H3v16h6m5-13 5 5-5 5m-7-5h12" /></svg> Cerrar sesión</button></form>
+    @if(Model.ConfirmarSalida){<a class="error-boton error-secundario" href="@Url.Content("~/Index")">Volver al inicio</a>}
+}else{
+    @if(Model.Error.Estado==401){<a class="error-boton error-principal" href="@(Url.Content("~/Seguridad/Login")+"?returnUrl="+Uri.EscapeDataString(Model.Retorno))">Iniciar sesión</a>}
+    else{<a class="error-boton error-principal" href="@Url.Content("~/Index")"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9" /></svg> Ir al inicio</a>}
+}
+</div><div class="error-ayuda"><p>Si el problema persiste, contacte a la administración del sistema.</p>@if(!string.IsNullOrEmpty(Model.Referencia)){<small>Referencia: @Model.Referencia</small>}</div></section></main><footer class="error-pie">ASEISA · Sistema de gestión empresarial</footer></body></html>

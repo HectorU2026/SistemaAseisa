@@ -75,7 +75,7 @@ namespace Web.Pages.ActivosFijos
             }
             else
             {
-                var error = await respuesta.Content.ReadAsStringAsync();
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 MensajeError = string.IsNullOrWhiteSpace(error)
                     ? "Ocurrió un error al registrar el activo."
                     : error.Trim('"');
@@ -116,7 +116,7 @@ namespace Web.Pages.ActivosFijos
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
             if (tokenClaim != null)
             {
                 cliente.DefaultRequestHeaders.Authorization =

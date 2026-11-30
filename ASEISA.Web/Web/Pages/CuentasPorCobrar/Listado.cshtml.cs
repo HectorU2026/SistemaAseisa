@@ -68,8 +68,8 @@ namespace Web.Pages.CuentasPorCobrar
                 {
                     string termino = Busqueda.Trim();
                     consulta = consulta.Where(c =>
-                        c.NombreCliente.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-                        c.NumeroFactura.Contains(termino, StringComparison.OrdinalIgnoreCase));
+                        (c.NombreCliente?.Contains(termino, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                        (c.NumeroFactura?.Contains(termino, StringComparison.OrdinalIgnoreCase) ?? false));
                 }
 
                 if (!string.IsNullOrWhiteSpace(EstadoMorosidad))
@@ -98,11 +98,9 @@ namespace Web.Pages.CuentasPorCobrar
 
             if (!int.TryParse(usuarioStr, out int idUsuario) || idUsuario <= 0)
                 return null;
-
-            // Si el claim "Empresa" contiene el ID numérico lo usamos; si contiene el nombre, usamos 1 por defecto
             if (!int.TryParse(empresaStr, out int idEmpresa) || idEmpresa <= 0)
             {
-                idEmpresa = 1;
+                return null;
             }
 
             return (idEmpresa, idUsuario);
@@ -111,7 +109,7 @@ namespace Web.Pages.CuentasPorCobrar
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
 
             if (tokenClaim != null)
             {
