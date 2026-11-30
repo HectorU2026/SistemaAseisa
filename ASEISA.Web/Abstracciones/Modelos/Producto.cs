@@ -128,3 +128,33 @@ public class ExistenciaConsulta
     public decimal CantidadDisponible { get; set; }
     public decimal CantidadReservada { get; set; }
 }
+
+public class ContactoIngresoItem
+{
+    public int IdContacto { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public string RolContacto { get; set; } = string.Empty;
+    public string Estado { get; set; } = string.Empty;
+}
+
+public class InventarioFisicoRegistro
+{
+    public int? IdProducto { get; set; }
+    public int? IdBodega { get; set; }
+    public decimal? CantidadDelInventario { get; set; }
+    public decimal? ContadoFisicamente { get; set; }
+}
+
+public class IngresoProductoRegistro
+{
+    public int IdEmpresa { get; set; }
+    public int IdProducto { get; set; }
+    public int IdBodega { get; set; }
+    public int IdUsuario { get; set; }
+    public int IdContacto { get; set; }
+    public DateTime FechaEntrega { get; set; }
+    public string TipoOperacion { get; set; } = string.Empty;
+    public decimal? Cantidad { get; set; }
+    public string? CotizacionCompra { get; set; }
+    public string Estado { get; set; } = string.Empty;
+}

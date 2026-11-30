@@ -58,6 +58,16 @@
                     <i class="bi bi-clipboard-data" aria-hidden="true"></i>
                     Consultar existencia
                 </a>
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/InventarioFisico">
+                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                    Inventario físico
+                </a>
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/IngresoProducto">
+                    <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+                    Ingreso de productos
+                </a>
                 <a class="btn btn-contacto-primary"
                    asp-page="/Inventario/Registrar"
                    asp-route-Nombre="@Model.Nombre"
