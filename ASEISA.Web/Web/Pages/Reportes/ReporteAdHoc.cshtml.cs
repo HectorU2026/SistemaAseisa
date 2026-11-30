@@ -89,7 +89,6 @@ namespace Web.Pages.Reportes
 
             try
             {
-                // 1. Deserializar el string a un Array de Strings (porque el HTML envía un array de strings JSON)
                 var listaDeStrings = System.Text.Json.JsonSerializer.Deserialize<List<string>>(columnasJson);
 
                 if (listaDeStrings == null || !listaDeStrings.Any())

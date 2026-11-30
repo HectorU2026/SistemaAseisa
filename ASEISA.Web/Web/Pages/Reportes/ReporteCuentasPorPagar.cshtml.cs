@@ -50,7 +50,7 @@ namespace Web.Pages.Reportes
             catch (Exception ex) when (ReportesApiService.EsErrorDeCarga(ex, HttpContext.RequestAborted))
             {
                 MensajeError = "No se pudo cargar el reporte.";
-                Reporte.Resumen.FechaCorte = DateTime.Today; // Para que no salga 01/01/0001
+                Reporte.Resumen.FechaCorte = DateTime.Today; 
                 return Page();
             }
         }
