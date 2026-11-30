@@ -85,11 +85,12 @@
                         Excluir movimientos pendientes de conciliación
                     </label>
                 </div>
+                
 
-                <button type="submit" class="btn-venta-outline d-flex align-items-center gap-2">
+                <button type="submit" class="btn btn-outline-secondary outline-secondary d-flex align-items-center gap-2">
                     <i class="bi bi-arrow-repeat"></i><span class="fw-semibold">Generar</span>
                 </button>
-                <a href="/Reportes/ReporteFlujoEfectivo" class="btn-sort btn-sm mb-2">Limpiar Filtros</a>
+                <a href="/Reportes/ReporteFlujoEfectivo" class="btn btn-outline-secondary btn-sm mb-2">Limpiar Filtros</a>
             </form>
 
             <form method="post" asp-page-handler="ExportarExcel" class="m-0">
@@ -97,10 +98,10 @@
                 <input type="hidden" name="FechaFin" value="@(Model.FechaFin?.ToString("yyyy-MM-dd"))" />
                 <input type="hidden" name="ExcluirPendientes" value="@Model.ExcluirPendientes.ToString().ToLower()" />
 
-                <button type="submit" class="btn-venta-outline d-flex align-items-center gap-2">
-                    <i class="bi bi-file-earmark-excel text-success fs-5"></i>
-                    <span class="fw-semibold">Exportar a Excel</span>
+                <button type="submit" class="btn btn-success shadow-sm d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-excel text-white fs-5"></i> Exportar a Excel
                 </button>
+                
             </form>
         </div>
     </div>
@@ -146,7 +147,6 @@
             </div>
         </div>
 
-        <!-- FLUJO POR ACTIVIDAD -->
         <div class="proveedor-card mb-4">
             <div class="proveedor-header">
                 <h5 class="proveedor-title"><i class="bi bi-diagram-3 text-muted"></i> Flujo por actividad</h5>
@@ -156,9 +156,57 @@
                     <thead>
                         <tr>
                             <th>Actividad</th>
-                            <th class="text-end">Entradas</th>
-                            <th class="text-end">Salidas</th>
-                            <th class="text-end">Flujo Neto</th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./ReporteFlujoEfectivo" 
+                                   asp-route-FechaInicio="@Model.FechaInicio?.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin?.ToString("yyyy-MM-dd")"
+                                   asp-route-ExcluirPendientes="@Model.ExcluirPendientes"
+                                   asp-route-OrdenarPor="Entradas" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "Entradas" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Entradas
+                                    @if (Model.OrdenarPor == "Entradas") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./ReporteFlujoEfectivo" 
+                                   asp-route-FechaInicio="@Model.FechaInicio?.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin?.ToString("yyyy-MM-dd")"
+                                   asp-route-ExcluirPendientes="@Model.ExcluirPendientes"
+                                   asp-route-OrdenarPor="Salidas" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "Salidas" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Salidas
+                                    @if (Model.OrdenarPor == "Salidas") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./ReporteFlujoEfectivo" 
+                                   asp-route-FechaInicio="@Model.FechaInicio?.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin?.ToString("yyyy-MM-dd")"
+                                   asp-route-ExcluirPendientes="@Model.ExcluirPendientes"
+                                   asp-route-OrdenarPor="FlujoNeto" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "FlujoNeto" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Flujo Neto
+                                    @if (Model.OrdenarPor == "FlujoNeto") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -174,6 +222,7 @@
                         }
                     </tbody>
                     <tfoot>
+                        <!-- El tfoot se queda igual, ya que muestra los totales calculados en el C# -->
                         <tr class="fw-bold">
                             <td>Variación neta del efectivo</td>
                             <td class="text-end text-success">@totalEntradas.ToString("C")</td>
@@ -185,7 +234,6 @@
             </div>
         </div>
 
-        <!-- ESTADO DE CONCILIACIÓN -->
         <div class="proveedor-card">
             <div class="proveedor-header">
                 <h5 class="proveedor-title"><i class="bi bi-check2-square text-muted"></i> Movimientos por estado de conciliación</h5>

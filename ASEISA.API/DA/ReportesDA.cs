@@ -180,7 +180,6 @@ namespace DA
                 "ObtenerDiccionarioDatos",
                 commandType: CommandType.StoredProcedure);
 
-            // Agrupamos en la estructura de objetos (Módulo -> Vista -> Columnas)
             var listaPlanos = filas.Select(f => new
             {
                 Modulo = (string)f.Modulo,

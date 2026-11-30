@@ -7,6 +7,27 @@ namespace Web.Servicios;
 public class ReportesApiService(HttpClient cliente, IConfiguration configuracion)
 {
 
+    public async Task<LibroMayorResponse> ObtenerLibroMayorAsync(
+        int idCuentaContable, DateTime fechaInicio, DateTime fechaFin, string token, CancellationToken cancelacion)
+    {
+        string ruta = $"Reportes/ObtenerLibroMayor?idCuentaContable={idCuentaContable}&fechaInicio={fechaInicio:yyyy-MM-dd}&fechaFin={fechaFin:yyyy-MM-dd}";
+
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                throw new InvalidOperationException(error);
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        return await respuesta.Content.ReadFromJsonAsync<LibroMayorResponse>(cancellationToken: cancelacion) ?? new();
+    }
+
+
     public async Task<FlujoEfectivoResponse> ObtenerFlujoEfectivoAsync(
     DateTime fechaInicio, DateTime fechaFin, bool incluirPendientes, string token, CancellationToken cancelacion)
     {
@@ -117,6 +138,7 @@ public class ReportesApiService(HttpClient cliente, IConfiguration configuracion
         return await respuesta.Content.ReadFromJsonAsync<List<DiccionarioVista>>(cancellationToken: cancelacion) ?? new();
     }
 
+
     public async Task<List<Dictionary<string, object>>> EjecutarReporteAdHocAsync(
         AdHocRequest request, string token, CancellationToken cancelacion)
     {
@@ -167,7 +189,6 @@ public class ReportesApiService(HttpClient cliente, IConfiguration configuracion
 
         return (contenido, nombreArchivo);
     }
-
 
 
     private async Task<HttpResponseMessage> EnviarAsync(HttpMethod metodo, string ruta,

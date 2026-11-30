@@ -31,7 +31,7 @@ namespace Flujo
         public async Task<BalanceGeneralResponse> ObtenerBalanceGeneral(int idEmpresa, BalanceGeneralFiltro filtro)
         {
             ValidarId(idEmpresa, nameof(idEmpresa));
-            ValidarFechas(filtro.FechaCorte1, filtro.FechaCorte2);new BalanceGeneralResponse();
+            ValidarFechas(filtro.FechaCorte1, filtro.FechaCorte2);
             
             return await _reportesDA.ObtenerBalanceGeneral(idEmpresa, filtro);
         }
@@ -39,7 +39,7 @@ namespace Flujo
         public async Task<LibroMayorResponse> ObtenerLibroMayor(int idEmpresa, LibroMayorRequest request)
         {
             ValidarId(idEmpresa, nameof(idEmpresa));
-            ValidarFechas(request.FechaInicio, request.FechaFin);
+            ValidarRangoFechas(request.FechaInicio, request.FechaFin);
 
             return await _reportesDA.ObtenerLibroMayor(idEmpresa, request);
         }
@@ -73,6 +73,10 @@ namespace Flujo
                 case "balancegeneral":
                     nombreSP = "ObtenerBalanceGeneralDetalle"; 
                     tituloReporte = "Balance General";
+                    break;
+                case "libromayor":
+                    nombreSP = "ObtenerLibroMayor";
+                    tituloReporte = "Libro Mayor";
                     break;
                 default:
                     throw new ValidationException("El tipo de reporte no es válido.");
@@ -117,7 +121,6 @@ namespace Flujo
             if (request.Columnas == null || !request.Columnas.Any())
                 throw new ValidationException("Debe seleccionar al menos una columna.");
 
-            // 1. Obtener el diccionario para validar
             var diccionario = await _reportesDA.ObtenerDiccionarioAsync();
 
             foreach (var col in request.Columnas)

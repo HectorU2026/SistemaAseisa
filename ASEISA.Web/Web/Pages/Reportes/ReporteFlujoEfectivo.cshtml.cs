@@ -1,6 +1,7 @@
 using Abstracciones.Modelos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Web.Helpers;
 using Web.Servicios;
 
 namespace Web.Pages.Reportes
@@ -19,6 +20,12 @@ namespace Web.Pages.Reportes
 
         [BindProperty(SupportsGet = true)]
         public bool ExcluirPendientes { get; set; } = false;
+
+        [BindProperty(SupportsGet = true)]
+        public string? OrdenarPor { get; set; }
+
+        [BindProperty(SupportsGet = true)]
+        public bool Ascendente { get; set; } = true;
 
         public string? MensajeError { get; set; }
 
@@ -48,6 +55,11 @@ namespace Web.Pages.Reportes
             {
                 Reporte = await _apiService.ObtenerFlujoEfectivoAsync(
                     FechaInicio.Value, FechaFin.Value, !ExcluirPendientes, token, HttpContext.RequestAborted);
+
+                if (!string.IsNullOrEmpty(OrdenarPor) && Reporte.Categorias.Any())
+                {
+                    Reporte.Categorias = OrdenarReportes.Ordenar(Reporte.Categorias, OrdenarPor, Ascendente);
+                }
             }
             catch (InvalidOperationException ex)
             {
