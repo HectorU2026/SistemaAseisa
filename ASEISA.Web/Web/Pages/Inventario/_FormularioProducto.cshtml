@@ -1,0 +1,241 @@
+@model Web.Pages.Inventario.IProductoFormularioPagina
+
+<form method="post" class="producto-formulario" data-producto-form>
+    <input type="hidden" asp-for="Nombre" />
+    <input type="hidden" asp-for="Pagina" />
+    <input type="hidden" asp-for="TamanoPagina" />
+    @if (Model.EsEdicion)
+    {
+        <input type="hidden" asp-for="Formulario.IdProducto" />
+    }
+
+    <p class="producto-formulario-nota">Los campos marcados con * son obligatorios.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeBloqueo))
+    {
+        <div class="alert alert-warning" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeBloqueo
+        </div>
+    }
+
+    <section class="producto-seccion">
+        <h2>Información general</h2>
+        <div class="row g-3">
+            @if (Model.EsEdicion)
+            {
+                <div class="col-md-4">
+                    <label class="form-label">Código</label>
+                    <input class="form-control" value="@Model.CodigoVisible" readonly />
+                </div>
+            }
+            else
+            {
+                <div class="col-md-4">
+                    <label class="form-label obligatorio" asp-for="Formulario.Codigo">Código</label>
+                    <input class="form-control" asp-for="Formulario.Codigo" maxlength="50" required />
+                </div>
+            }
+
+            <div class="col-md-8">
+                <label class="form-label obligatorio" asp-for="Formulario.Nombre">Nombre</label>
+                <input class="form-control" asp-for="Formulario.Nombre" maxlength="150" required />
+            </div>
+
+            <div class="col-12">
+                <label class="form-label" asp-for="Formulario.Descripcion">Descripción</label>
+                <textarea class="form-control" asp-for="Formulario.Descripcion" maxlength="300" rows="2"></textarea>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label obligatorio" asp-for="Formulario.TipoProducto">Tipo de producto</label>
+                <select class="form-select" asp-for="Formulario.TipoProducto" required>
+                    <option value="">Seleccione</option>
+                    <option value="bienes">Bienes</option>
+                    <option value="servicios">Servicios</option>
+                    <option value="combo">Combo</option>
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label obligatorio" asp-for="Formulario.PoliticaFacturacion">Política de facturación</label>
+                <select class="form-select" asp-for="Formulario.PoliticaFacturacion" required>
+                    <option value="">Seleccione</option>
+                    <option value="cantidad ordenada">Cantidad ordenada</option>
+                    <option value="cantidad entregada">Cantidad entregada</option>
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label obligatorio" asp-for="Formulario.IdEstado">Estado</label>
+                <select class="form-select" asp-for="Formulario.IdEstado" required>
+                    <option value="">Seleccione</option>
+                    @foreach (var estado in Model.Estados)
+                    {
+                        <option value="@estado.IdEstado">@estado.NombreEstado</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <section class="producto-seccion">
+        <h2>Precios e impuestos</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label obligatorio" asp-for="Formulario.PrecioVenta">Precio de venta</label>
+                <input class="form-control" asp-for="Formulario.PrecioVenta" inputmode="decimal" required />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label obligatorio" asp-for="Formulario.PorcentajeImpuestoVenta">Impuesto de venta (%)</label>
+                <input class="form-control" asp-for="Formulario.PorcentajeImpuestoVenta" inputmode="decimal" required />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label obligatorio" asp-for="Formulario.CostoPromedio">Costo promedio</label>
+                <input class="form-control" asp-for="Formulario.CostoPromedio" inputmode="decimal" required />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label obligatorio" asp-for="Formulario.PorcentajeImpuestoCompra">Impuesto de compra (%)</label>
+                <input class="form-control" asp-for="Formulario.PorcentajeImpuestoCompra" inputmode="decimal" required />
+            </div>
+        </div>
+    </section>
+
+    <section class="producto-seccion">
+        <h2>Inventario y logística</h2>
+
+        @if (Model.Existencias.Count > 1)
+        {
+            <div class="table-responsive mb-3">
+                <table class="table contactos-table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Bodega</th>
+                            <th scope="col" class="text-end">Cantidad disponible</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var existencia in Model.Existencias)
+                        {
+                            <tr>
+                                <td>@existencia.Bodega</td>
+                                <td class="text-end">@existencia.CantidadDisponible.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label obligatorio" asp-for="Formulario.IdBodega">Bodega</label>
+                <select class="form-select" asp-for="Formulario.IdBodega" required>
+                    <option value="">Seleccione</option>
+                    @foreach (var bodega in Model.Bodegas)
+                    {
+                        var texto = string.IsNullOrWhiteSpace(bodega.Codigo)
+                            ? bodega.Nombre
+                            : $"{bodega.Codigo} - {bodega.Nombre}";
+                        <option value="@bodega.IdBodega">@texto</option>
+                    }
+                </select>
+            </div>
+
+            @if (!Model.EsEdicion)
+            {
+                <div class="col-md-6">
+                    <label class="form-label obligatorio" asp-for="Formulario.Cantidad">Cantidad inicial</label>
+                    <input class="form-control" asp-for="Formulario.Cantidad" inputmode="decimal" required />
+                </div>
+            }
+            else if (Model.Existencias.Count == 1)
+            {
+                <div class="col-md-6">
+                    <label class="form-label">Cantidad disponible</label>
+                    <input class="form-control"
+                           value="@Model.Existencias[0].CantidadDisponible.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"
+                           readonly />
+                </div>
+            }
+
+            <div class="col-md-4">
+                <label class="form-label obligatorio" asp-for="Formulario.TiempoEntrega">Tiempo de entrega</label>
+                <input class="form-control" asp-for="Formulario.TiempoEntrega" inputmode="numeric" required />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label" asp-for="Formulario.Peso">Peso</label>
+                <input class="form-control" asp-for="Formulario.Peso" inputmode="decimal" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label" asp-for="Formulario.Volumen">Volumen</label>
+                <input class="form-control" asp-for="Formulario.Volumen" inputmode="decimal" />
+            </div>
+        </div>
+    </section>
+
+    <section class="producto-seccion">
+        <h2>Configuración contable</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label obligatorio" asp-for="Formulario.IdCuentaIngreso">Cuenta de ingreso</label>
+                <select class="form-select" asp-for="Formulario.IdCuentaIngreso" required>
+                    <option value="">Seleccione</option>
+                    @foreach (var cuenta in Model.CuentasIngreso)
+                    {
+                        <option value="@cuenta.IdCuentaContable">@cuenta.NombreCompleto</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label obligatorio" asp-for="Formulario.IdCuentaGasto">Cuenta de gasto</label>
+                <select class="form-select" asp-for="Formulario.IdCuentaGasto" required>
+                    <option value="">Seleccione</option>
+                    @foreach (var cuenta in Model.CuentasGasto)
+                    {
+                        <option value="@cuenta.IdCuentaContable">@cuenta.NombreCompleto</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <div class="producto-formulario-acciones">
+        <a class="btn btn-contacto-outline"
+           asp-page="/Inventario/Listado"
+           asp-route-Nombre="@Model.Nombre"
+           asp-route-Pagina="@Model.Pagina"
+           asp-route-TamanoPagina="@Model.TamanoPagina">
+            Volver
+        </a>
+        @if (Model.PuedeEnviar)
+        {
+            <button type="submit" class="btn btn-contacto-primary">
+                @(Model.EsEdicion ? "Guardar cambios" : "Registrar producto")
+            </button>
+        }
+    </div>
+</form>
+
+<script>
+    (function () {
+        var formulario = document.querySelector('[data-producto-form]');
+        if (!formulario) return;
+        var enviando = false;
+        formulario.addEventListener('submit', function (evento) {
+            if (enviando) {
+                evento.preventDefault();
+                return;
+            }
+            enviando = true;
+            var boton = formulario.querySelector('[type="submit"]');
+            if (boton) setTimeout(function () { boton.disabled = true; }, 0);
+        });
+    })();
+</script>

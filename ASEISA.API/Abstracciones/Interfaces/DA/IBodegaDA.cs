@@ -8,5 +8,6 @@ namespace Abstracciones.Interfaces.DA
     public interface IBodegaDA
     {
         Task<int> RegistrarBodega(Bodega bodega);
+        Task<IReadOnlyList<BodegaCatalogoItem>> ObtenerBodegas(int idEmpresa);
     }
 }

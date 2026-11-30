@@ -3,12 +3,39 @@
 
 @{
     ViewData["Title"] = "Inventario";
-    var columnas = Model.PuedeVerCostos ? 8 : 5;
+    var muestraAcciones = Model.PuedeGestionar || Model.PuedeInhabilitar;
+    var columnas = 3 + (Model.PuedeVerCostos ? 1 : 0) + 1 + (muestraAcciones ? 1 : 0);
+    var textoTotal = Model.Total == 1 ? "1 registro" : $"{Model.Total} registros";
+
+    string PresentarTipo(string? tipo)
+    {
+        if (string.IsNullOrWhiteSpace(tipo))
+            return "—";
+
+        var texto = tipo.Trim().ToLowerInvariant();
+        return texto switch
+        {
+            "bienes" => "Bienes",
+            "servicios" => "Servicios",
+            "combo" => "Combo",
+            _ => char.ToUpper(texto[0]) + texto[1..]
+        };
+    }
+
+    string ClaseEstado(string? estado)
+    {
+        if (string.Equals(estado?.Trim(), "Activo", StringComparison.OrdinalIgnoreCase))
+            return "activo";
+        if (string.Equals(estado?.Trim(), "Inactivo", StringComparison.OrdinalIgnoreCase))
+            return "inactivo";
+        return string.Empty;
+    }
 }
 
 <link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/inventario-listado.css" asp-append-version="true" />
 
-<div class="contactos-page">
+<div class="contactos-page inventario-listado">
     <div class="contactos-header">
         <div>
             <div class="contactos-breadcrumb">
@@ -18,7 +45,48 @@
             <h1>Productos</h1>
             <p>Consulte el catálogo de productos de su empresa.</p>
         </div>
+        @if (Model.PuedeGestionar)
+        {
+            <div class="inventario-header-acciones">
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/RegistrarBodega">
+                    <i class="bi bi-building" aria-hidden="true"></i>
+                    Nueva bodega
+                </a>
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/Existencia">
+                    <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+                    Consultar existencia
+                </a>
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/InventarioFisico">
+                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                    Inventario físico
+                </a>
+                <a class="btn btn-contacto-outline"
+                   asp-page="/Inventario/IngresoProducto">
+                    <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+                    Ingreso de productos
+                </a>
+                <a class="btn btn-contacto-primary"
+                   asp-page="/Inventario/Registrar"
+                   asp-route-Nombre="@Model.Nombre"
+                   asp-route-Pagina="@Model.Pagina"
+                   asp-route-TamanoPagina="@Model.TamanoPagina">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Nuevo producto
+                </a>
+            </div>
+        }
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeExito))
+    {
+        <div class="alert alert-success" role="alert">
+            <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeExito
+        </div>
+    }
 
     @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
     {
@@ -36,7 +104,7 @@
             </div>
             @if (string.IsNullOrWhiteSpace(Model.MensajeError))
             {
-                <span class="contactos-count">@Model.Total registros</span>
+                <span class="contactos-count">@textoTotal</span>
             }
         </div>
 
@@ -71,16 +139,17 @@
                 <table class="table contactos-table align-middle">
                     <thead>
                         <tr>
-                            <th scope="col">Nombre</th>
+                            <th scope="col">Producto</th>
                             <th scope="col">Tipo</th>
-                            <th scope="col">Política</th>
-                            <th scope="col" class="text-end">Precio de venta</th>
-                            <th scope="col">Estado</th>
+                            <th scope="col" class="inventario-numero">Precio de venta</th>
                             @if (Model.PuedeVerCostos)
                             {
-                                <th scope="col" class="text-end">Costo promedio</th>
-                                <th scope="col">Cuenta de ingreso</th>
-                                <th scope="col">Cuenta de gasto</th>
+                                <th scope="col" class="inventario-numero">Costo promedio</th>
+                            }
+                            <th scope="col">Estado</th>
+                            @if (muestraAcciones)
+                            {
+                                <th scope="col" class="inventario-acciones">Acciones</th>
                             }
                         </tr>
                     </thead>
@@ -97,18 +166,91 @@
                         }
                         @foreach (var producto in Model.Items)
                         {
+                            var detalleId = $"detalle-producto-{producto.IdProducto}";
                             <tr>
-                                <td><strong>@producto.Nombre</strong></td>
-                                <td>@producto.TipoProducto</td>
-                                <td>@producto.PoliticaFacturacion</td>
-                                <td class="text-end">@producto.PrecioVenta.ToString("N2")</td>
-                                <td>@producto.Estado</td>
+                                <td>
+                                    <div class="inventario-producto">
+                                        <button type="button"
+                                                class="inventario-expandir"
+                                                data-inventario-detalle
+                                                aria-expanded="false"
+                                                aria-controls="@detalleId"
+                                                title="Ver información adicional"
+                                                aria-label="Ver información adicional de @producto.Nombre">
+                                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                                        </button>
+                                        <span class="inventario-producto-texto">
+                                            <strong>@producto.Nombre</strong>
+                                            @if (!string.IsNullOrWhiteSpace(producto.Codigo))
+                                            {
+                                                <span class="inventario-producto-codigo">@producto.Codigo</span>
+                                            }
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>@PresentarTipo(producto.TipoProducto)</td>
+                                <td class="inventario-numero">@producto.PrecioVenta.ToString("N2")</td>
                                 @if (Model.PuedeVerCostos)
                                 {
-                                    <td class="text-end">@(producto.CostoPromedio?.ToString("N2") ?? "—")</td>
-                                    <td>@producto.CuentaIngreso</td>
-                                    <td>@producto.CuentaGasto</td>
+                                    <td class="inventario-numero">@(producto.CostoPromedio?.ToString("N2") ?? "—")</td>
                                 }
+                                <td>
+                                    <span class="inventario-estado @ClaseEstado(producto.Estado)">@producto.Estado</span>
+                                </td>
+                                @if (muestraAcciones)
+                                {
+                                    <td class="inventario-acciones">
+                                        <div class="inventario-acciones-grupo">
+                                            @if (Model.PuedeGestionar)
+                                            {
+                                                <a class="inventario-accion"
+                                                   asp-page="/Inventario/Editar"
+                                                   asp-route-idProducto="@producto.IdProducto"
+                                                   asp-route-Nombre="@Model.Nombre"
+                                                   asp-route-Pagina="@Model.Pagina"
+                                                   asp-route-TamanoPagina="@Model.TamanoPagina"
+                                                   title="Editar producto"
+                                                   aria-label="Editar @producto.Nombre">
+                                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                </a>
+                                            }
+                                            @if (Model.PuedeInhabilitar && !string.Equals(producto.Estado?.Trim(), "Inactivo", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <button type="button"
+                                                        class="inventario-accion inhabilitar"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalInhabilitarProducto"
+                                                        data-id="@producto.IdProducto"
+                                                        data-nombre="@producto.Nombre"
+                                                        title="Inhabilitar producto"
+                                                        aria-label="Inhabilitar @producto.Nombre">
+                                                    <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                            <tr class="inventario-detalle" id="@detalleId" hidden>
+                                <td colspan="@columnas">
+                                    <div class="inventario-detalle-grid">
+                                        <p>
+                                            <span>Política de facturación</span>
+                                            <strong>@producto.PoliticaFacturacion</strong>
+                                        </p>
+                                        @if (Model.PuedeVerCostos)
+                                        {
+                                            <p>
+                                                <span>Cuenta de ingreso</span>
+                                                <strong>@producto.CuentaIngreso</strong>
+                                            </p>
+                                            <p>
+                                                <span>Cuenta de gasto</span>
+                                                <strong>@producto.CuentaGasto</strong>
+                                            </p>
+                                        }
+                                    </div>
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -143,3 +285,81 @@
         }
     </section>
 </div>
+
+@if (Model.PuedeInhabilitar)
+{
+    <div class="modal fade"
+         id="modalInhabilitarProducto"
+         tabindex="-1"
+         aria-labelledby="modalInhabilitarProductoTitulo"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content contacto-modal">
+                <div class="modal-body text-center">
+                    <div class="contacto-modal-icono desactivar">
+                        <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                    </div>
+                    <h3 id="modalInhabilitarProductoTitulo">Inhabilitar producto</h3>
+                    <p class="contacto-modal-descripcion">
+                        ¿Está seguro de que desea inhabilitar <strong data-nombre-producto></strong>?
+                    </p>
+                    <form method="post" asp-page-handler="Inhabilitar" data-inhabilitar-producto>
+                        <input type="hidden" name="idProducto" value="" />
+                        <input type="hidden" name="Nombre" value="@Model.Nombre" />
+                        <input type="hidden" name="Pagina" value="@Model.Pagina" />
+                        <input type="hidden" name="TamanoPagina" value="@Model.TamanoPagina" />
+                        <div class="contacto-modal-acciones">
+                            <button type="button" class="btn btn-contacto-outline" data-bs-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="btn btn-contacto-confirmar desactivar">
+                                Inhabilitar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var modal = document.getElementById('modalInhabilitarProducto');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function (evento) {
+                var boton = evento.relatedTarget;
+                if (!boton) return;
+                modal.querySelector('[name="idProducto"]').value = boton.getAttribute('data-id') || '';
+                var nombre = modal.querySelector('[data-nombre-producto]');
+                if (nombre) nombre.textContent = boton.getAttribute('data-nombre') || 'este producto';
+            });
+            var formulario = modal.querySelector('[data-inhabilitar-producto]');
+            var enviando = false;
+            formulario.addEventListener('submit', function (evento) {
+                if (enviando) {
+                    evento.preventDefault();
+                    return;
+                }
+                enviando = true;
+                var boton = formulario.querySelector('[type="submit"]');
+                if (boton) setTimeout(function () { boton.disabled = true; }, 0);
+            });
+        })();
+    </script>
+}
+
+<script>
+    (function () {
+        document.querySelectorAll("[data-inventario-detalle]").forEach(function (boton) {
+            boton.addEventListener("click", function () {
+                var panel = document.getElementById(boton.getAttribute("aria-controls"));
+                if (!panel) return;
+                var abierto = boton.getAttribute("aria-expanded") === "true";
+                boton.setAttribute("aria-expanded", abierto ? "false" : "true");
+                panel.hidden = abierto;
+                var icono = boton.querySelector("i");
+                if (icono) icono.className = abierto ? "bi bi-chevron-right" : "bi bi-chevron-down";
+            });
+        });
+    })();
+</script>

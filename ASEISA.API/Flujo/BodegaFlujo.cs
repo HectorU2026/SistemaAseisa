@@ -30,5 +30,15 @@ namespace Flujo
 
             return await _bodegaDA.RegistrarBodega(bodega);
         }
+
+        public async Task<IReadOnlyList<BodegaCatalogoItem>> ObtenerBodegas(int idEmpresa)
+        {
+            if (idEmpresa <= 0)
+            {
+                return Array.Empty<BodegaCatalogoItem>();
+            }
+
+            return await _bodegaDA.ObtenerBodegas(idEmpresa);
+        }
     }
 }

@@ -1,0 +1,47 @@
+@page "{idProducto:int}"
+@model Web.Pages.Inventario.EditarModel
+
+@{
+    ViewData["Title"] = "Editar producto";
+}
+
+<link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/producto-formulario.css" asp-append-version="true" />
+
+<div class="contactos-page">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb">
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
+                <span>Operaciones / Inventario</span>
+            </div>
+            <h1>Editar producto</h1>
+            <p>Actualice los datos del producto de su empresa.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeError
+        </div>
+    }
+
+    @if (Model.ProductoEncontrado)
+    {
+        <section class="contactos-panel producto-formulario-panel">
+            <partial name="_FormularioProducto" model="Model" />
+        </section>
+    }
+    else
+    {
+        <a class="btn btn-contacto-outline"
+           asp-page="/Inventario/Listado"
+           asp-route-Nombre="@Model.Nombre"
+           asp-route-Pagina="@Model.Pagina"
+           asp-route-TamanoPagina="@Model.TamanoPagina">
+            Volver al listado
+        </a>
+    }
+</div>

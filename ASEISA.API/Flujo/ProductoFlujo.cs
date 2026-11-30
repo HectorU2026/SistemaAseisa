@@ -181,5 +181,41 @@ namespace Flujo
 
             return await _productoDA.ObtenerProductos(filtro);
         }
+
+        public async Task<IReadOnlyList<EstadoProductoItem>?> ObtenerEstadosProducto()
+        {
+            var estados = await _productoDA.ObtenerEstadosProducto();
+            var activos = estados.Count(estado =>
+                string.Equals(estado.NombreEstado?.Trim(), "Activo", StringComparison.OrdinalIgnoreCase));
+            var inactivos = estados.Count(estado =>
+                string.Equals(estado.NombreEstado?.Trim(), "Inactivo", StringComparison.OrdinalIgnoreCase));
+
+            if (activos != 1 || inactivos != 1 || estados.Count != 2)
+            {
+                return null;
+            }
+
+            return estados;
+        }
+
+        public async Task<IReadOnlyList<CuentaContableResponse>> ObtenerCuentasProducto(int idEmpresa)
+        {
+            if (idEmpresa <= 0)
+            {
+                return Array.Empty<CuentaContableResponse>();
+            }
+
+            return await _productoDA.ObtenerCuentasProducto(idEmpresa);
+        }
+
+        public Task<ProductoDetalle?> ObtenerProducto(int idProducto, int idEmpresa)
+        {
+            if (idProducto <= 0 || idEmpresa <= 0)
+            {
+                return Task.FromResult<ProductoDetalle?>(null);
+            }
+
+            return _productoDA.ObtenerProducto(idProducto, idEmpresa);
+        }
     }
 }
