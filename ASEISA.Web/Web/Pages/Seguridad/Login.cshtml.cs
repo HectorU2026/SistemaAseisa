@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Web.Servicios;
+using Web.Errores;
+using ASEISA.Errores;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
@@ -25,6 +27,7 @@ namespace Web.Pages.Seguridad
         };
 
         public string? MensajeError { get; private set; }
+        public string? MensajeInformativo => User.Identity?.IsAuthenticated!=true&&Request.Query["aviso"]=="sesion-finalizada" ? "Su sesión ha expirado o dejó de ser válida. Inicie sesión nuevamente." : null;
 
         public LoginModel(
             IConfiguracion configuracion,
@@ -37,7 +40,7 @@ namespace Web.Pages.Seguridad
         public IActionResult OnGet()
         {
             if (User.Identity?.IsAuthenticated == true)
-                return RedirectToPage("/Index");
+                return RedirectToPage(User.IsInRole("Superadministrador") ? "/Plataforma/Index" : "/Index");
 
             return Page();
         }
@@ -50,11 +53,20 @@ namespace Web.Pages.Seguridad
             try
             {
                 var endpoint = _configuracion.ObtenerMetodo("ApiEndPointsSeguridad", "Login");
-                using var respuesta = await _httpClientFactory.CreateClient().PostAsJsonAsync(
-                    endpoint, new Login { Correo = correo, ContrasenaHash = loginInfo.ContrasenaHash });
+                using var solicitud = new HttpRequestMessage(HttpMethod.Post, endpoint) {
+                    Content = JsonContent.Create(new Login { Correo = correo, ContrasenaHash = loginInfo.ContrasenaHash })
+                };
+                // Un 401 de este endpoint representa credenciales rechazadas, no una cookie revocada.
+                solicitud.Options.Set(ErroresHttpHandler.CredencialesLogin, true);
+                using var respuesta = await _httpClientFactory.CreateClient().SendAsync(solicitud);
                 if (!respuesta.IsSuccessStatusCode)
                 {
-                    MensajeError = "No fue posible iniciar sesión. Verifique sus credenciales.";
+                    Response.StatusCode = (int)respuesta.StatusCode;
+                    MensajeError = respuesta.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                        ? "No fue posible iniciar sesión. Verifique sus credenciales."
+                        : MensajesErrores.Estado((int)respuesta.StatusCode).Mensaje;
+                    if (RutasError.EsJson(Request))
+                        return new JsonResult(new { status=Response.StatusCode, mensaje=MensajeError }) { StatusCode=Response.StatusCode };
                     return Page();
                 }
                 var token = await respuesta.Content.ReadFromJsonAsync<Token>(
@@ -62,10 +74,10 @@ namespace Web.Pages.Seguridad
                 if (token?.ValidacionExitosa != true || string.IsNullOrWhiteSpace(token.AccessToken))
                 {
                     MensajeError = token?.CodigoEstado switch {
-                        "PENDIENTE"=>"Tu cuenta está pendiente de aprobación por un administrador.",
-                        "RECHAZADO"=>"Tu solicitud de registro fue rechazada. Consultá con la administración.",
-                        "INACTIVO"=>"Tu cuenta está inactiva. Consultá con la administración.",
-                        "NO_DISPONIBLE"=>"Tu cuenta no tiene acceso habilitado. Consultá con la administración.",
+                        "PENDIENTE"=>"Su cuenta está pendiente de aprobación por un administrador.",
+                        "RECHAZADO"=>"Su solicitud de registro fue rechazada. Consulte con la administración.",
+                        "INACTIVO"=>"Su cuenta está inactiva. Consulte con la administración.",
+                        "NO_DISPONIBLE"=>"Su cuenta no tiene acceso habilitado. Consulte con la administración.",
                         _=>"No fue posible validar su sesión. Verifique sus credenciales." };
                     return Page();
                 }
@@ -106,27 +118,30 @@ namespace Web.Pages.Seguridad
                     propiedadesAutenticacion
                 );
                 if(identidad.HasClaim(ClaimTypes.Role,"Superadministrador"))return RedirectToPage("/Plataforma/Index");
-                await EjecutarSinBloquearLogin(() => ActualizarUltimoAcceso(correo));
 
-                var returnUrl = Request.Query["ReturnUrl"].ToString();
+                var returnUrl = Web.Errores.RutasError.Local(Request.Query["ReturnUrl"]);
                 return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
                     ? LocalRedirect(returnUrl) : RedirectToPage("/Index");
             }
             catch (HttpRequestException)
             {
-                MensajeError = "No fue posible conectar con el servidor de seguridad.";
+                Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                MensajeError = "No fue posible conectar con el servidor de seguridad. Intente nuevamente más tarde.";
             }
             catch (TaskCanceledException)
             {
+                Response.StatusCode = StatusCodes.Status504GatewayTimeout;
                 MensajeError = "La conexión tardó demasiado. Intente nuevamente.";
             }
             catch (JsonException)
             {
-                MensajeError = "El servidor devolvió una respuesta inesperada.";
+                Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                MensajeError = "No fue posible verificar la respuesta del servicio de seguridad. Intente nuevamente más tarde.";
             }
             catch (Exception)
             {
-                MensajeError = "Ocurrió un error inesperado al iniciar sesión.";
+                Response.StatusCode = StatusCodes.Status500InternalServerError;
+                MensajeError = "Ocurrió un error inesperado al iniciar sesión. Intente nuevamente más tarde.";
             }
             return Page();
         }
@@ -163,37 +178,6 @@ namespace Web.Pages.Seguridad
                     "Ingrese su contraseña."
                 );
             }
-        }
-
-        private async Task EjecutarSinBloquearLogin(
-            Func<Task> accion)
-        {
-            try
-            {
-                await accion();
-            }
-            catch (Exception ex)
-            {
-            }
-        }
-
-        private async Task ActualizarUltimoAcceso(
-            string correo)
-        {
-            var endpoint = _configuracion.ObtenerMetodo(
-                "ApiEndPoints",
-                "ActualizarUltimoAcceso"
-            );
-
-            var url =
-                $"{endpoint}?correo={Uri.EscapeDataString(correo)}";
-
-            using var respuesta =
-                await _httpClientFactory
-                    .CreateClient()
-                    .PostAsync(url, null);
-
-            respuesta.EnsureSuccessStatusCode();
         }
 
     }

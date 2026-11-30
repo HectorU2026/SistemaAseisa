@@ -92,7 +92,7 @@ public class PagadasModel(FacturaApiService servicio) : PageModel
         {
             MensajeError = string.IsNullOrWhiteSpace(ex.Message)
                 ? "No se pudo consultar las facturas pagadas."
-                : ex.Message;
+                : ASEISA.Errores.MensajesErrores.DesdeExcepcion(ex,!HttpMethods.IsGet(Request.Method));
         }
         catch (Exception ex) when (FacturaApiService.EsErrorDeCarga(ex, ct))
         {

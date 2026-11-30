@@ -1,6 +1,7 @@
 CREATE TRIGGER dbo.ProtegerUsuarioPlataforma ON dbo.USUARIO AFTER UPDATE AS
 BEGIN
     SET NOCOUNT ON;
+    IF EXISTS(SELECT 1 FROM deleted WHERE es_plataforma=1) EXEC dbo.ProtegerSuperadministradores;
     IF EXISTS(SELECT 1 FROM inserted I JOIN deleted D ON D.id_usuario=I.id_usuario
         WHERE I.es_plataforma<>D.es_plataforma OR I.id_empresa<>D.id_empresa
         OR (I.id_empresa IS NULL AND D.id_empresa IS NOT NULL) OR (I.id_empresa IS NOT NULL AND D.id_empresa IS NULL))
