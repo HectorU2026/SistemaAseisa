@@ -1,8 +1,13 @@
 ﻿using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Flujo;
+using Flujo.Helpers;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using System.ComponentModel.DataAnnotations;
+using System.Data;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace API.Controllers
 {
@@ -18,6 +23,24 @@ namespace API.Controllers
         {
             _usuarioFlujo = usuarioFlujo;
             _reportesFlujo = reportesFlujo;
+        }
+
+        [HttpGet("ObtenerFlujoEfectivo")]
+        public async Task<IActionResult> ObtenerFlujoEfectivo([FromQuery] FlujoEfectivoRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerFlujoEfectivo(contexto.Value.IdEmpresa, request);
+                return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         [HttpGet("ObtenerBalanceGeneral")]
@@ -65,6 +88,101 @@ namespace API.Controllers
             }
             return Ok(resultado);
         }
+
+
+        [HttpGet("ExportarExcel")]
+        public async Task<IActionResult> ExportarExcel(
+        [FromQuery] string reporte,
+        [FromQuery] Dictionary<string, string> filtros)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (contexto == null) return Unauthorized("No se pudo identificar al usuario.");
+
+            var (idEmpresa, _) = contexto.Value;
+
+            try
+            {
+                byte[] excelBytes;
+                string nombreArchivo;
+
+                if (reporte.ToLower() == "adhoc")
+                {
+                    if (!filtros.TryGetValue("columnas", out var columnasJson) || string.IsNullOrEmpty(columnasJson))
+                        return BadRequest("Debe enviar las columnas para el reporte Ad-Hoc.");
+
+                    var columnas = JsonSerializer.Deserialize<List<AdHocColumnaRequest>>(columnasJson);
+                    var requestAdHoc = new AdHocRequest { Columnas = columnas! };
+
+                    var datosAdHoc = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, requestAdHoc);
+
+                    if (datosAdHoc == null || !datosAdHoc.Any())
+                        return BadRequest("No existen datos para exportar.");
+
+                    excelBytes = ExcelHelper.GenerarExcelGenerico(datosAdHoc, "Reporte Ad-Hoc", "ASEISA");
+                    nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                }
+                else
+                {
+                    excelBytes = await _reportesFlujo.ExportarExcelAsync(reporte, idEmpresa, filtros);
+                    nombreArchivo = $"{reporte}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                }
+
+                return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error al generar el archivo Excel: {ex.Message}");
+            }
+        }
+
+
+        [HttpPost("ExportarAdHoc")]
+        public async Task<IActionResult> ExportarAdHoc([FromBody] AdHocRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (contexto == null) return Unauthorized();
+
+            var (idEmpresa, _) = contexto.Value;
+
+            try
+            {
+                var datos = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, request);
+
+                if (datos == null || !datos.Any())
+                    return BadRequest("No existen datos para exportar con las columnas seleccionadas.");
+
+                byte[] excelBytes = ExcelHelper.GenerarExcelGenerico(datos, "Reporte Ad-Hoc", "ASEISA");
+                string nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+
+                return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
+            }
+            catch (ValidationException ex) { return BadRequest(ex.Message); }
+            catch (Exception ex) { return StatusCode(500, $"Error interno: {ex.Message}"); }
+        }
+
+
+        [HttpGet("Diccionario")]
+        public async Task<IActionResult> ObtenerDiccionario()
+        {
+            var diccionario = await _reportesFlujo.ObtenerDiccionarioAsync();
+            return Ok(diccionario);
+        }
+
+        [HttpPost("Ejecutar")]
+        public async Task<IActionResult> Ejecutar([FromBody] AdHocRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            var resultado = await _reportesFlujo.EjecutarReporteAsync(contexto.Value.IdEmpresa, request);
+            return Ok(resultado);
+        }
+
 
 
         #region "Helpers"

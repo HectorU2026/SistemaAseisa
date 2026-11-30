@@ -1,0 +1,266 @@
+﻿@page
+@model Web.Pages.Reportes.ReporteFlujoEfectivoModel
+@{
+    ViewData["Title"] = "Flujo de Efectivo";
+    var r = Model.Reporte;
+    var totalEntradas = r.Categorias.Sum(c => c.Entradas);
+    var totalSalidas = r.Categorias.Sum(c => c.Salidas);
+    var totalNeto = r.Categorias.Sum(c => c.FlujoNeto);
+}
+
+@functions {
+    static string Etiqueta(string categoria) => categoria switch
+    {
+        "Operacion" => "Actividades de operación",
+        "Inversion" => "Actividades de inversión",
+        "Financiamiento" => "Actividades de financiamiento",
+        _ => categoria
+    };
+
+    static string ClaseMonto(decimal valor) =>
+        valor < 0 ? "text-danger" : valor > 0 ? "text-success" : "text-muted";
+
+    static string ClaseEstado(string estado) => estado switch
+    {
+        "Conciliado" => "text-bg-success",
+        "Pendiente" => "text-bg-warning",
+        _ => "text-bg-secondary"
+    };
+}
+
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+
+<div class="container mt-4 mb-5 reporte-container">
+
+    <div class="reporte-header">
+        <div>
+            <h1 class="reporte-title">Estado de Flujo de Efectivo</h1>
+            <p class="reporte-subtitle">Movimientos de efectivo clasificados por actividad</p>
+        </div>
+        <div class="reporte-meta">
+            <div><strong>Período:</strong> @Model.FechaInicio?.ToString("dd/MM/yyyy") – @Model.FechaFin?.ToString("dd/MM/yyyy")</div>
+            @if (!string.IsNullOrEmpty(r.Resumen.Moneda))
+            {
+                <div><strong>Moneda:</strong> @r.Resumen.Moneda</div>
+            }
+            <div><strong>Generado:</strong> @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.MensajeError))
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @Model.MensajeError
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.MensajeExportacion))
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @Model.MensajeExportacion
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+        <div class="card-body p-3 d-flex align-items-end justify-content-between flex-wrap gap-3">
+
+            <form method="get" class="d-flex align-items-end gap-3 flex-wrap m-0">
+                <div>
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1" for="fechaInicio">Desde</label>
+                    <input type="date" class="form-control" id="fechaInicio" name="FechaInicio"
+                           value="@(Model.FechaInicio?.ToString("yyyy-MM-dd"))" required />
+                </div>
+                <div>
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1" for="fechaFin">Hasta</label>
+                    <input type="date" class="form-control" id="fechaFin" name="FechaFin"
+                           value="@(Model.FechaFin?.ToString("yyyy-MM-dd"))" required />
+                </div>
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" name="ExcluirPendientes" value="true"
+                           id="chkPendientes" checked="@Model.ExcluirPendientes">
+                    <label class="form-check-label fw-semibold text-secondary" for="chkPendientes">
+                        Excluir movimientos pendientes de conciliación
+                    </label>
+                </div>
+                
+
+                <button type="submit" class="btn btn-outline-secondary outline-secondary d-flex align-items-center gap-2">
+                    <i class="bi bi-arrow-repeat"></i><span class="fw-semibold">Generar</span>
+                </button>
+                <a href="/Reportes/ReporteFlujoEfectivo" class="btn btn-outline-secondary btn-sm mb-2">Limpiar Filtros</a>
+            </form>
+
+            <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                <input type="hidden" name="FechaInicio" value="@(Model.FechaInicio?.ToString("yyyy-MM-dd"))" />
+                <input type="hidden" name="FechaFin" value="@(Model.FechaFin?.ToString("yyyy-MM-dd"))" />
+                <input type="hidden" name="ExcluirPendientes" value="@Model.ExcluirPendientes.ToString().ToLower()" />
+
+                <button type="submit" class="btn btn-success shadow-sm d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-excel text-white fs-5"></i> Exportar a Excel
+                </button>
+                
+            </form>
+        </div>
+    </div>
+
+    @if (string.IsNullOrEmpty(Model.MensajeError))
+    {
+        @if (r.Resumen.SinMovimientos)
+        {
+            <div class="alert alert-info shadow-sm" role="alert">
+                <i class="bi bi-info-circle-fill me-2"></i>
+                @(r.Resumen.Mensaje ?? "No hay movimientos de efectivo en el período seleccionado.")
+            </div>
+        }
+
+        <!-- CONCILIACIÓN DEL SALDO DE EFECTIVO -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-4">
+                <div class="kpi-card">
+                    <div class="kpi-icon brand"><i class="bi bi-bank"></i></div>
+                    <div>
+                        <p class="kpi-label">Saldo Inicial</p>
+                        <h4 class="kpi-value">@r.Resumen.SaldoInicial.ToString("C")</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="kpi-card">
+                    <div class="kpi-icon @(r.Resumen.VariacionNeta < 0 ? "danger" : "success")"><i class="bi bi-arrow-left-right"></i></div>
+                    <div>
+                        <p class="kpi-label">Variación Neta</p>
+                        <h4 class="kpi-value @ClaseMonto(r.Resumen.VariacionNeta)">@r.Resumen.VariacionNeta.ToString("C")</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="kpi-card">
+                    <div class="kpi-icon brand"><i class="bi bi-wallet2"></i></div>
+                    <div>
+                        <p class="kpi-label">Saldo Final</p>
+                        <h4 class="kpi-value">@r.Resumen.SaldoFinal.ToString("C")</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="proveedor-card mb-4">
+            <div class="proveedor-header">
+                <h5 class="proveedor-title"><i class="bi bi-diagram-3 text-muted"></i> Flujo por actividad</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-reporte">
+                    <thead>
+                        <tr>
+                            <th>Actividad</th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./ReporteFlujoEfectivo" 
+                                   asp-route-FechaInicio="@Model.FechaInicio?.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin?.ToString("yyyy-MM-dd")"
+                                   asp-route-ExcluirPendientes="@Model.ExcluirPendientes"
+                                   asp-route-OrdenarPor="Entradas" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "Entradas" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Entradas
+                                    @if (Model.OrdenarPor == "Entradas") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./ReporteFlujoEfectivo" 
+                                   asp-route-FechaInicio="@Model.FechaInicio?.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin?.ToString("yyyy-MM-dd")"
+                                   asp-route-ExcluirPendientes="@Model.ExcluirPendientes"
+                                   asp-route-OrdenarPor="Salidas" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "Salidas" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Salidas
+                                    @if (Model.OrdenarPor == "Salidas") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./ReporteFlujoEfectivo" 
+                                   asp-route-FechaInicio="@Model.FechaInicio?.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin?.ToString("yyyy-MM-dd")"
+                                   asp-route-ExcluirPendientes="@Model.ExcluirPendientes"
+                                   asp-route-OrdenarPor="FlujoNeto" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "FlujoNeto" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Flujo Neto
+                                    @if (Model.OrdenarPor == "FlujoNeto") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in r.Categorias)
+                        {
+                            if (c.Categoria == "Sin clasificar" && c.Entradas == 0 && c.Salidas == 0) continue;
+                            <tr>
+                                <td class="fw-semibold text-dark">@Etiqueta(c.Categoria)</td>
+                                <td class="text-end text-success">@c.Entradas.ToString("C")</td>
+                                <td class="text-end text-danger">@c.Salidas.ToString("C")</td>
+                                <td class="text-end fw-bold @ClaseMonto(c.FlujoNeto)">@c.FlujoNeto.ToString("C")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <!-- El tfoot se queda igual, ya que muestra los totales calculados en el C# -->
+                        <tr class="fw-bold">
+                            <td>Variación neta del efectivo</td>
+                            <td class="text-end text-success">@totalEntradas.ToString("C")</td>
+                            <td class="text-end text-danger">@totalSalidas.ToString("C")</td>
+                            <td class="text-end @ClaseMonto(totalNeto)">@totalNeto.ToString("C")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <div class="proveedor-card">
+            <div class="proveedor-header">
+                <h5 class="proveedor-title"><i class="bi bi-check2-square text-muted"></i> Movimientos por estado de conciliación</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-reporte">
+                    <thead>
+                        <tr>
+                            <th>Estado</th>
+                            <th class="text-center">Movimientos</th>
+                            <th class="text-end">Neto</th>
+                            <th class="text-center">En el reporte</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in r.Conciliacion)
+                        {
+                            <tr>
+                                <td><span class="badge @ClaseEstado(e.EstadoConciliacion)">@e.EstadoConciliacion</span></td>
+                                <td class="text-center">@e.Movimientos</td>
+                                <td class="text-end @ClaseMonto(e.Neto)">@e.Neto.ToString("C")</td>
+                                <td class="text-center">@(e.Incluido ? "Incluido" : "Excluido")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

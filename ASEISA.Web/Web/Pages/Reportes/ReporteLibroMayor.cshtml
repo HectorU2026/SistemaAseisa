@@ -1,0 +1,214 @@
+﻿@page
+@model Web.Pages.Reportes.ReporteLibroMayorModel
+@{
+    ViewData["Title"] = "Libro Mayor";
+}
+
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+
+<div class="container mt-4 mb-5 reporte-container">
+
+    <div class="reporte-header">
+        <div>
+            <h1 class="reporte-title">Libro Mayor</h1>
+            <p class="reporte-subtitle">Consulta el detalle de movimientos por cuenta contable</p>
+        </div>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger shadow-sm">@TempData["Error"]</div>
+    }
+    @if (!string.IsNullOrEmpty(Model.MensajeError))
+    {
+        <div class="alert alert-warning shadow-sm">@Model.MensajeError</div>
+    }
+
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+        <div class="card-body p-4">
+            <form method="get" class="row g-3 align-items-end">
+                
+                <div class="col-md-4">
+                    <label class="form-label small text-muted fw-bold mb-1">Cuenta Contable</label>
+                    <select name="IdCuentaContable" class="form-select shadow-sm" required>
+                        <option value="">-- Seleccione una cuenta --</option>
+                        @foreach (var cuenta in Model.Cuentas)
+                        {
+                            <option value="@cuenta.IdCuentaContable" selected="@(Model.IdCuentaContable == cuenta.IdCuentaContable)">
+                                @cuenta.NombreCompleto
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small text-muted fw-bold mb-1">Fecha Inicio</label>
+                    <input type="date" name="FechaInicio" value="@Model.FechaInicio.ToString("yyyy-MM-dd")" class="form-control shadow-sm" required />
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-muted fw-bold mb-1">Fecha Fin</label>
+                    <input type="date" name="FechaFin" value="@Model.FechaFin.ToString("yyyy-MM-dd")" class="form-control shadow-sm" required />
+                </div>
+
+                <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor" />
+                <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLower()" />
+
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-secondary w-100 shadow-sm">
+                        <i class="bi bi-search"></i> Consultar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.Reporte != null && !string.IsNullOrEmpty(Model.Reporte.Cuenta.CodigoCuenta))
+    {
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px; overflow: hidden;">
+            <div class="card-body p-0">
+                <div class="row g-0">
+                    <div class="col-md-4 p-4" style="background: #202535; color: white;">
+                        <h6 class="text-uppercase text-white-50 mb-1 small fw-bold">Cuenta Contable</h6>
+                        <h3 class="fw-bold mb-1">@Model.Reporte.Cuenta.CodigoCuenta</h3>
+                        <h5 class="mb-0 text-white-50">@Model.Reporte.Cuenta.NombreCuenta</h5>
+                        <span class="badge bg-light text-dark mt-3">Naturaleza: @Model.Reporte.Cuenta.Naturaleza</span>
+                    </div>
+
+                    <div class="col-md-8 p-4 bg-white d-flex align-items-center">
+                        <div class="row w-100 text-center">
+                            <div class="col-6 col-md-3 border-end">
+                                <p class="text-muted small text-uppercase fw-bold mb-1">Saldo Inicial</p>
+                                <h5 class="fw-bold mb-0 text-secondary">@Model.Reporte.Cuenta.SaldoInicial.ToString("C")</h5>
+                            </div>
+                            <div class="col-6 col-md-3 border-end">
+                                <p class="text-muted small text-uppercase fw-bold mb-1">Débitos</p>
+                                <h5 class="fw-bold mb-0 text-success">@Model.Reporte.Cuenta.TotalDebito.ToString("C")</h5>
+                            </div>
+                            <div class="col-6 col-md-3 border-end">
+                                <p class="text-muted small text-uppercase fw-bold mb-1">Créditos</p>
+                                <h5 class="fw-bold mb-0 text-danger">@Model.Reporte.Cuenta.TotalCredito.ToString("C")</h5>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <p class="text-muted small text-uppercase fw-bold mb-1">Saldo Final</p>
+                                <h5 class="fw-bold mb-0" style="color: #F2382F;">@Model.Reporte.Cuenta.SaldoFinal.ToString("C")</h5>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end mb-3">
+            <form method="post" asp-page-handler="ExportarExcel">
+                <input type="hidden" name="IdCuentaContable" value="@Model.IdCuentaContable" />
+                <input type="hidden" name="FechaInicio" value="@Model.FechaInicio.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="FechaFin" value="@Model.FechaFin.ToString("yyyy-MM-dd")" />
+                <button type="submit" class="btn btn-success shadow-sm fw-semibold d-flex align-items-center gap-2 px-4">
+                    <i class="bi bi-file-earmark-excel fs-5"></i> Exportar a Excel
+                </button>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm" style="border-radius: 12px;">
+            <div class="card-body p-0 table-responsive">
+                <table class="table table-reporte table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Fecha</th>
+                            
+                            <th>
+                                <a asp-page="./LibroMayor" 
+                                   asp-route-IdCuentaContable="@Model.IdCuentaContable"
+                                   asp-route-FechaInicio="@Model.FechaInicio.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin.ToString("yyyy-MM-dd")"
+                                   asp-route-OrdenarPor="Referencia" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "Referencia" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-flex align-items-center gap-1">
+                                    Referencia
+                                    @if (Model.OrdenarPor == "Referencia") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                            
+                            <th>Descripción</th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./LibroMayor" 
+                                   asp-route-IdCuentaContable="@Model.IdCuentaContable"
+                                   asp-route-FechaInicio="@Model.FechaInicio.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin.ToString("yyyy-MM-dd")"
+                                   asp-route-OrdenarPor="Debito" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "Debito" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Débito
+                                    @if (Model.OrdenarPor == "Debito") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                            
+                            <th class="text-end">
+                                <a asp-page="./LibroMayor" 
+                                   asp-route-IdCuentaContable="@Model.IdCuentaContable"
+                                   asp-route-FechaInicio="@Model.FechaInicio.ToString("yyyy-MM-dd")"
+                                   asp-route-FechaFin="@Model.FechaFin.ToString("yyyy-MM-dd")"
+                                   asp-route-OrdenarPor="Credito" 
+                                   asp-route-Ascendente="@(Model.OrdenarPor == "Credito" ? !Model.Ascendente : true)"
+                                   class="text-decoration-none text-muted d-inline-flex align-items-center gap-1 justify-content-end w-100">
+                                    Crédito
+                                    @if (Model.OrdenarPor == "Credito") {
+                                        <i class="bi @(Model.Ascendente ? "bi-sort-down" : "bi-sort-up")"></i>
+                                    } else {
+                                        <i class="bi bi-arrow-down-up opacity-25"></i>
+                                    }
+                                </a>
+                            </th>
+                            
+                            <th class="text-end pe-4">Saldo Acumulado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Reporte.Movimientos.Any())
+                        {
+                            foreach (var mov in Model.Reporte.Movimientos)
+                            {
+                                <tr>
+                                    <td class="ps-4 text-muted">@mov.Fecha.ToString("dd/MM/yyyy")</td>
+                                    <td class="fw-semibold text-dark">@mov.Referencia</td>
+                                    <td class="text-muted small">@(mov.Descripcion ?? "-")</td>
+                                    <td class="text-end text-success fw-semibold">@(mov.Debito > 0 ? mov.Debito.ToString("N2") : "-")</td>
+                                    <td class="text-end text-danger fw-semibold">@(mov.Credito > 0 ? mov.Credito.ToString("N2") : "-")</td>
+                                    <td class="text-end fw-bold text-dark pe-4">@mov.SaldoAcumulado.ToString("C")</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-5">
+                                    <i class="bi bi-inbox fs-1 d-block mb-3" style="color: #b5bdc8;"></i>
+                                    <strong class="d-block mb-1">No hay movimientos</strong>
+                                    <span class="small">No existen transacciones para esta cuenta en el período seleccionado.</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (Model.IdCuentaContable > 0)
+    {
+        <div class="card border-0 shadow-sm py-5 text-center">
+            <i class="bi bi-search fs-1 text-muted d-block mb-3 opacity-50"></i>
+            <h5 class="fw-bold text-dark">No hay resultados</h5>
+            <p class="text-muted">No se encontraron movimientos para la cuenta seleccionada.</p>
+        </div>
+    }
+</div>
