@@ -29,6 +29,7 @@ namespace Web.Pages.Banco
             if (User.FindFirst("Empresa") is null)
                 return RedirectToPage("/Seguridad/Login");
 
+            if (ObtenerContextoSesion() == null) return Challenge();
             await CargarCatalogos();
             return Page();
         }
@@ -38,7 +39,9 @@ namespace Web.Pages.Banco
             if (User.FindFirst("Empresa") is null)
                 return RedirectToPage("/Seguridad/Login");
 
-            if (!Pago.IdCuentaCobrar.HasValue || Pago.IdCuentaCobrar <= 0
+            if (ObtenerContextoSesion() == null) return Challenge();
+
+            if (!ModelState.IsValid || !Pago.IdCuentaCobrar.HasValue || Pago.IdCuentaCobrar <= 0
                 || !Pago.IdCuentaBancaria.HasValue || Pago.IdCuentaBancaria <= 0
                 || !Pago.FechaPago.HasValue
                 || !Pago.Monto.HasValue || Pago.Monto <= 0
@@ -116,7 +119,7 @@ namespace Web.Pages.Banco
 
             if (!int.TryParse(empresaStr, out int idEmpresa) || idEmpresa <= 0)
             {
-                idEmpresa = 1;
+                return null;
             }
 
             return (idEmpresa, idUsuario);

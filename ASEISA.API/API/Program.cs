@@ -123,6 +123,8 @@ builder.Services.AddScoped<IInventarioFisicoDA, InventarioFisicoDA>();
 builder.Services.AddScoped<IInventarioFisicoFlujo, InventarioFisicoFlujo>();
 builder.Services.AddScoped<IIngresoProductoDA, IngresoProductoDA>();
 builder.Services.AddScoped<IIngresoProductoFlujo, IngresoProductoFlujo>();
+builder.Services.AddScoped<ICuentaPorCobrarDA, CuentaPorCobrarDA>();
+builder.Services.AddScoped<ICuentaPorCobrarFlujo, CuentaPorCobrarFlujo>();
 builder.Services.AddScoped<ICuentasPorPagarDA, CuentasPorPagarDA>();
 builder.Services.AddScoped<ICuentasPorPagarFlujo, CuentasPorPagarFlujo>();
 builder.Services.AddScoped<IBancoDA, BancoDA>();
