@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -47,17 +47,7 @@ public class CuentaContableApiService(HttpClient cliente, IConfiguration configu
         if (respuesta.StatusCode is not (HttpStatusCode.BadRequest or HttpStatusCode.Conflict))
             respuesta.EnsureSuccessStatusCode();
 
-        var tipo = respuesta.Content.Headers.ContentType?.MediaType;
-        if (tipo == "application/problem+json")
-        {
-            var problema = await respuesta.Content.ReadFromJsonAsync<ValidationProblemDetails>(cancellationToken: ct);
-            return problema?.Errors.Values.SelectMany(v => v).FirstOrDefault()
-                ?? "Revisá los datos e intentá nuevamente.";
-        }
-        if (tipo == "text/plain")
-            return await respuesta.Content.ReadAsStringAsync(ct);
-
-        return "No se pudo completar la operación. Revisá los datos e intentá nuevamente.";
+        return await ASEISA.Errores.MensajesErrores.Leer(respuesta,ct);
     }
 
     private async Task<HttpResponseMessage> EnviarAsync(HttpMethod metodo, string ruta,

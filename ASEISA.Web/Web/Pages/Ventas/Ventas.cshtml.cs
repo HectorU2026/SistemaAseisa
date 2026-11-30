@@ -181,7 +181,7 @@ namespace Web.Pages.Ventas
                 TempData["Exito"] = "Comprobante generado correctamente.";
             else
             {
-                var error = await respuesta.Content.ReadAsStringAsync();
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 TempData["Error"] = "Error al facturar: " + error;
             }
 
@@ -207,7 +207,7 @@ namespace Web.Pages.Ventas
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
 
             if (tokenClaim != null)
             {

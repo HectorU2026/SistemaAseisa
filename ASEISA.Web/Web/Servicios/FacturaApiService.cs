@@ -586,38 +586,7 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
         return datos ?? new List<T>();
     }
 
-    private static async Task<string> LeerErrorValidacionAsync(
-        HttpResponseMessage respuesta,
-        CancellationToken ct)
-    {
-        var tipo = respuesta.Content.Headers.ContentType?.MediaType;
-        var texto = (await respuesta.Content.ReadAsStringAsync(ct)).Trim();
-
-        if (tipo == "application/problem+json")
-        {
-            var problema = JsonSerializer.Deserialize<ValidationProblemDetails>(texto, Json);
-            return problema?.Errors.Values.SelectMany(v => v).FirstOrDefault()
-                ?? problema?.Detail
-                ?? problema?.Title
-                ?? "Revisá los datos e intentá nuevamente.";
-        }
-
-        if (tipo == "text/plain")
-            return string.IsNullOrWhiteSpace(texto)
-                ? "No se pudo consultar las facturas."
-                : texto;
-
-        if (tipo == "application/json" && texto.StartsWith('"'))
-        {
-            var mensaje = JsonSerializer.Deserialize<string>(texto);
-            if (!string.IsNullOrWhiteSpace(mensaje))
-                return mensaje;
-        }
-
-        return string.IsNullOrWhiteSpace(texto)
-            ? "No se pudo completar la operación. Revisá los datos e intentá nuevamente."
-            : texto.Trim('"');
-    }
+    private static Task<string> LeerErrorValidacionAsync(HttpResponseMessage respuesta,CancellationToken ct)=>ASEISA.Errores.MensajesErrores.Leer(respuesta,ct);
 
     public static bool EsErrorDeCarga(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException or JsonException or InvalidOperationException

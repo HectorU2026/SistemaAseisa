@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
@@ -52,21 +52,8 @@ public class DistribucionAnaliticaApiService(HttpClient cliente, IConfiguration 
         using var respuesta = await EnviarAsync(id.HasValue ? HttpMethod.Put : HttpMethod.Post,
             id.HasValue ? $"/{id}" : "", token, cancelacion, datos);
         if (respuesta.IsSuccessStatusCode) return null;
-        if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
-        {
-            if (respuesta.Content.Headers.ContentType?.MediaType == "application/problem+json")
-            {
-                var problema = await respuesta.Content.ReadFromJsonAsync<ValidationProblemDetails>(
-                    cancellationToken: cancelacion);
-                var mensaje = problema?.Errors.Values.SelectMany(v => v).FirstOrDefault();
-                return mensaje ?? "Revisá los datos del formulario.";
-            }
-
-            if (respuesta.Content.Headers.ContentType?.MediaType == "text/plain")
-                return await respuesta.Content.ReadAsStringAsync(cancelacion);
-
-            return "Revisá los datos del formulario.";
-        }
+        if (respuesta.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict)
+            return await ASEISA.Errores.MensajesErrores.Leer(respuesta,cancelacion);
 
         respuesta.EnsureSuccessStatusCode();
         return null;

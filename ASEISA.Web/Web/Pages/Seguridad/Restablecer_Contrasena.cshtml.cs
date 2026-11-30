@@ -40,7 +40,7 @@ namespace Web.Views.Home.Inicio_Sesion
                     "RecuperarContrasena"
                 );
 
-                using var cliente = new HttpClient();
+                using var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
 
                 var resultado = await cliente.PostAsJsonAsync(
                     endpoint,
@@ -52,14 +52,14 @@ namespace Web.Views.Home.Inicio_Sesion
 
                 if (resultado.IsSuccessStatusCode)
                 {
-                    MensajeExito = "Si el correo está asociado a una cuenta activa, recibirá un enlace con las instrucciones para restablecer su contraseña.";
+                    MensajeExito = "Si el correo está asociado a una cuenta habilitada, se programará un enlace con instrucciones para establecer su contraseña.";
                     return Page();
                 }
 
                 // No revelamos si el correo existe o no.
                 if (resultado.StatusCode == System.Net.HttpStatusCode.BadRequest)
                 {
-                    MensajeExito = "Si el correo está asociado a una cuenta activa, recibirá un enlace con las instrucciones para restablecer su contraseña.";
+                    MensajeExito = "Si el correo está asociado a una cuenta habilitada, se programará un enlace con instrucciones para establecer su contraseña.";
                     return Page();
                 }
 

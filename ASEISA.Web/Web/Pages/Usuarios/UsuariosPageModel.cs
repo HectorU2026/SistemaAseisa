@@ -17,7 +17,7 @@ namespace Web.Pages.Usuarios
             {
                 if(e.Estado==HttpStatusCode.Unauthorized)return Challenge();
                 if(e.Estado==HttpStatusCode.Forbidden && e.Codigo=="AUTOADMINISTRACION_NO_PERMITIDA")
-                {TempData["Aviso"]="No podés administrar tu propia cuenta desde este módulo.";return RedirectToPage("/Usuarios/Index");}
+                {TempData["Aviso"]="No puede administrar su propia cuenta desde este módulo.";return RedirectToPage("/Usuarios/Index");}
                 if(e.Estado==HttpStatusCode.Forbidden)return Forbid();
                 if(e.Estado==HttpStatusCode.NotFound)return NotFound();
                 var mensaje=e.Codigo switch {
@@ -32,7 +32,7 @@ namespace Web.Pages.Usuarios
                 if(mensaje!=null){var campo=e.Codigo switch {"CORREO_DUPLICADO"=>"Correo","ROLES_INVALIDOS"=>"IdsRoles","IDENTIFICACION_INVALIDA"=>"Identificacion",_=>""};
                     var prefijo=this is CrearModel?"Formulario.":"Datos.";
                     ModelState.AddModelError(campo==""?"":prefijo+campo,mensaje);return Page();}
-                if(e.Estado==HttpStatusCode.Conflict){ModelState.AddModelError("","El correo o nombre de usuario ya esta registrado.");return Page();}
+                if(e.Estado==HttpStatusCode.Conflict){ModelState.AddModelError("","Los datos o el estado actual del registro impiden completar esta operación.");return Page();}
                 if(e.Estado==HttpStatusCode.BadRequest){ModelState.AddModelError("","La operacion no es valida para el usuario, rol o estado seleccionado.");return Page();}
             }
             ModelState.AddModelError("","Servicio temporalmente no disponible. Verifique el resultado antes de reintentar.");return Page();

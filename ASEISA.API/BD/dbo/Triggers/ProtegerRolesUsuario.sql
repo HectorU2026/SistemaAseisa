@@ -1,6 +1,9 @@
 CREATE TRIGGER dbo.ProtegerRolesUsuario ON dbo.ROL_USUARIO AFTER INSERT,UPDATE,DELETE AS
 BEGIN
     SET NOCOUNT ON;
+    IF EXISTS(SELECT 1 FROM inserted I JOIN dbo.USUARIO U ON U.id_usuario=I.id_usuario WHERE U.es_plataforma=1)
+       OR EXISTS(SELECT 1 FROM deleted D JOIN dbo.USUARIO U ON U.id_usuario=D.id_usuario WHERE U.es_plataforma=1)
+        EXEC dbo.ProtegerSuperadministradores;
     IF EXISTS(SELECT 1 FROM inserted I JOIN dbo.USUARIO U ON U.id_usuario=I.id_usuario JOIN dbo.ROL R ON R.id_rol=I.id_rol
         WHERE (U.es_plataforma=1 AND R.nombre<>'Superadministrador') OR (U.es_plataforma=0 AND R.nombre='Superadministrador'))
         THROW 51302,'El rol de plataforma es exclusivo.',1;

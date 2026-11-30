@@ -92,7 +92,7 @@ public class ListadoModel(ProductoApiService servicio) : PageModel
         {
             MensajeError = string.IsNullOrWhiteSpace(ex.Message)
                 ? "No se pudo consultar los productos."
-                : ex.Message;
+                : ASEISA.Errores.MensajesErrores.DesdeExcepcion(ex,!HttpMethods.IsGet(Request.Method));
         }
         catch (Exception ex) when (ProductoApiService.EsErrorDeCarga(ex, ct))
         {

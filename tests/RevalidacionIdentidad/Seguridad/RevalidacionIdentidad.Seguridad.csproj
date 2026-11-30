@@ -55,4 +55,15 @@
     <Compile Include="../PruebasAutoadministracion.cs" Link="PruebasAutoadministracion.cs" />
     <Compile Include="../../../ASEISA.API/API/Seguridad/ImpedirAutoadministracionAttribute.cs" Link="Producto/ImpedirAutoadministracionAttribute.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../Compartido/Plataforma/ContratosPlataforma.cs" Link="Producto/ContratosPlataforma.cs" />
+    <Compile Include="../../../Compartido/Plataforma/Superadministradores.cs" Link="Producto/Superadministradores.cs" />
+    <Compile Include="../../../Seguridad/Seguridad.API/Abstracciones/DA/ISuperadministradoresDA.cs" Link="Producto/ISuperadministradoresDA.cs" />
+    <Compile Include="../../../Seguridad/Seguridad.API/Abstracciones/Flujo/ISuperadministradoresFlujo.cs" Link="Producto/ISuperadministradoresFlujo.cs" />
+    <Compile Include="../../../Seguridad/Seguridad.API/Flujo/SuperadministradoresFlujo.cs" Link="Producto/SuperadministradoresFlujo.cs" />
+    <Compile Include="../PruebasConfirmacionSuper.cs" Link="PruebasConfirmacionSuper.cs" />
+  </ItemGroup>
+  <ItemGroup><Compile Include="../../../Compartido/Errores/MensajesErrores.cs" Link="Errores/MensajesErrores.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../Compartido/Errores/ErroresApi.cs" Link="Errores/ErroresApi.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../Compartido/Errores/ErroresSql.cs" Link="Errores/ErroresSql.cs" /></ItemGroup>
 </Project>

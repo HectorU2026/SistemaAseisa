@@ -1,6 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>Exe</OutputType><AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <TargetFramework>net10.0</TargetFramework>
     <UseAppHost>false</UseAppHost>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -29,4 +29,66 @@
     <Compile Include="../PruebasAutoadministracion.cs" Link="PruebasAutoadministracion.cs" />
     <Compile Include="../../../ASEISA.API/API/Seguridad/ImpedirAutoadministracionAttribute.cs" Link="Producto/ImpedirAutoadministracionAttribute.cs" />
   </ItemGroup>
-</Project>
+  <ItemGroup>
+    <Using Include="System.Net.Http.Json" />
+    <Compile Include="../../../Compartido/Plataforma/ContratosPlataforma.cs" Link="Producto/ContratosPlataforma.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Servicios/UsuariosApiService.cs" Link="Producto/UsuariosApiService.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Servicios/PlataformaApiService.cs" Link="Producto/PlataformaApiService.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Plataforma/PlataformaPageModel.cs" Link="Producto/PlataformaPageModel.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Plataforma/Administrador.cshtml.cs" Link="Producto/AdministradorModel.cs" />
+    <Compile Include="../PruebasFormularioAdministrador.cs" Link="PruebasFormularioAdministrador.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../Compartido/Plataforma/Superadministradores.cs" Link="Producto/Superadministradores.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Plataforma/Superadministrador.cshtml.cs" Link="Producto/SuperadministradorModel.cs" />
+    <Compile Include="../PruebasSuperadministradoresWeb.cs" Link="PruebasSuperadministradoresWeb.cs" />
+  </ItemGroup>
+  <ItemGroup><Compile Include="../../../Compartido/Errores/MensajesErrores.cs" Link="Errores/MensajesErrores.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../Compartido/Errores/ErroresApi.cs" Link="Errores/ErroresApi.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../Compartido/Errores/ErroresSql.cs" Link="Errores/ErroresSql.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/ErrorPaginaVista.cs" Link="ErroresWeb/ErrorPaginaVista.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/RenderizadorErrores.cs" Link="ErroresWeb/RenderizadorErrores.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/ErroresWebMiddleware.cs" Link="ErroresWeb/ErroresWebMiddleware.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/AntiforgerySalidaFilter.cs" Link="ErroresWeb/AntiforgerySalidaFilter.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/ErroresHttpHandler.cs" Link="ErroresWeb/ErroresHttpHandler.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/FiltroErroresPagina.cs" Link="ErroresWeb/FiltroErroresPagina.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Seguridad/Logout.cshtml.cs" Link="ErroresWeb/LogoutModel.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Seguridad/Reintentar.cshtml.cs" Link="ErroresWeb/ReintentarModel.cs" />
+    <Compile Include="../PruebasManejoErrores.cs" Link="PruebasManejoErrores.cs" />
+  </ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/NavegacionAutenticacion.cs" Link="ErroresWeb/NavegacionAutenticacion.cs" /><Compile Include="../PruebasNavegacionLogin.cs" Link="PruebasNavegacionLogin.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Errores/EventosCookieErrores.cs" Link="ErroresWeb/EventosCookieErrores.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../PruebasFlujoLogin.cs" Link="PruebasFlujoLogin.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Seguridad/Login.cshtml.cs" Link="Producto/LoginModel.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Index.cshtml.cs" Link="Producto/IndexModel.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Plataforma/Index.cshtml.cs" Link="Producto/PlataformaIndexModel.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Pages/Error.cshtml.cs" Link="Producto/ErrorModel.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Servicios/Autenticacion.cs" Link="Producto/Autenticacion.cs" />
+    <Compile Include="../../../ASEISA.Web/Web/Models/ErrorViewModel.cs" Link="Producto/ErrorViewModel.cs" />
+    <Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/Seguridad/Login.cs" Link="Producto/Login.cs" />
+    <Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/Seguridad/Token.cs" Link="Producto/Token.cs" />
+  </ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Seguridad/Login.cshtml" Link="Pages/Seguridad/Login.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Seguridad/Logout.cshtml" Link="Pages/Seguridad/Logout.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Seguridad/Reintentar.cshtml" Link="Pages/Seguridad/Reintentar.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Index.cshtml" Link="Pages/Index.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Plataforma/Index.cshtml" Link="Pages/Plataforma/Index.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Error.cshtml" Link="Pages/Error.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Shared/_PantallaError.cshtml" Link="Pages/Shared/_PantallaError.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/_ViewImports.cshtml" Link="Pages/_ViewImports.cshtml" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Ventas/Ventas.cshtml" Link="Pages/Ventas/Ventas.cshtml" /><Compile Include="../../../ASEISA.Web/Web/Pages/Ventas/Ventas.cshtml.cs" Link="Paginas/Ventas/Ventas.cshtml.cs" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/CuentasPorCobrar/Listado.cshtml" Link="Pages/CuentasPorCobrar/Listado.cshtml" /><Compile Include="../../../ASEISA.Web/Web/Pages/CuentasPorCobrar/Listado.cshtml.cs" Link="Paginas/CuentasPorCobrar/Listado.cshtml.cs" /></ItemGroup>
+  <ItemGroup><Content Include="../../../ASEISA.Web/Web/Pages/Facturacion/Listado.cshtml" Link="Pages/Facturacion/Listado.cshtml" /><Compile Include="../../../ASEISA.Web/Web/Pages/Facturacion/Listado.cshtml.cs" Link="Paginas/Facturacion/Listado.cshtml.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/Cotizacion.cs" Link="ModelosWeb/Cotizacion.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/Facturacion.cs" Link="ModelosWeb/Facturacion.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/TerminoPago.cs" Link="ModelosWeb/TerminoPago.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/CuentaPorCobrar.cs" Link="ModelosWeb/CuentaPorCobrar.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/Factura.cs" Link="ModelosWeb/Factura.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/FlujoFactura.cs" Link="ModelosWeb/FlujoFactura.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/FacturaPagada.cs" Link="ModelosWeb/FacturaPagada.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Abstracciones/Modelos/ReporteFacturacion.cs" Link="ModelosWeb/ReporteFacturacion.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Servicios/FacturaApiService.cs" Link="ServiciosWeb/FacturaApiService.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../ASEISA.Web/Web/Servicios/TerminoPagoApiService.cs" Link="ServiciosWeb/TerminoPagoApiService.cs" /></ItemGroup>
+<ItemGroup><Using Include="Microsoft.Extensions.DependencyInjection" /></ItemGroup></Project>

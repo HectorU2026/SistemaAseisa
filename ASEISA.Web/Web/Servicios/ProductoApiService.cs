@@ -52,7 +52,7 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
 
         if (respuesta.StatusCode == HttpStatusCode.BadRequest)
         {
-            var texto = (await respuesta.Content.ReadAsStringAsync(ct)).Trim().Trim('"');
+            var texto = await ASEISA.Errores.MensajesErrores.Leer(respuesta,ct);
             throw new HttpRequestException(
                 string.IsNullOrWhiteSpace(texto)
                     ? "No se pudo consultar los productos."

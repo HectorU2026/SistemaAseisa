@@ -55,7 +55,7 @@ namespace Web.Pages.Banco
             }
             else
             {
-                var error = await respuesta.Content.ReadAsStringAsync();
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 MensajeError = "Error al registrar la cuenta: " + error;
                 await CargarCatalogos();
                 return Page();
@@ -86,7 +86,7 @@ namespace Web.Pages.Banco
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
             if (tokenClaim != null)
             {
                 cliente.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokenClaim.Value);

@@ -46,13 +46,13 @@ public class DetalleModel(FacturaApiService servicio) : PageModel
         {
             MensajeError = string.IsNullOrWhiteSpace(ex.Message)
                 ? "La factura no existe."
-                : ex.Message;
+                : ASEISA.Errores.MensajesErrores.DesdeExcepcion(ex,!HttpMethods.IsGet(Request.Method));
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
         {
             MensajeError = string.IsNullOrWhiteSpace(ex.Message)
                 ? "No se pudo consultar la factura."
-                : ex.Message;
+                : ASEISA.Errores.MensajesErrores.DesdeExcepcion(ex,!HttpMethods.IsGet(Request.Method));
         }
         catch (Exception ex) when (FacturaApiService.EsErrorDeCarga(ex, ct))
         {
