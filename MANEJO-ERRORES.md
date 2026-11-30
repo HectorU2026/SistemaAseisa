@@ -451,3 +451,63 @@ Los tres builds utilizaron OutDir temporal separado (`regresiones/bin/web`, `ase
 - `MANEJO-ERRORES.md`.
 
 No se modifican DA, procedimientos, modelos/contratos públicos, controladores de negocio, permisos, configuraciones permanentes ni políticas de Windows. No se ejecutan SQL, migraciones, correos ni escrituras contra ninguna base. Sin commit/push. Ningún cambio SQL nuevo pendiente de publicar por esta revisión. Se conserva SES-008 como análisis, sin implementación.
+
+## Corrección autorizada de Ventas, Cuentas por cobrar y Registrar Pago
+
+Esta sección actualiza los pendientes de la revisión anterior: el usuario autorizó ahora corregir también sus causas funcionales. No se modificó ni publicó ninguna base de datos.
+
+### Causas corregidas localmente
+
+| Flujo | Causa | Corrección | Validación / límite |
+|---|---|---|---|
+| Ventas | CotizacionDA enviaba cinco parámetros y ObtenerCotizaciones declaraba tres; aliases no coincidían con el DTO. La consulta asociaba además el estado al catálogo ESTADO aunque la FK de COTIZACION apunta a ESTADO_COTIZACION | El procedimiento acepta busqueda e id_estado_cotizacion opcionales; total y página aplican los mismos filtros y relaciones. Se corrigen aliases, catálogo de estados y orden determinista. DA declara explícitamente StoredProcedure. La vista tolera NombreCliente ausente/vacío | Build de API/Web aprobado; sintaxis TSql160 correcta y parámetros revisados contra DA. Sigue pendiente ejecutar la consulta instalada y probar filtros/paginación con SQL |
+| Cuentas por cobrar | Faltaban las dependencias del controlador y los aliases SQL no mapeaban correctamente los IDs, nombres, importes y fechas | Se registran DA/Flujo en Program.cs. SQL usa las propiedades del modelo y filtra tanto la empresa del cliente como la de la venta. Se elimina en Web el fallback silencioso a empresa 1; la búsqueda acepta datos opcionales sin NullReferenceException | Controlador y flujo reales activados por DI con DA ficticia; siete casos de identidad, empresa, actor y ruta aprobados. No se probó Dapper contra una base |
+| Registrar Pago (abrir formulario) | CargarCatalogos consulta el mismo endpoint de Cuentas por cobrar: la dependencia ausente propagaba un 500 también en Bancos. Sin los aliases, el selector recibía IDs cero/datos incompletos | Comparte la corrección de CxC, sin crear otro endpoint ni ocultar el fallo. Se rechaza un contexto empresarial no válido y se elimina el fallback a empresa 1 | GET Razor real con ambos catálogos, POST simulado y GET del listado bancario aprobados |
+| Registrar Pago (enviar) | El formulario debía respetar también los errores de conversión/validación de ModelState | Se verifica ModelState antes de enviar; se conservan los mensajes y catálogos ante rechazo, así como el PRG de éxito | Pago válido produce una sola llamada ficticia y 302 al listado; monto negativo no llama a API; exceso de saldo conserva 400 dentro del formulario. No se ejecutaron pagos ni modificaciones de saldos reales |
+
+### Protección al habilitar Cuentas por cobrar
+
+Se conserva la ruta `api/CuentasPorCobrar/empresa/{idEmpresa}/usuario/{idUsuario}` y el contrato de respuesta. El controlador exige autenticación, por lo que participa en la revalidación JWT existente. Comprueba los claims vigentes NameIdentifier y Empresa; si no existe contexto empresarial responde 401. Otra empresa u otro actor en la ruta responde 403 **sin invocar el flujo ni registrar auditoría**. El flujo sólo recibe los valores autenticados coincidentes. No se agregan roles ni se redefine la matriz SES-008; Superadministrador continúa separado del ámbito empresarial. La comprobación no se limita a ocultar botones.
+
+No se cambia la lógica de actualización de saldos, estados contables ni transacción de RegistrarPagoCliente. La asignación histórica de estado del pago/cuentas bancarias se conserva; su correspondencia con los catálogos instalados debe verificarse al probar SQL. No se altera la restricción legítima de Facturación a Vendedor/Contador.
+
+### Archivos modificados
+
+- `ASEISA.API/API/Program.cs`.
+- `ASEISA.API/API/Controllers/CuentasPorCobrarController.cs`.
+- `ASEISA.API/DA/CotizacionDA.cs`.
+- `ASEISA.API/BD/dbo/Stored Procedures/ObtenerCotizaciones.sql`.
+- `ASEISA.API/BD/dbo/Stored Procedures/ObtenerCuentasPorCobrar.sql`.
+- `ASEISA.Web/Web/Pages/Ventas/Ventas.cshtml`.
+- `ASEISA.Web/Web/Pages/CuentasPorCobrar/Listado.cshtml.cs`.
+- `ASEISA.Web/Web/Pages/Banco/RegistrarPago.cshtml.cs`.
+- `tests/RevalidacionIdentidad/ASEISA/RevalidacionIdentidad.ASEISA.csproj`.
+- `tests/RevalidacionIdentidad/Program.cs`.
+- `tests/RevalidacionIdentidad/PruebasFlujoLogin.cs`.
+- `tests/RevalidacionIdentidad/PruebasCuentasPorCobrar.cs` (nuevo).
+- `MANEJO-ERRORES.md`.
+
+### Validaciones de esta corrección
+
+- **ASEISA.Web:** build sin errores; 48 advertencias previas.
+- **ASEISA.API:** build sin errores; 81 advertencias.
+- **Seguridad.API:** build sin errores; 58 advertencias (incluye advertencias previas de paquetes); no cambios funcionales en esta API.
+- **Runner:** build sin errores; 24 advertencias de fuentes enlazadas. **312 comprobaciones aprobadas:** 225 aisladas (incluyen siete nuevas de controlador/DI) y 87 de integración Web en memoria (seis nuevas del flujo real de Bancos/Ventas). No se abrieron puertos ni conexiones SQL.
+- **SQL:** ambos archivos parseados sin errores por Microsoft.SqlServer.TransactSql.ScriptDom, TSql160Parser; cinco parámetros de Cotizaciones y dos de CxC coinciden con DA. Esto es validación sintáctica y revisión de contrato, **no** compilación SSDT, ejecución del procedimiento ni validación integral del esquema.
+- Los dos procedimientos siguen incluidos en el proyecto SQL autoritativo. No se duplican definiciones en Seguridad.API.
+- Se conservan pruebas de 401/403/404/500/503 legítimos, sesión/cookies/revalidación, PRG, campos inválidos, JWT y separación empresarial. No se convierten fallos técnicos en respuestas exitosas.
+
+### Aplicación pendiente y pruebas con SQL
+
+Los cambios son locales. **Ventas seguirá pudiendo fallar con 8144 mientras la base conserve el procedimiento de tres parámetros. El formulario de pagos necesita los aliases corregidos de Cuentas por cobrar para recibir IDs utilizables.** Reiniciar sólo Web no actualiza procedimientos ni carga las nuevas dependencias en ASEISA.API.
+
+Orden recomendado, sujeto al proceso de despliegue autorizado:
+
+1. Compilar el proyecto SQL autoritativo con una plataforma compatible con la instancia en el entorno aprobado; revisar la comparación de esquemas. En esta tarea no se ejecutó SSDT ni se generó/publicó un DACPAC.
+2. Revisar y aplicar **únicamente** las nuevas definiciones de `dbo.ObtenerCotizaciones` y `dbo.ObtenerCuentasPorCobrar` en la base de pruebas autorizada. Los nuevos parámetros son opcionales, para conservar llamadas anteriores de tres parámetros. No publicar todos los cambios que una comparación pudiera proponer sin revisión.
+3. Reiniciar las compilaciones actuales de ASEISA.API y ASEISA.Web mediante Visual Studio para cargar la composición DI y los PageModels corregidos.
+4. Con datos ficticios: comprobar filtros por número/cliente/estado, total y paginación, catálogo correcto de estados, filas sin nombres opcionales y aislamiento entre dos empresas.
+5. Comprobar CxC con importe/fechas/IDs reales y actor de bitácora; rechazo de actor/empresa falsificados antes de SQL.
+6. Abrir Registrar Pago; verificar opciones con IDs positivos, cuentas activas, importe válido/excesivo, saldo de factura y banco, movimiento y auditoría, transacción/rollback y concurrencia. Esas escrituras sólo deben probarse en una base sintética autorizada.
+
+No se modificaron `ASEISA_BD`, `Aseisa_Pruebas` ni otras bases; no se invocaron procedimientos de negocio ni se enviaron correos. Sin configuraciones permanentes, políticas de Windows, commit o push. Hay **dos procedimientos SQL pendientes de publicar**; no se declara que los flujos estén validados integralmente en la instalación actual.
