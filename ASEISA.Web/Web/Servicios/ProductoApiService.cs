@@ -147,6 +147,19 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
         string token, BodegaRegistro bodega, CancellationToken ct) =>
         EnviarEscrituraAsync(token, HttpMethod.Post, "RegistrarBodega", bodega, ct);
 
+    public Task<IReadOnlyList<ContactoIngresoItem>> ObtenerContactosIngresoAsync(
+        string token, CancellationToken ct) =>
+        ObtenerListaAsync<ContactoIngresoItem>(
+            token, "ObtenerContactosIngreso", "No se pudieron consultar los contactos.", ct);
+
+    public Task<string> RegistrarInventarioFisicoAsync(
+        string token, InventarioFisicoRegistro inventario, CancellationToken ct) =>
+        EnviarEscrituraAsync(token, HttpMethod.Post, "RegistrarInventarioFisico", inventario, ct);
+
+    public Task<string> RegistrarIngresoProductoAsync(
+        string token, IngresoProductoRegistro ingreso, CancellationToken ct) =>
+        EnviarEscrituraAsync(token, HttpMethod.Post, "RegistrarIngresoProducto", ingreso, ct);
+
     public async Task<ExistenciaConsulta> ObtenerExistenciaAsync(
         string token,
         int idEmpresa,

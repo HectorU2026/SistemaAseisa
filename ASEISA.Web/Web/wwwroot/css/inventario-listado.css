@@ -172,7 +172,7 @@
 
 .inventario-listado .inventario-seleccionar,
 .inventario-listado .contactos-table thead th.inventario-seleccionar {
-    width: 56px;
+    width: 112px;
     padding-left: 6px;
     padding-right: 6px;
     text-align: center;
@@ -222,10 +222,19 @@
     color: #535c6c;
 }
 
-.inventario-existencia-cero {
-    margin: 12px 0 0;
+.inventario-efecto {
+    margin: 0;
     color: #535c6c;
     font-size: 13px;
+}
+
+.inventario-efecto.destacado {
+    padding: 16px;
+    border: 1px solid #edf0f4;
+    border-left: 4px solid #F2382F;
+    border-radius: 12px;
+    background: #fff8f7;
+    color: #202535;
 }
 
 @media (max-width: 767.98px) {
