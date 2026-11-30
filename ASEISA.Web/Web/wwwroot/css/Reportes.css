@@ -252,3 +252,98 @@
     background: #198754;
     border-radius: 0;
 }
+
+
+/* =========================================
+   ESTILOS EXCLUSIVOS PARA REPORTE AD-HOC
+   ========================================= */
+
+.adhoc-layout {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.adhoc-sidebar {
+    flex: 0 0 350px;
+    max-width: 100%;
+    background: #ffffff;
+    border: 1px solid #edf0f4;
+    border-radius: 16px;
+    padding: 24px;
+    position: sticky;
+    top: 24px; 
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+}
+
+.adhoc-main {
+    flex: 1;
+    min-width: 300px;
+    background: #ffffff;
+    border: 1px solid #edf0f4;
+    border-radius: 16px;
+    padding: 0; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 100px);
+}
+
+.adhoc-table-container {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: auto;
+}
+
+.adhoc-checkbox-group .form-check {
+    margin-bottom: 8px;
+}
+
+.adhoc-checkbox-group .form-check-input {
+    cursor: pointer;
+}
+
+.adhoc-checkbox-group .form-check-label {
+    cursor: pointer;
+    font-size: 13px;
+    color: #535c6c;
+}
+
+.adhoc-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #89909d;
+    margin-top: 16px;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #f0f2f5;
+}
+
+.adhoc-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #89909d;
+    padding: 40px;
+}
+
+    .adhoc-empty-state i {
+        font-size: 3rem;
+        margin-bottom: 16px;
+        opacity: 0.5;
+    }
+
+.adhoc-main .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #fafbfc !important;
+    border-bottom: 1px solid #edf0f4;
+}
