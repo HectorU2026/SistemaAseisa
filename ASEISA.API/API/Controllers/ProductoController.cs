@@ -193,5 +193,62 @@ namespace API.Controllers
             var resultado = await productoFlujo.ObtenerProductos(filtro);
             return Ok(resultado);
         }
+
+        [HttpGet("ObtenerEstados")]
+        [Authorize(Roles = "Administrador,Contador,Comprador")]
+        public async Task<ActionResult<IReadOnlyList<EstadoProductoItem>>> ObtenerEstados()
+        {
+            var empresa = await ObtenerEmpresaActiva();
+            if (empresa.Resultado != null)
+                return empresa.Resultado;
+
+            var estados = await productoFlujo.ObtenerEstadosProducto();
+            if (estados == null)
+                return BadRequest("El catálogo ESTADO debe tener un único Activo y un único Inactivo");
+
+            return Ok(estados);
+        }
+
+        [HttpGet("ObtenerCuentas")]
+        [Authorize(Roles = "Administrador,Contador,Comprador")]
+        public async Task<ActionResult<IReadOnlyList<CuentaContableResponse>>> ObtenerCuentas()
+        {
+            var empresa = await ObtenerEmpresaActiva();
+            if (empresa.Resultado != null)
+                return empresa.Resultado;
+
+            var cuentas = await productoFlujo.ObtenerCuentasProducto(empresa.IdEmpresa);
+            return Ok(cuentas);
+        }
+
+        [HttpGet("ObtenerProducto/{idProducto:int}")]
+        [Authorize(Roles = "Administrador,Contador,Comprador")]
+        public async Task<ActionResult<ProductoDetalle>> ObtenerProducto(int idProducto)
+        {
+            var empresa = await ObtenerEmpresaActiva();
+            if (empresa.Resultado != null)
+                return empresa.Resultado;
+
+            var producto = await productoFlujo.ObtenerProducto(idProducto, empresa.IdEmpresa);
+            if (producto == null)
+                return NotFound("El producto no existe");
+
+            return Ok(producto);
+        }
+
+        private async Task<(ActionResult? Resultado, int IdEmpresa)> ObtenerEmpresaActiva()
+        {
+            var valor = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!int.TryParse(valor, out var idUsuario) || idUsuario <= 0)
+                return (Unauthorized(), 0);
+
+            var idEmpresa = await usuarioFlujo.ObtenerEmpresaUsuarioActivo(idUsuario);
+
+            if (!idEmpresa.HasValue || idEmpresa.Value <= 0)
+                return (Forbid(), 0);
+
+            return (null, idEmpresa.Value);
+        }
     }
 }

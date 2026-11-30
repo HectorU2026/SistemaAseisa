@@ -539,6 +539,444 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
             ?? throw new InvalidOperationException("La API no devolvió el detalle de la factura.");
     }
 
+    public Task<FacturaCambioEstadoRespuesta> ConfirmarFacturaAsync(
+        string token,
+        int idFactura,
+        byte[] versionFila,
+        CancellationToken ct)
+    {
+        return CambiarEstadoFacturaAsync(token, idFactura, "confirmar", versionFila, ct);
+    }
+
+    public Task<FacturaCambioEstadoRespuesta> RestablecerFacturaAsync(
+        string token,
+        int idFactura,
+        byte[] versionFila,
+        CancellationToken ct)
+    {
+        return CambiarEstadoFacturaAsync(token, idFactura, "restablecer", versionFila, ct);
+    }
+
+    public Task<FacturaCambioEstadoRespuesta> InactivarFacturaAsync(
+        string token,
+        int idFactura,
+        byte[] versionFila,
+        string motivoAnulacion,
+        CancellationToken ct)
+    {
+        return CambiarEstadoFacturaAsync(
+            token,
+            idFactura,
+            "inactivar",
+            versionFila,
+            ct,
+            new FacturaInactivarRequest
+            {
+                VersionFila = versionFila,
+                MotivoAnulacion = motivoAnulacion
+            });
+    }
+
+    public Task<FacturaCambioEstadoRespuesta> ReactivarFacturaAsync(
+        string token,
+        int idFactura,
+        byte[] versionFila,
+        CancellationToken ct)
+    {
+        return CambiarEstadoFacturaAsync(token, idFactura, "reactivar", versionFila, ct);
+    }
+
+    public async Task<FacturaPagoRespuesta> RegistrarPagoFacturaAsync(
+        string token,
+        int idFactura,
+        decimal monto,
+        string metodoPago,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerFacturas");
+        using var solicitud = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{endpoint}/{idFactura}/pagos");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+        solicitud.Content = JsonContent.Create(new FacturaPagoRequest
+        {
+            Monto = monto,
+            MetodoPago = metodoPago
+        });
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+
+        if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.NotFound);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Conflict)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.Conflict);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "La sesión no está autorizada para consultar facturas.",
+                null,
+                HttpStatusCode.Unauthorized);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "No tiene permisos para consultar facturas.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        respuesta.EnsureSuccessStatusCode();
+
+        return await respuesta.Content.ReadFromJsonAsync<FacturaPagoRespuesta>(Json, ct)
+            ?? throw new InvalidOperationException(
+                "La API no devolvió el resultado del pago.");
+    }
+
+    public async Task<FacturaNotaCreditoRespuesta> RegistrarNotaCreditoAsync(
+        string token,
+        int idFactura,
+        string motivo,
+        decimal monto,
+        string? descripcionAdicional,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerFacturas");
+        using var solicitud = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{endpoint}/{idFactura}/notas-credito");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+        solicitud.Content = JsonContent.Create(new FacturaNotaCreditoRequest
+        {
+            Motivo = motivo,
+            Monto = monto,
+            DescripcionAdicional = descripcionAdicional
+        });
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+
+        if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.NotFound);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Conflict)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.Conflict);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "La sesión no está autorizada para consultar facturas.",
+                null,
+                HttpStatusCode.Unauthorized);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "No tiene permisos para consultar facturas.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        respuesta.EnsureSuccessStatusCode();
+
+        return await respuesta.Content.ReadFromJsonAsync<FacturaNotaCreditoRespuesta>(Json, ct)
+            ?? throw new InvalidOperationException(
+                "La API no devolvió el resultado de la nota de crédito.");
+    }
+
+    public Task<FacturaArchivoDescarga> DescargarPdfAsync(
+        string token,
+        int idFactura,
+        CancellationToken ct)
+    {
+        return DescargarArchivoAsync(token, idFactura, "pdf", "application/pdf", "Factura.pdf", ct);
+    }
+
+    public Task<FacturaArchivoDescarga> DescargarXmlAsync(
+        string token,
+        int idFactura,
+        CancellationToken ct)
+    {
+        return DescargarArchivoAsync(token, idFactura, "xml", "application/xml", "Factura.xml", ct);
+    }
+
+    public async Task<FacturaEnvioRespuesta> EnviarFacturaAsync(
+        string token,
+        int idFactura,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerFacturas");
+        using var solicitud = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{endpoint}/{idFactura}/enviar");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorOperacionAsync(respuesta, ct);
+
+        return await respuesta.Content.ReadFromJsonAsync<FacturaEnvioRespuesta>(Json, ct)
+            ?? throw new InvalidOperationException(
+                "La API no devolvió el resultado del envío.");
+    }
+
+    private async Task<FacturaArchivoDescarga> DescargarArchivoAsync(
+        string token,
+        int idFactura,
+        string accion,
+        string tipoContenido,
+        string nombreAlternativo,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerFacturas");
+        using var solicitud = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{endpoint}/{idFactura}/{accion}");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorOperacionAsync(respuesta, ct);
+
+        var media = respuesta.Content.Headers.ContentType?.MediaType;
+        if (media is "application/json" or "application/problem+json" or "text/plain")
+        {
+            throw new HttpRequestException(
+                await LeerMensajeOperacionAsync(respuesta, ct),
+                null,
+                respuesta.StatusCode);
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+        if (contenido.Length == 0)
+        {
+            throw new InvalidOperationException("La API no devolvió el archivo.");
+        }
+
+        return new FacturaArchivoDescarga
+        {
+            Contenido = contenido,
+            NombreArchivo = ResolverNombreArchivo(respuesta, nombreAlternativo),
+            TipoContenido = tipoContenido
+        };
+    }
+
+    private static async Task LanzarSiErrorOperacionAsync(
+        HttpResponseMessage respuesta,
+        CancellationToken ct)
+    {
+        if (respuesta.IsSuccessStatusCode)
+            return;
+
+        var mensaje = await LeerMensajeOperacionAsync(respuesta, ct);
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+            mensaje = "La sesión no está autorizada para consultar facturas.";
+        else if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+            mensaje = "No tiene permisos para consultar facturas.";
+
+        throw new HttpRequestException(mensaje, null, respuesta.StatusCode);
+    }
+
+    private static async Task<string> LeerMensajeOperacionAsync(
+        HttpResponseMessage respuesta,
+        CancellationToken ct)
+    {
+        var tipo = respuesta.Content.Headers.ContentType?.MediaType;
+        var texto = (await respuesta.Content.ReadAsStringAsync(ct)).Trim();
+
+        if (tipo == "application/json" && texto.StartsWith('{'))
+        {
+            try
+            {
+                var cuerpo = JsonSerializer.Deserialize<FacturaEnvioRespuesta>(texto, Json);
+                if (!string.IsNullOrWhiteSpace(cuerpo?.Mensaje))
+                    return cuerpo.Mensaje;
+            }
+            catch (JsonException)
+            {
+            }
+        }
+
+        if (tipo == "application/problem+json")
+        {
+            var problema = JsonSerializer.Deserialize<ValidationProblemDetails>(texto, Json);
+            return problema?.Errors.Values.SelectMany(v => v).FirstOrDefault()
+                ?? problema?.Detail
+                ?? problema?.Title
+                ?? "Revisá los datos e intentá nuevamente.";
+        }
+
+        if (tipo == "text/plain")
+            return string.IsNullOrWhiteSpace(texto)
+                ? "No se pudo completar la operación."
+                : texto;
+
+        if (tipo == "application/json" && texto.StartsWith('"'))
+        {
+            var mensaje = JsonSerializer.Deserialize<string>(texto);
+            if (!string.IsNullOrWhiteSpace(mensaje))
+                return mensaje;
+        }
+
+        return string.IsNullOrWhiteSpace(texto)
+            ? "No se pudo completar la operación."
+            : texto.Trim('"');
+    }
+
+    private static string ResolverNombreArchivo(
+        HttpResponseMessage respuesta,
+        string nombreAlternativo)
+    {
+        var disposicion = respuesta.Content.Headers.ContentDisposition;
+        var nombre = disposicion?.FileNameStar ?? disposicion?.FileName;
+        if (string.IsNullOrWhiteSpace(nombre))
+            return nombreAlternativo;
+
+        nombre = Path.GetFileName(nombre.Trim().Trim('"'));
+        if (string.IsNullOrWhiteSpace(nombre) || nombre is "." or "..")
+            return nombreAlternativo;
+
+        var invalidos = Path.GetInvalidFileNameChars();
+        var limpio = new string(nombre.Select(c => invalidos.Contains(c) ? '_' : c).ToArray());
+        return string.IsNullOrWhiteSpace(limpio) ? nombreAlternativo : limpio;
+    }
+
+    private async Task<FacturaCambioEstadoRespuesta> CambiarEstadoFacturaAsync(
+        string token,
+        int idFactura,
+        string accion,
+        byte[] versionFila,
+        CancellationToken ct,
+        object? cuerpo = null)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "No se encontró el token de autenticación.");
+        }
+
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerFacturas");
+        using var solicitud = new HttpRequestMessage(
+            HttpMethod.Put,
+            $"{endpoint}/{idFactura}/{accion}");
+        solicitud.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+        solicitud.Content = JsonContent.Create(
+            cuerpo ?? new FacturaCambioEstadoRequest { VersionFila = versionFila });
+
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+
+        if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.NotFound);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Conflict)
+        {
+            throw new HttpRequestException(
+                await LeerErrorValidacionAsync(respuesta, ct),
+                null,
+                HttpStatusCode.Conflict);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "La sesión no está autorizada para consultar facturas.",
+                null,
+                HttpStatusCode.Unauthorized);
+        }
+
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "No tiene permisos para consultar facturas.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        respuesta.EnsureSuccessStatusCode();
+
+        return await respuesta.Content.ReadFromJsonAsync<FacturaCambioEstadoRespuesta>(Json, ct)
+            ?? throw new InvalidOperationException(
+                "La API no devolvió el resultado del cambio de estado.");
+    }
+
     private async Task<List<T>> LeerListaAsync<T>(
         string token,
         string url,
@@ -622,4 +1060,11 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
     public static bool EsErrorDeCarga(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException or JsonException or InvalidOperationException
         || (ex is OperationCanceledException && !ct.IsCancellationRequested);
+}
+
+public sealed class FacturaArchivoDescarga
+{
+    public byte[] Contenido { get; init; } = Array.Empty<byte>();
+    public string NombreArchivo { get; init; } = string.Empty;
+    public string TipoContenido { get; init; } = string.Empty;
 }
