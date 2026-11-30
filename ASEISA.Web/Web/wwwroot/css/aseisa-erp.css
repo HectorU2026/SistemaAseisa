@@ -1,4 +1,4 @@
-﻿
+
 :root {
     --erp-sidebar-bg: #1D2430;
     --erp-sidebar-width: 255px;
@@ -334,3 +334,6 @@ body {
         display: none;
     }
 }
+
+/* Salida local POST: conserva la presentación del enlace previo. */
+.erp-logout-form{margin:0}.erp-logout-form button{border:0;font:inherit;cursor:pointer;width:100%;text-align:left}.erp-logout-form button:not(:hover){background:transparent}.erp-logout-form button:focus-visible{outline:3px solid #638dd1;outline-offset:3px}

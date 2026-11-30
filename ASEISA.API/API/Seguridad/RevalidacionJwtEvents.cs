@@ -78,7 +78,7 @@ namespace API.Seguridad
             }
             context.HandleResponse();
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            await context.Response.WriteAsJsonAsync(new { mensaje = "Servicio temporalmente no disponible." });
+            await ASEISA.Errores.Api.RespuestaErrorApi.Escribir(context.HttpContext,ASEISA.Errores.MensajesErrores.Estado(503));
         }
     }
 }

@@ -1,6 +1,6 @@
 CREATE PROCEDURE dbo.InicializarSuperadministrador
     @nombre VARCHAR(80),@primer_apellido VARCHAR(80),@segundo_apellido VARCHAR(80)=NULL,
-    @correo VARCHAR(150),@nombre_usuario VARCHAR(100),@contrasena_hash VARCHAR(500)
+    @correo VARCHAR(150),@nombre_usuario VARCHAR(100),@contrasena_hash VARCHAR(500),@identificacion VARCHAR(50)=NULL,@telefono VARCHAR(9)=NULL
 AS
 BEGIN
     SET NOCOUNT ON; SET XACT_ABORT ON;
@@ -24,6 +24,7 @@ BEGIN
         VALUES(NULL,1,NULL,@nombre,@primer_apellido,@segundo_apellido,@correo,@nombre_usuario,@contrasena_hash,@activo,'Aprobado');
     DECLARE @usuario INT=CONVERT(INT,SCOPE_IDENTITY());
     INSERT dbo.ROL_USUARIO(id_usuario,id_rol,id_estado) VALUES(@usuario,@rol,@activo);
+    IF @identificacion IS NOT NULL INSERT dbo.PERFIL_SUPERADMINISTRADOR(id_usuario,identificacion,telefono) VALUES(@usuario,REPLACE(@identificacion,'-',''),@telefono);
     INSERT dbo.BITACORA(id_usuario,id_empresa,tabla_afectada,registro_id,accion)
         VALUES(@usuario,NULL,'USUARIO',CONVERT(VARCHAR(100),@usuario),'INICIALIZAR_SUPERADMINISTRADOR');
     SELECT @usuario;

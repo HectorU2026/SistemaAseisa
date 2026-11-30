@@ -105,7 +105,11 @@ async Task Caso(string nombre, string? token, ContextoUsuarioAutorizado? vigente
     {
         http.Response.Body.Position = 0;
         var cuerpo = await new StreamReader(http.Response.Body).ReadToEndAsync();
-        Comprobar(cuerpo.Contains("Servicio temporalmente no disponible.") && !cuerpo.Contains("SECRETO_SQL"), "Error tecnico expuesto");
+        using var problema=System.Text.Json.JsonDocument.Parse(cuerpo);
+        Comprobar(problema.RootElement.GetProperty("status").GetInt32()==503
+            && problema.RootElement.GetProperty("codigo").GetString()=="SERVICIO_NO_DISPONIBLE"
+            && !string.IsNullOrWhiteSpace(problema.RootElement.GetProperty("mensaje").GetString())
+            && !cuerpo.Contains("SECRETO_SQL"), "Error tecnico expuesto");
     }
     Console.WriteLine("OK " + nombre + " HTTP=" + esperado);
     pruebas++;
@@ -180,10 +184,18 @@ await Caso("Password revoca JWT de plataforma",Token(empresa:null,plataforma:tru
 pruebas+=await PruebasCookies.Ejecutar();
 #if SEGURIDAD
 pruebas+=await PruebasCredenciales.Ejecutar();
+pruebas+=await PruebasConfirmacionSuper.Ejecutar();
 pruebas+=await PruebasLoginEstados.Ejecutar();
 #endif
 pruebas+=PruebasRegistroUsuarios.Ejecutar();
 pruebas+=await PruebasAutoadministracion.Ejecutar();
+#if ASEISA
+pruebas+=await PruebasFormularioAdministrador.Ejecutar();
+pruebas+=await PruebasSuperadministradoresWeb.Ejecutar();
+pruebas+=await PruebasManejoErrores.Ejecutar();
+pruebas+=await PruebasNavegacionLogin.Ejecutar();
+pruebas+=await PruebasFlujoLogin.Ejecutar();
+#endif
 Console.WriteLine("TOTAL=" + pruebas + "; Sin SQL ni red.");
 
 sealed class ContextoDAFalso : IContextoUsuarioDA

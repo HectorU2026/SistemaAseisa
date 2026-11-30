@@ -63,7 +63,7 @@ namespace Web.Pages.Banco
             }
             else
             {
-                var error = await respuesta.Content.ReadAsStringAsync();
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 MensajeError = string.IsNullOrWhiteSpace(error)
                     ? "Ocurrió un error al registrar el pago."
                     : error.Trim('"');
@@ -125,7 +125,7 @@ namespace Web.Pages.Banco
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
             if (tokenClaim != null)
             {
                 cliente.DefaultRequestHeaders.Authorization =

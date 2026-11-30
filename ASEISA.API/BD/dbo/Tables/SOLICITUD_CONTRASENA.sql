@@ -12,7 +12,7 @@ CREATE TABLE dbo.SOLICITUD_CONTRASENA (
     CONSTRAINT FK_SOLICITUD_CONTRASENA_Usuario FOREIGN KEY(id_usuario) REFERENCES dbo.USUARIO(id_usuario),
     CONSTRAINT FK_SOLICITUD_CONTRASENA_Empresa FOREIGN KEY(id_empresa) REFERENCES dbo.EMPRESA(id_empresa),
     CONSTRAINT UQ_SOLICITUD_CONTRASENA_Token UNIQUE(hash_token),
-    CONSTRAINT CK_SOLICITUD_CONTRASENA_Proposito CHECK(proposito IN ('Invitacion','Administrativo','Recuperacion')),
+    CONSTRAINT CK_SOLICITUD_CONTRASENA_Proposito CHECK(proposito IN ('Invitacion','Administrativo','Recuperacion','VerificarCorreo')),
     CONSTRAINT CK_SOLICITUD_CONTRASENA_Vigencia CHECK(fecha_expiracion>fecha_creacion)
 );
 GO

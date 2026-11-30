@@ -97,6 +97,7 @@ namespace BC
 
             var claims = new List<Claim>
             {
+                new Claim(JwtRegisteredClaimNames.Jti,Guid.NewGuid().ToString("N")),
                 new Claim("VersionCredencial", usuario.VersionCredencial.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 new Claim(
                     ClaimTypes.NameIdentifier,

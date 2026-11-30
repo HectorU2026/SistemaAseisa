@@ -7,12 +7,11 @@ namespace ASEISA.Plataforma
         [Required,StringLength(80)]public string PrimerApellido{get;set;}="";
         [StringLength(80)]public string? SegundoApellido{get;set;}
         [Required,EmailAddress,StringLength(150),ASEISA.Usuarios.CorreoUsuario]public string Correo{get;set;}="";
-        [Required]public string TipoCliente{get;set;}="Persona física";
+        [Required,RegularExpression("^Persona física$",ErrorMessage="La cuenta administradora requiere identificación de persona física.")]public string TipoCliente{get;set;}="Persona física";
         [Required,StringLength(50)]public string Identificacion{get;set;}="";
-        [StringLength(200)]public string? NombreRazonSocial{get;set;}
         [ASEISA.Usuarios.TelefonoUsuario]public string? Telefono{get;set;}
         [StringLength(250)]public string? Direccion{get;set;}
-        public IEnumerable<ValidationResult> Validate(ValidationContext context)=>ASEISA.Usuarios.ReglasRegistroUsuario.Identificacion(TipoCliente,Identificacion,NombreRazonSocial,nameof(NombreRazonSocial));
+        public IEnumerable<ValidationResult> Validate(ValidationContext context)=>ASEISA.Usuarios.ReglasRegistroUsuario.Identificacion("Persona física",Identificacion,null,nameof(Identificacion));
     }
     public class EmpresaPlataforma
     {
@@ -23,7 +22,7 @@ namespace ASEISA.Plataforma
         [EmailAddress,StringLength(150),ASEISA.Usuarios.CorreoUsuario]public string? Correo{get;set;}
         [ASEISA.Usuarios.TelefonoUsuario]public string? Telefono{get;set;}
         [StringLength(300)]public string? Direccion{get;set;}
-        [Required,StringLength(10)]public string MonedaBase{get;set;}="CRC";
+        [Required(ErrorMessage="Seleccione una moneda base."),StringLength(10),RegularExpression("^(CRC|USD)$",ErrorMessage="Seleccione colones (CRC) o dólares (USD).")]public string MonedaBase{get;set;}="CRC";
         public bool? Activo{get;set;}
         public string Estado{get;set;}="";
         public int AdministradoresHabilitados{get;set;}

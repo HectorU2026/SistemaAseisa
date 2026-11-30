@@ -10,6 +10,7 @@ namespace Web.Servicios
 {
     public sealed class SesionCookieEvents : CookieAuthenticationEvents
     {
+        public const string Revocada="SesionRevocada";
         public const string NoDisponible="SesionTemporalmenteNoDisponible";
         private readonly IHttpClientFactory _clientes;
         private readonly IConfiguracion _configuracion;
@@ -55,7 +56,7 @@ namespace Web.Servicios
         }
         private static async Task Revocar(CookieValidatePrincipalContext context)
         {
-            context.RejectPrincipal();await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            context.RejectPrincipal();context.HttpContext.Items[Revocada]=true;await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         }
         private sealed class SesionVigente
         {

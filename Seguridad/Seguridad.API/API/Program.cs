@@ -18,6 +18,9 @@ using Servicios.Correo;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+// No registrar URL/query ni cabeceras privadas en trazas automáticas.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics",LogLevel.Warning);
+builder.Logging.AddFilter("System.Net.Http.HttpClient",LogLevel.Warning);
 
 // Add services to the container.
 
@@ -62,7 +65,8 @@ builder.Services.AddRateLimiter(options=>
         context.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
         _=>new FixedWindowRateLimiterOptions {PermitLimit=5,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));
 });
-builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddControllers(o=>o.Filters.Add<ASEISA.Errores.Api.FiltroErroresApi>());
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -75,6 +79,9 @@ builder.Services.AddScoped<ICredencialesDA, CredencialesDA>();
 builder.Services.AddScoped<IPlataformaCredencialesDA,PlataformaCredencialesDA>();
 builder.Services.AddScoped<IPlataformaCredencialesFlujo,PlataformaCredencialesFlujo>();
 builder.Services.AddScoped<ICredencialesFlujo, CredencialesFlujo>();
+builder.Services.AddScoped<ICredencialesSuperadministracion>(sp=>(CredencialesFlujo)sp.GetRequiredService<ICredencialesFlujo>());
+builder.Services.AddScoped<ISuperadministradoresDA,SuperadministradoresDA>();
+builder.Services.AddScoped<ISuperadministradoresFlujo,SuperadministradoresFlujo>();
 builder.Services.AddScoped<IEntregaEnlace, EntregaEnlace>();
 builder.Services.AddScoped<IProtectorEnlace, ProtectorEnlaces>();
 builder.Services.AddScoped<ICorreoEnlaceDA, CorreoEnlaceDA>();
@@ -117,6 +124,7 @@ if(args.Contains("--inicializar-superadministrador"))
     return;
 }
 app.UseMiddleware<API.Seguridad.ErroresUsuariosMiddleware>();
+app.UseStatusCodePages(c=>ASEISA.Errores.Api.RespuestaErrorApi.Escribir(c.HttpContext,ASEISA.Errores.MensajesErrores.Estado(c.HttpContext.Response.StatusCode)));
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

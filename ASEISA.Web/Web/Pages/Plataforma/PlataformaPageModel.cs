@@ -11,8 +11,8 @@ public abstract class PlataformaPageModel:PageModel
     protected IActionResult Error(Exception error)
     {
         if(error is UsuariosApiException api){if(api.Estado==HttpStatusCode.Unauthorized)return Challenge();if(api.Estado==HttpStatusCode.Forbidden)return Forbid();if(api.Estado==HttpStatusCode.NotFound)return NotFound();
-            if(api.Estado==HttpStatusCode.Conflict){ModelState.AddModelError("","Los datos ya están registrados.");return Page();}
-            if(api.Estado==HttpStatusCode.BadRequest){ModelState.AddModelError("","No se pudo completar la operación. Verifique los datos; una empresa activa debe conservar un administrador habilitado.");return Page();}}
+            if(api.Estado==HttpStatusCode.Conflict || api.Estado==HttpStatusCode.BadRequest || api.Estado==HttpStatusCode.TooManyRequests){ModelState.AddModelError("",ASEISA.Errores.MensajesErrores.Codigo(api.Codigo,(int)api.Estado).Mensaje);return Page();}
+}
         ModelState.AddModelError("","Servicio temporalmente no disponible. Verifique el resultado antes de reintentar.");return Page();
     }
 }
