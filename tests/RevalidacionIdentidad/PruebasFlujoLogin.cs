@@ -128,6 +128,22 @@ internal static class PruebasFlujoLogin
         Caso(terminos.Estado==403,"403 de servicio HTTP no se convierte en falso 500 (obtenido "+terminos.Estado+")");
         transporte.EstadoTerminos=HttpStatusCode.OK;
         var errorLocal=await Enviar("/PruebaErrorLocal");Caso(errorLocal.Estado==500&&!errorLocal.Html.Contains("detalle-ficticio"),"Fallo local independiente no se oculta detrás de un 403 registrado");
+        transporte.ClientesVacios=true;ventas=await Enviar("/Ventas/Ventas");
+        Caso(ventas.Estado==200,"Ventas tolera nombre de cliente ausente sin excepción Razor");transporte.ClientesVacios=false;
+        var formularioPago=await Enviar("/Banco/RegistrarPago");
+        Caso(formularioPago.Estado==200&&formularioPago.Html.Contains("FAC-PRUEBA")&&formularioPago.Html.Contains("CUENTA-FICTICIA"),"Registrar Pago carga ambos catálogos y renderiza formulario real");
+        string TokenPago(Respuesta r)=>WebUtility.HtmlDecode(Regex.Match(r.Html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+        var camposPago=new Dictionary<string,string>{{"__RequestVerificationToken",TokenPago(formularioPago)},{"Pago.IdCuentaCobrar","1"},{"Pago.IdCuentaBancaria","1"},{"Pago.FechaPago","2026-11-29T12:00"},{"Pago.Monto","10"},{"Pago.MetodoPago","Transferencia"}};
+        var pago=await Enviar("/Banco/RegistrarPago","POST",camposPago);
+        Caso(pago.Estado==302&&pago.Destino=="/Banco/Bancos"&&transporte.Pagos==1,"Pago válido ejecuta una llamada simulada y PRG");
+        var banco=await Enviar(pago.Destino);Caso(banco.Estado==200&&banco.Html.Contains("CUENTA-FICTICIA"),"PRG de pago regresa al listado bancario");
+        formularioPago=await Enviar("/Banco/RegistrarPago");camposPago["__RequestVerificationToken"]=TokenPago(formularioPago);camposPago["Pago.Monto"]="-1";
+        pago=await Enviar("/Banco/RegistrarPago","POST",camposPago);
+        Caso(pago.Estado==200&&pago.Html.Contains("campos obligatorios")&&transporte.Pagos==1,"Pago inválido conserva formulario y no alcanza API");
+        camposPago["__RequestVerificationToken"]=TokenPago(pago);camposPago["Pago.Monto"]="1000";transporte.PagoRechazado=true;
+        pago=await Enviar("/Banco/RegistrarPago","POST",camposPago);
+        Caso(pago.Estado==400&&pago.Html.Contains("saldo pendiente")&&transporte.Pagos==2,"Rechazo por saldo conserva 400, mensaje y formulario");
+        transporte.PagoRechazado=false;
         return total;
     }
     private static string FalloLocal()=>throw new InvalidOperationException("detalle-ficticio-no-publicar");
@@ -137,11 +153,12 @@ internal static class PruebasFlujoLogin
         public string ObtenerMetodo(string s,string n)=>"https://api.example.invalid/api/"+(n switch{
             "Login"=>"Autenticacion/Login","ActualizarUltimoAcceso"=>"Usuario/ActualizarUltimoAcceso",
             "ObtenerCotizacionesFlujo"=>"Cotizacion/ObtenerCotizacionesFlujo","ObtenerTerminosPago"=>"TerminoPago",
+            "ObtenerCuentasBancarias"=>"Banco/ObtenerCuentasBancarias","RegistrarPagoCliente"=>"Banco/RegistrarPagoCliente","ObtenerMovimientos"=>"Banco/ObtenerMovimientos",
             "ObtenerCuentasPorCobrar"=>"CuentasPorCobrar/empresa","ObtenerFacturas"=>"Factura","ObtenerEstadosFactura"=>"Factura/estados",
             _=>throw new NotSupportedException(n)});
     }
     private sealed class ApiFalsa:HttpMessageHandler{
-        public bool Super,NoDisponible,Revocada,Multirrol;public HttpStatusCode EstadoTerminos=HttpStatusCode.OK,EstadoCuentas=HttpStatusCode.OK;public int FacturasConsultadas;private string tokenEmitido="";public bool JwtIncorrecto;public int Auxiliares,Logins;public HttpStatusCode EstadoLogin=HttpStatusCode.OK;
+        public bool Super,NoDisponible,Revocada,Multirrol;public HttpStatusCode EstadoTerminos=HttpStatusCode.OK,EstadoCuentas=HttpStatusCode.OK;public int FacturasConsultadas,Pagos;public bool PagoRechazado,ClientesVacios;private string tokenEmitido="";public bool JwtIncorrecto;public int Auxiliares,Logins;public HttpStatusCode EstadoLogin=HttpStatusCode.OK;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
             var rol=Super?"Superadministrador":"Administrador";var roles=Multirrol?new[]{"Administrador","Contador"}:new[]{rol};
             if(request.RequestUri!.AbsolutePath.EndsWith("/ActualizarUltimoAcceso")){Auxiliares++;return new(HttpStatusCode.NotFound){Content=new StringContent("{}",Encoding.UTF8,"application/json")};}
@@ -159,9 +176,12 @@ internal static class PruebasFlujoLogin
             if(request.RequestUri.AbsolutePath.EndsWith("/Sesion"))return Revocada?new(HttpStatusCode.Unauthorized){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:NoDisponible?new(HttpStatusCode.ServiceUnavailable){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:Json(new{IdUsuario=7,IdEmpresa=Super?(int?)null:8,NombreUsuario="persona",Correo="persona@example.invalid",Roles=roles,ExpiraUtc=DateTimeOffset.UtcNow.AddMinutes(10)});
             if(request.Headers.Authorization?.Scheme!="Bearer"||string.IsNullOrWhiteSpace(request.Headers.Authorization.Parameter))JwtIncorrecto=true;
             var ruta=request.RequestUri.AbsolutePath;
-            if(ruta=="/api/Cotizacion/ObtenerCotizacionesFlujo")return Json(new{pagina=1,tamanoPagina=10,total=1,items=new[]{new{IdCotizacion=1,NombreCliente="Cliente ficticio",NumeroCotizacion="COT-PRUEBA",Estado="Cotización",FechaEmision=DateTime.UtcNow}}});
+            if(ruta=="/api/Banco/ObtenerCuentasBancarias")return Json(new[]{new{IdCuentaBancaria=1,IdEmpresa=8,IdEstado=1,NumeroCuenta="CUENTA-FICTICIA",TipoCuenta="Corriente",Moneda="CRC"}});
+            if(ruta=="/api/Banco/ObtenerMovimientos")return Json(new{Items=Array.Empty<object>(),Total=0});
+            if(ruta=="/api/Banco/RegistrarPagoCliente"){Pagos++;return PagoRechazado?new(HttpStatusCode.BadRequest){Content=new StringContent("\"El monto a pagar no puede superar el saldo pendiente de la factura.\"",Encoding.UTF8,"application/json")}:Json("Pago registrado");}
+            if(ruta=="/api/Cotizacion/ObtenerCotizacionesFlujo")return Json(new{pagina=1,tamanoPagina=10,total=1,items=new[]{new{IdCotizacion=1,NombreCliente=ClientesVacios?null:"Cliente ficticio",NumeroCotizacion="COT-PRUEBA",Estado="Cotización",FechaEmision=DateTime.UtcNow}}});
             if(ruta=="/api/TerminoPago")return EstadoTerminos==HttpStatusCode.OK?Json(Array.Empty<object>()):new(EstadoTerminos){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
-            if(ruta=="/api/CuentasPorCobrar/empresa/8/usuario/7")return EstadoCuentas==HttpStatusCode.OK?Json(new[]{new{NombreCliente="Cliente ficticio",NumeroFactura="FAC-PRUEBA",FechaEmision=DateTime.UtcNow,FechaVencimiento=DateTime.UtcNow,SaldoPendiente=100,EstadoMorosidad="Al día"}}):new(EstadoCuentas){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
+            if(ruta=="/api/CuentasPorCobrar/empresa/8/usuario/7")return EstadoCuentas==HttpStatusCode.OK?Json(new[]{new{IdCuentaCobrar=1,NombreCliente="Cliente ficticio",NumeroFactura="FAC-PRUEBA",FechaEmision=DateTime.UtcNow,FechaVencimiento=DateTime.UtcNow,SaldoPendiente=100,EstadoMorosidad="Al día"}}):new(EstadoCuentas){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
             if(ruta is "/api/Factura" or "/api/Factura/estados"){FacturasConsultadas++;return Json(Array.Empty<object>());}
             if(ruta=="/api/Plataforma")return Json(new VistaPlataforma());
             throw new InvalidOperationException("Ruta ficticia no prevista: "+ruta);
