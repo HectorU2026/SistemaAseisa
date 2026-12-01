@@ -6,6 +6,7 @@
 }
 
 <link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/facturacion-filtros.css" asp-append-version="true" />
 
 <style>
     .reporte-consulta.contactos-panel {
@@ -154,7 +155,7 @@
             }
         </div>
 
-        <form method="get" class="contactos-filtros">
+        <form method="get" class="contactos-filtros facturacion-filtros">
             <div class="reporte-periodo" data-reporte-periodo>
                 <label class="form-label" id="periodo-etiqueta" for="periodo-boton">Período</label>
                 <input type="hidden" name="Periodo" value="@Model.Periodo" />
