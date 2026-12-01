@@ -21,10 +21,14 @@ QuestPDF.Settings.License = LicenseType.Community;
 
 
 var builder = WebApplication.CreateBuilder(args);
+// No registrar URL/query ni cabeceras privadas en trazas automáticas.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics",LogLevel.Warning);
+builder.Logging.AddFilter("System.Net.Http.HttpClient",LogLevel.Warning);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddControllers(o=>o.Filters.Add<ASEISA.Errores.Api.FiltroErroresApi>());
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -86,6 +90,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("CredencialesSeguridad",c=>c.Timeout=TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler {AllowAutoRedirect=false});
 builder.Services.AddScoped<IAdministracionCredenciales, AdministracionCredenciales>();
+builder.Services.AddScoped<ISuperadministracionServicio,SuperadministracionServicio>();
 builder.Services.AddScoped<IBitacoraDA, BitacoraDA>();
 builder.Services.AddScoped<IBitacoraFlujo, BitacoraFlujo>();
 builder.Services.AddScoped<IBodegaDA, BodegaDA>();
@@ -118,6 +123,8 @@ builder.Services.AddScoped<IInventarioFisicoDA, InventarioFisicoDA>();
 builder.Services.AddScoped<IInventarioFisicoFlujo, InventarioFisicoFlujo>();
 builder.Services.AddScoped<IIngresoProductoDA, IngresoProductoDA>();
 builder.Services.AddScoped<IIngresoProductoFlujo, IngresoProductoFlujo>();
+builder.Services.AddScoped<ICuentaPorCobrarDA, CuentaPorCobrarDA>();
+builder.Services.AddScoped<ICuentaPorCobrarFlujo, CuentaPorCobrarFlujo>();
 builder.Services.AddScoped<ICuentasPorPagarDA, CuentasPorPagarDA>();
 builder.Services.AddScoped<ICuentasPorPagarFlujo, CuentasPorPagarFlujo>();
 builder.Services.AddScoped<IBancoDA, BancoDA>();
@@ -137,6 +144,7 @@ builder.Services.AddScoped<IActivoFijoFlujo, ActivoFijoFlujo>();
 
 var app = builder.Build();
 app.UseMiddleware<API.Seguridad.ErroresUsuariosMiddleware>();
+app.UseStatusCodePages(c=>ASEISA.Errores.Api.RespuestaErrorApi.Escribir(c.HttpContext,ASEISA.Errores.MensajesErrores.Estado(c.HttpContext.Response.StatusCode)));
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

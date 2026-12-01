@@ -123,6 +123,7 @@
                     a su espacio de trabajo.
                 </p>
 
+                @if(Model.MensajeInformativo is string avisoSesion){<div class="alert alert-info" role="status">@avisoSesion</div>}
                 @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
                 {
                     <div class="alert login-alert

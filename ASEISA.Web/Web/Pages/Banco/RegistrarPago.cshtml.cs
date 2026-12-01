@@ -29,6 +29,7 @@ namespace Web.Pages.Banco
             if (User.FindFirst("Empresa") is null)
                 return RedirectToPage("/Seguridad/Login");
 
+            if (ObtenerContextoSesion() == null) return Challenge();
             await CargarCatalogos();
             return Page();
         }
@@ -38,7 +39,9 @@ namespace Web.Pages.Banco
             if (User.FindFirst("Empresa") is null)
                 return RedirectToPage("/Seguridad/Login");
 
-            if (!Pago.IdCuentaCobrar.HasValue || Pago.IdCuentaCobrar <= 0
+            if (ObtenerContextoSesion() == null) return Challenge();
+
+            if (!ModelState.IsValid || !Pago.IdCuentaCobrar.HasValue || Pago.IdCuentaCobrar <= 0
                 || !Pago.IdCuentaBancaria.HasValue || Pago.IdCuentaBancaria <= 0
                 || !Pago.FechaPago.HasValue
                 || !Pago.Monto.HasValue || Pago.Monto <= 0
@@ -63,7 +66,7 @@ namespace Web.Pages.Banco
             }
             else
             {
-                var error = await respuesta.Content.ReadAsStringAsync();
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 MensajeError = string.IsNullOrWhiteSpace(error)
                     ? "Ocurrió un error al registrar el pago."
                     : error.Trim('"');
@@ -116,7 +119,7 @@ namespace Web.Pages.Banco
 
             if (!int.TryParse(empresaStr, out int idEmpresa) || idEmpresa <= 0)
             {
-                idEmpresa = 1;
+                return null;
             }
 
             return (idEmpresa, idUsuario);
@@ -125,7 +128,7 @@ namespace Web.Pages.Banco
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
             if (tokenClaim != null)
             {
                 cliente.DefaultRequestHeaders.Authorization =
