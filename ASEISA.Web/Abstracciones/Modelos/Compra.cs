@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -22,6 +22,7 @@ public class CompraRequest : IValidatableObject
     [Range(1, int.MaxValue)]
     public int? IdEstado { get; set; }
 
+    public DateTime? VersionEsperada { get; set; }
     public DateTime? FechaRequerida { get; set; }
 
     [Required]
@@ -38,6 +39,11 @@ public class CompraRequest : IValidatableObject
 
         if (Productos != null)
         {
+            decimal subtotal=0;
+            foreach(var p in Productos.Where(p=>p!=null&&p.Cantidad>0&&p.PrecioUnitario>=0&&p.PrecioUnitario<=9999999999999999.99m)){
+                subtotal+=p.Cantidad*p.PrecioUnitario;
+                if(subtotal>9999999999999999.99m){yield return new ValidationResult("El subtotal excede el límite permitido.",new[]{nameof(Productos)});break;}
+            }
             if (Productos.Any(p => p == null))
                 yield return new ValidationResult(
                     "La lista no puede contener productos nulos.", new[] { nameof(Productos) });
@@ -76,6 +82,7 @@ public class CompraResponse
     public int IdEmpresa { get; set; }
     public string? NombreComercial { get; set; }
     public string NombreEmpresa { get; set; } = string.Empty;
+    public string Moneda { get; set; } = string.Empty;
     public string NumeroOrden { get; set; } = string.Empty;
     public int IdProveedor { get; set; }
     public string Proveedor { get; set; } = string.Empty;
@@ -95,7 +102,9 @@ public class CompraResponse
     public bool? ConfirmacionLlegada { get; set; }
     public int IdEstado { get; set; }
     public string Estado { get; set; } = string.Empty;
+    public int? IdCuentaPagar { get; set; }
     public List<CompraProductoResponse> Productos { get; set; } = new();
+    public List<CompraEventoResponse> Historial { get; set; } = new();
 }
 
 public class CompraProductoResponse
@@ -154,6 +163,7 @@ public class CompraPaginaResponse
 
 public class CompraCatalogosResponse
 {
+    public string Moneda { get; set; } = string.Empty;
     public List<CompraProveedorCatalogoResponse> Proveedores { get; set; } = new();
     public List<CompraProductoCatalogoResponse> Productos { get; set; } = new();
     public List<CompraTerminoPagoCatalogoResponse> TerminosPago { get; set; } = new();
@@ -198,7 +208,9 @@ public class ComprasFacturarRequest
     public int IdUsuario { get; set; }
     public DateTime FechaFactura { get; set; }
     public int IdTerminoPago { get; set; }
+    public string? NumeroFacturaProveedor { get; set; }
 }
+
 
 public class ComprasFacturarResponse
 {
@@ -210,4 +222,8 @@ public class ComprasFacturarResponse
     public DateTime FechaVencimiento { get; set; }
     public int IdEstado { get; set; }
     public string NombreEstado { get; set; } = string.Empty;
+    public string NumeroAsiento { get; set; } = string.Empty;
 }
+public class CompraCambioEstadoRequest { public int IdEstado { get; set; } public DateTime? VersionEsperada { get; set; } }
+
+public class CompraEventoResponse { public DateTime Fecha { get; set; } public string Accion { get; set; } = ""; public string Actor { get; set; } = ""; }

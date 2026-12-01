@@ -1,0 +1,90 @@
+.facturacion-detalle .facturacion-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    color: #535c6c;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.facturacion-detalle .facturacion-volver:hover {
+    color: #F2382F;
+}
+
+.facturacion-detalle .facturacion-detalle-titulo {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.facturacion-detalle .facturacion-detalle-titulo h1 {
+    margin: 0;
+}
+
+.facturacion-detalle .contacto-estado.facturacion-estado-borrador,
+.facturacion-detalle .contacto-estado.facturacion-estado-neutral {
+    color: #5b6575;
+    background: #f2f4f8;
+}
+
+.facturacion-detalle .contacto-estado.facturacion-estado-emitida {
+    color: #535c6c;
+    background: #eef1f6;
+}
+
+.facturacion-detalle .facturacion-detalle-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.facturacion-detalle .facturacion-detalle-acciones .dropdown-toggle::after {
+    margin-left: 8px;
+}
+
+.facturacion-detalle .dropdown-menu {
+    border: 1px solid #e2e5eb;
+    border-radius: 10px;
+    padding: 6px;
+}
+
+.facturacion-detalle .dropdown-item {
+    border-radius: 8px;
+    color: #535c6c;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.facturacion-detalle .dropdown-item:hover,
+.facturacion-detalle .dropdown-item:focus {
+    color: #202535;
+    background: #f4f5f8;
+}
+
+.facturacion-detalle .dropdown-item.facturacion-accion-destructiva,
+.facturacion-detalle .dropdown-item.facturacion-accion-destructiva:hover,
+.facturacion-detalle .dropdown-item.facturacion-accion-destructiva:focus {
+    color: #f2382f;
+    background: #fff0ef;
+}
+
+.facturacion-detalle:has(.facturacion-aviso-xml) .contactos-header {
+    margin-bottom: 8px;
+}
+
+.facturacion-detalle .facturacion-aviso-xml {
+    margin-bottom: 28px;
+}
+
+@media (max-width: 650px) {
+    .facturacion-detalle .facturacion-detalle-acciones {
+        justify-content: flex-start;
+        width: 100%;
+    }
+}
