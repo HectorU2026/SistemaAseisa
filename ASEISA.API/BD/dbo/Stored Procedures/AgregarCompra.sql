@@ -1,4 +1,4 @@
-﻿-- Ejecutar despues de 01_Compras_Estructura.sql. Requiere SQL Server 2016 SP1+
+-- Ejecutar despues de 01_Compras_Estructura.sql. Requiere SQL Server 2016 SP1+
 -- y compatibilidad 130+ por OPENJSON. Los lotes de instalacion son independientes.
 CREATE   PROCEDURE dbo.AgregarCompra
     @id_empresa INT,
@@ -20,6 +20,7 @@ BEGIN
         THROW 51202, 'El descuento debe ser un porcentaje entre 0 y 100.', 1;
     IF @confirmacion_llegada IS NULL
         THROW 51203, 'Indique confirmacion de llegada.', 1;
+    IF @confirmacion_llegada = 1 THROW 51203, 'La recepción debe registrarse mediante el proceso de inventario.', 1;
     -- JSON: [{"idProducto":1,"cantidad":2,"precioUnitario":1000.00}]
     IF @productos IS NULL OR ISJSON(@productos) <> 1
         THROW 51204, 'Ingrese una lista JSON valida de productos.', 1;
@@ -118,6 +119,8 @@ BEGIN
             subtotal DECIMAL(18,2), porcentaje_iva DECIMAL(8,4),
             descuento DECIMAL(18,2), impuesto DECIMAL(18,2), total DECIMAL(18,2),
             fraccion DECIMAL(10,4));
+        IF EXISTS(SELECT 1 FROM @entrada WHERE TRY_CONVERT(DECIMAL(18,2),CONVERT(DECIMAL(10,0),cantidad)*precio_unitario) IS NULL)
+            THROW 51218, 'El importe de una línea excede el límite permitido.', 1;
         INSERT @lineas(id_producto,cantidad,precio_unitario,subtotal,porcentaje_iva)
         SELECT x.id_producto,x.cantidad,x.precio_unitario,
                CONVERT(DECIMAL(18,2),CONVERT(DECIMAL(10,0),x.cantidad)*x.precio_unitario),
@@ -145,8 +148,12 @@ BEGIN
         UPDATE l SET descuento = l.descuento+0.01
         FROM @lineas l INNER JOIN reparto r ON r.id_producto = l.id_producto
         WHERE r.posicion <= @centavos;
+        IF EXISTS(SELECT 1 FROM @lineas WHERE TRY_CONVERT(DECIMAL(18,2),ROUND((subtotal-descuento)*porcentaje_iva/100,2)) IS NULL)
+            THROW 51218, 'El impuesto de una línea excede el límite permitido.', 1;
         UPDATE @lineas SET impuesto =
             CONVERT(DECIMAL(18,2),ROUND((subtotal-descuento)*porcentaje_iva/100,2));
+        IF EXISTS(SELECT 1 FROM @lineas WHERE TRY_CONVERT(DECIMAL(18,2),subtotal-descuento+impuesto) IS NULL)
+            THROW 51218, 'El total de una línea excede el límite permitido.', 1;
         UPDATE @lineas SET total = subtotal-descuento+impuesto;
         SELECT @impuesto = TRY_CONVERT(DECIMAL(18,2),SUM(impuesto)),
                @total = TRY_CONVERT(DECIMAL(18,2),SUM(total)) FROM @lineas;

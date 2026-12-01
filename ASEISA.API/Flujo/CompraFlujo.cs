@@ -1,7 +1,7 @@
-﻿using Abstracciones.Interfaces.DA;
+using Abstracciones.Interfaces.DA;
 using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
-using Org.BouncyCastle.Asn1.Ocsp;
+
 using System.ComponentModel.DataAnnotations;
 
 namespace Flujo;
@@ -36,6 +36,13 @@ public class CompraFlujo : ICompraFlujo
         return await _compraDA.Editar(idEmpresa, idUsuario, idCompra, compra);
     }
 
+    public Task<int> CambiarEstado(int idEmpresa,int idUsuario,int idCompra,CompraCambioEstadoRequest datos)
+    {
+        ValidarId(idEmpresa,nameof(idEmpresa));ValidarId(idUsuario,nameof(idUsuario));ValidarId(idCompra,nameof(idCompra));
+        ArgumentNullException.ThrowIfNull(datos);ValidarId(datos.IdEstado,nameof(datos.IdEstado));
+        if(datos.VersionEsperada==null)throw new ValidationException("Vuelva a consultar la compra antes de cambiar su estado.");
+        return _compraDA.CambiarEstado(idEmpresa,idUsuario,idCompra,datos);
+    }
     public async Task<int> Anular(int idEmpresa, int idUsuario, int idCompra)
     {
         ValidarId(idEmpresa, nameof(idEmpresa));
@@ -110,6 +117,7 @@ public class CompraFlujo : ICompraFlujo
     {
         ArgumentNullException.ThrowIfNull(compra);
         ValidarModelo(compra);
+        if(compra.ConfirmacionLlegada)throw new ValidationException("La recepción debe registrarse mediante el proceso de inventario correspondiente.");
 
         foreach (var producto in compra.Productos)
         {
