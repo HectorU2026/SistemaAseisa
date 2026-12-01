@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Text;
+using System.Text.Json;
 
 namespace DA
 {
@@ -21,6 +22,26 @@ namespace DA
         }
 
 
+        public async Task<FlujoEfectivoResponse> ObtenerFlujoEfectivo(int idEmpresa, FlujoEfectivoRequest request)
+        {
+            using var multi = await _sqlConnection.QueryMultipleAsync(
+                "ObtenerFlujoEfectivo",
+                new
+                {
+                    id_empresa = idEmpresa,
+                    fecha_inicio = request.FechaInicio,
+                    fecha_fin = request.FechaFin,
+                    incluir_pendientes = request.IncluirPendientes
+                },
+                commandType: CommandType.StoredProcedure);
+
+            return new FlujoEfectivoResponse
+            {
+                Categorias = (await multi.ReadAsync<FlujoEfectivoCategoria>()).ToList(),
+                Resumen = await multi.ReadSingleAsync<FlujoEfectivoResumen>(),
+                Conciliacion = (await multi.ReadAsync<FlujoEfectivoConciliacion>()).ToList()
+            };
+        }
         public async Task<BalanceGeneralResponse> ObtenerBalanceGeneral(int idEmpresa, BalanceGeneralFiltro filtro)
         {
             using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
@@ -121,6 +142,104 @@ namespace DA
             }
 
             return response;
+        }
+
+        public async Task<List<Dictionary<string, object>>> EjecutarSP(string nombreSP, Dictionary<string, object> parametros)
+        {
+            try
+            {
+                var dp = new DynamicParameters();
+                foreach (var kvp in parametros)
+                {
+                    dp.Add(kvp.Key, kvp.Value);
+                }
+
+                var resultado = await _sqlConnection.QueryAsync(
+                    nombreSP,
+                    dp,
+                    commandType: CommandType.StoredProcedure);
+
+                var listaDiccionarios = new List<Dictionary<string, object>>();
+                foreach (var fila in resultado)
+                {
+                    var diccionario = (IDictionary<string, object>)fila;
+                    listaDiccionarios.Add(new Dictionary<string, object>(diccionario));
+                }
+
+                return listaDiccionarios;
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error al ejecutar el SP {nombreSP}: {ex.Message}", ex);
+            }
+        }
+
+        public async Task<List<DiccionarioVista>> ObtenerDiccionarioAsync()
+        {
+            var filas = await _sqlConnection.QueryAsync<dynamic>(
+                "ObtenerDiccionarioDatos",
+                commandType: CommandType.StoredProcedure);
+
+            var listaPlanos = filas.Select(f => new
+            {
+                Modulo = (string)f.Modulo,
+                Vista = (string)f.Vista,
+                Columna = (string)f.Columna,
+                NombreAmigable = (string)f.NombreAmigable,
+                TipoDato = (string)f.TipoDato,
+                EsMedida = (bool)f.EsMedida
+            }).ToList();
+
+            var agrupado = listaPlanos
+                .GroupBy(x => new { x.Modulo, x.Vista })
+                .Select(g => new DiccionarioVista
+                {
+                    Modulo = g.Key.Modulo,
+                    Vista = g.Key.Vista,
+                    Columnas = g.Select(c => new DiccionarioColumna
+                    {
+                        Columna = c.Columna,
+                        NombreAmigable = c.NombreAmigable,
+                        TipoDato = c.TipoDato,
+                        EsMedida = c.EsMedida
+                    }).ToList()
+                })
+                .OrderBy(x => x.Modulo)
+                .ThenBy(x => x.Vista)
+                .ToList();
+
+            return agrupado;
+        }
+
+        public async Task<List<Dictionary<string, object>>> EjecutarAsync(int idEmpresa, AdHocRequest request)
+        {
+            var columnasParaSp = request.Columnas.Select(c => new
+            {
+                vista = c.Vista,
+                columna = c.Columna
+            }).ToList();
+
+            var columnasJson = System.Text.Json.JsonSerializer.Serialize(columnasParaSp);
+
+            var parametros = new
+            {
+                columnas = columnasJson, 
+                id_empresa = idEmpresa,
+                limite = request.Limite
+            };
+
+            var resultado = await _sqlConnection.QueryAsync(
+                "ObtenerReporteAdHoc",
+                parametros,
+                commandType: CommandType.StoredProcedure);
+
+            var lista = new List<Dictionary<string, object>>();
+            foreach (var fila in resultado)
+            {
+                var diccionario = (IDictionary<string, object>)fila;
+                lista.Add(new Dictionary<string, object>(diccionario));
+            }
+            return lista;
         }
     }
 }
