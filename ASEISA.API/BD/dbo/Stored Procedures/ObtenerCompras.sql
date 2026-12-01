@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.ObtenerCompras
+CREATE   PROCEDURE dbo.ObtenerCompras
     @id_empresa INT,
     @id_usuario INT,
     @busqueda NVARCHAR(200) = NULL,
@@ -20,7 +20,7 @@ BEGIN
     SET @busqueda = NULLIF(LTRIM(RTRIM(@busqueda)),N'');
     DECLARE @offset BIGINT = (CONVERT(BIGINT,@pagina)-1)*@tamano_pagina;
     SELECT o.id_orden_compra AS IdCompra,o.id_empresa AS IdEmpresa,
-        em.nombre_comercial AS NombreComercial,em.razon_social AS NombreEmpresa,
+        em.moneda_base AS Moneda,em.nombre_comercial AS NombreComercial,em.razon_social AS NombreEmpresa,
         o.numero_orden AS NumeroOrden,o.id_proveedor AS IdProveedor,
         pr.nombre_razon_social AS Proveedor,o.id_usuario_solicitante AS IdUsuarioSolicitante,
         o.id_termino_pago AS IdTerminoPago,o.termino_pago_nombre AS TerminoPago,
@@ -29,6 +29,7 @@ BEGIN
         o.fecha_modificacion AS FechaModificacion,o.subtotal AS Subtotal,
         o.porcentaje_descuento AS PorcentajeDescuento,o.monto_descuento AS MontoDescuento,
         o.impuesto AS IVA,o.total AS Total,o.confirmacion_llegada AS ConfirmacionLlegada,
+        (SELECT MIN(cp.id_cuenta_pagar) FROM dbo.CUENTA_POR_PAGAR cp WHERE cp.id_orden_compra=o.id_orden_compra) AS IdCuentaPagar,
         o.id_estado AS IdEstado,e.nombre_estado AS Estado INTO #filtradas
     FROM dbo.ORDEN_COMPRA o
     INNER JOIN dbo.EMPRESA em ON em.id_empresa = o.id_empresa

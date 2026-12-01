@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.ObtenerCatalogosCompra
+CREATE   PROCEDURE dbo.ObtenerCatalogosCompra
     @id_empresa INT,
     @id_usuario INT
 AS
@@ -36,4 +36,5 @@ BEGIN
     FROM dbo.ESTADO WHERE LTRIM(RTRIM(nombre_estado)) IN
         ('Solicitud de cotizacion','Orden de compra','Solicitud enviada','Cancelada')
     ORDER BY id_estado;
+    SELECT moneda_base AS Moneda FROM dbo.EMPRESA WHERE id_empresa=@id_empresa;
 END;
