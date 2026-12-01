@@ -1,0 +1,10 @@
+.contactos-filtros.facturacion-filtros {
+    align-items: flex-end;
+}
+
+.facturacion-filtros .form-control {
+    border-radius: 10px;
+    border-color: #e2e5eb;
+    padding: 10px 12px;
+    font-size: 13px;
+}
