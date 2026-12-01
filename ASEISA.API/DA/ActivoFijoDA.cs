@@ -64,14 +64,35 @@ namespace DA
         {
             var sql = @"ObtenerHistorialDepreciacion";
 
-            var resultado = await _sqlConnection.QueryAsync<DepreciacionHistorialResponse>(sql,
+            var filas = await _sqlConnection.QueryAsync(sql,
                 new
                 {
                     id_empresa = idEmpresa,
                     id_activo_fijo = idActivoFijo
                 }, commandType: System.Data.CommandType.StoredProcedure);
 
-            return resultado;
+            var lista = new List<DepreciacionHistorialResponse>();
+
+            foreach (var row in filas)
+            {
+                var dict = (IDictionary<string, object>)row;
+                lista.Add(new DepreciacionHistorialResponse
+                {
+                    IdDepreciacion = dict.TryGetValue("id_depreciacion", out var vIdDep) && vIdDep != null ? Convert.ToInt32(vIdDep) : 0,
+                    IdActivoFijo = dict.TryGetValue("id_activo_fijo", out var vIdAct) && vIdAct != null ? Convert.ToInt32(vIdAct) : 0,
+                    NombreActivo = dict.TryGetValue("nombre_activo", out var vNom) ? vNom?.ToString() : null,
+                    CostoAdquisicion = dict.TryGetValue("costo_adquisicion", out var vCosto) && vCosto != null ? Convert.ToDecimal(vCosto) : 0m,
+                    Periodo = dict.TryGetValue("periodo", out var vPer) ? vPer?.ToString() ?? string.Empty : string.Empty,
+                    MontoDespreciacion = dict.TryGetValue("monto_despreciacion", out var vMonto) && vMonto != null ? Convert.ToDecimal(vMonto) : 0m,
+                    DepreciacionAcumulada = dict.TryGetValue("depreciacion_acumulada", out var vAcum) && vAcum != null ? Convert.ToDecimal(vAcum) : 0m,
+                    ValorEnLibros = dict.TryGetValue("valor_en_libros", out var vLibros) && vLibros != null ? Convert.ToDecimal(vLibros) : 0m,
+                    FechaCalculo = dict.TryGetValue("fecha_calculo", out var vFecha) && vFecha != null ? Convert.ToDateTime(vFecha) : DateTime.MinValue,
+                    Estado = dict.TryGetValue("estado", out var vEst) ? vEst?.ToString() : null
+                });
+            }
+
+            return lista;
         }
+    
     }
 }
