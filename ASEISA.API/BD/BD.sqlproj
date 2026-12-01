@@ -278,4 +278,5 @@
     <Build Include="dbo\Stored Procedures\ValidarConfirmacionPlataforma.sql" />
     <Build Include="dbo\Stored Procedures\GestionarSuperadministrador.sql" />
   </ItemGroup>
+  <ItemGroup><Build Include="dbo\Stored Procedures\CambiarEstadoCompra.sql" /></ItemGroup>
 </Project>

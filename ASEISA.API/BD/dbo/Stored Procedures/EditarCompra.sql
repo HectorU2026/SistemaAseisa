@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.EditarCompra
+CREATE   PROCEDURE dbo.EditarCompra
     @id_empresa INT,
     @id_usuario INT,
     @id_compra INT,
@@ -8,7 +8,8 @@
     @porcentaje_descuento DECIMAL(5,2) = 0,
     @confirmacion_llegada BIT = 0,
     @id_estado INT = NULL,
-    @fecha_requerida DATETIME2(7) = NULL
+    @fecha_requerida DATETIME2(7) = NULL,
+    @version_esperada DATETIME2(7) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -19,6 +20,7 @@ BEGIN
         THROW 51202, 'El descuento debe ser un porcentaje entre 0 y 100.', 1;
     IF @confirmacion_llegada IS NULL
         THROW 51203, 'Indique confirmacion de llegada.', 1;
+    IF @confirmacion_llegada = 1 THROW 51203, 'No modifique una recepción desde la edición de compras.', 1;
     -- JSON: [{"idProducto":1,"cantidad":2,"precioUnitario":1000.00}]
     IF @productos IS NULL OR ISJSON(@productos) <> 1
         THROW 51204, 'Ingrese una lista JSON valida de productos.', 1;
@@ -66,9 +68,11 @@ BEGIN
         WHERE u.id_usuario = @id_usuario AND u.id_empresa = @id_empresa
           AND LTRIM(RTRIM(e.nombre_estado)) = 'Activo')
         THROW 51201, 'El usuario no esta activo o no pertenece a la empresa.', 1;
+        DECLARE @version_actual DATETIME2(7), @recibida BIT;
         DECLARE @estado_anterior INT, @proveedor_anterior INT, @termino_anterior INT,
                 @termino_nombre_anterior NVARCHAR(100), @dias_anteriores INT;
-        SELECT @estado_anterior = id_estado, @proveedor_anterior = id_proveedor,
+        SELECT @version_actual = COALESCE(fecha_modificacion,fecha_creacion,fecha_emision), @recibida = confirmacion_llegada,
+               @estado_anterior = id_estado, @proveedor_anterior = id_proveedor,
                @termino_anterior = id_termino_pago,
                @termino_nombre_anterior = termino_pago_nombre, @dias_anteriores = dias_credito
         FROM dbo.ORDEN_COMPRA WITH (UPDLOCK,HOLDLOCK)
@@ -78,6 +82,9 @@ BEGIN
         IF EXISTS (SELECT 1 FROM dbo.ESTADO WHERE id_estado = @estado_anterior
                    AND LTRIM(RTRIM(nombre_estado)) = 'Cancelada')
             THROW 51210, 'No se puede editar una compra cancelada.', 1;
+        IF @version_esperada IS NULL OR @version_actual <> @version_esperada
+            THROW 51210, 'La compra fue modificada. Vuelva a consultar antes de guardar.', 1;
+        IF @recibida = 1 THROW 51211, 'La compra tiene recepción confirmada y no puede editarse desde este formulario.', 1;
         -- Evitar cambiar la compra dejando una cuenta por pagar inconsistente.
         IF EXISTS (SELECT 1 FROM dbo.CUENTA_POR_PAGAR WITH (UPDLOCK,HOLDLOCK)
                    WHERE id_orden_compra = @id_compra)
@@ -94,20 +101,22 @@ BEGIN
                        ('Solicitud de cotizacion','Orden de compra','Solicitud enviada'))
             THROW 51213, 'Seleccione un estado de compra valido. Para cancelar use AnularCompra.', 1;
 
+        IF @id_estado <> @estado_anterior
+            THROW 51210, 'Utilice las acciones del detalle para cambiar el estado.', 1;
         DECLARE @id_contacto INT;
         IF NOT EXISTS (SELECT 1 FROM dbo.PROVEEDOR pr WITH (HOLDLOCK)
                        INNER JOIN dbo.ESTADO e ON e.id_estado = pr.id_estado
                        WHERE pr.id_proveedor = @id_proveedor AND pr.id_empresa = @id_empresa
-                         AND LTRIM(RTRIM(e.nombre_estado)) = 'Activo')
+                         AND (LTRIM(RTRIM(e.nombre_estado)) = 'Activo' OR @id_proveedor = @proveedor_anterior))
             THROW 51214, 'Seleccione un proveedor activo de la empresa.', 1;
         SELECT @id_contacto = id_contacto FROM dbo.PROVEEDOR
         WHERE id_proveedor = @id_proveedor AND id_empresa = @id_empresa;
-        IF @id_contacto IS NOT NULL AND NOT EXISTS (
+        IF @id_proveedor <> @proveedor_anterior AND @id_contacto IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM dbo.CONTACTO c WITH (HOLDLOCK)
             INNER JOIN dbo.ESTADO e ON e.id_estado = c.id_estado
             WHERE c.id_contacto = @id_contacto AND c.id_empresa = @id_empresa
               AND c.rol_contacto IN ('Proveedor','Ambos')
-              AND LTRIM(RTRIM(e.nombre_estado)) = 'Activo')
+              AND (LTRIM(RTRIM(e.nombre_estado)) = 'Activo' OR @id_proveedor = @proveedor_anterior))
             THROW 51214, 'El contacto del proveedor no esta habilitado para compras.', 1;
 
         DECLARE @termino_nombre NVARCHAR(100), @dias INT;
@@ -135,7 +144,7 @@ BEGIN
             SELECT 1 FROM dbo.PRODUCTO p WITH (HOLDLOCK)
             INNER JOIN dbo.ESTADO e ON e.id_estado = p.id_estado
             WHERE p.id_producto = x.id_producto AND p.id_empresa = @id_empresa
-              AND LTRIM(RTRIM(e.nombre_estado)) = 'Activo'))
+              AND (LTRIM(RTRIM(e.nombre_estado)) = 'Activo' OR EXISTS (SELECT 1 FROM dbo.DETALLE_ORDEN_COMPRA h WHERE h.id_orden_compra=@id_compra AND h.id_producto=x.id_producto))))
             THROW 51216, 'Todos los productos deben estar activos y pertenecer a la empresa.', 1;
 
         DECLARE @lineas TABLE (
@@ -143,6 +152,8 @@ BEGIN
             subtotal DECIMAL(18,2), porcentaje_iva DECIMAL(8,4),
             descuento DECIMAL(18,2), impuesto DECIMAL(18,2), total DECIMAL(18,2),
             fraccion DECIMAL(10,4));
+        IF EXISTS(SELECT 1 FROM @entrada WHERE TRY_CONVERT(DECIMAL(18,2),CONVERT(DECIMAL(10,0),cantidad)*precio_unitario) IS NULL)
+            THROW 51218, 'El importe de una línea excede el límite permitido.', 1;
         INSERT @lineas(id_producto,cantidad,precio_unitario,subtotal,porcentaje_iva)
         SELECT x.id_producto,x.cantidad,x.precio_unitario,
                CONVERT(DECIMAL(18,2),CONVERT(DECIMAL(10,0),x.cantidad)*x.precio_unitario),
@@ -172,8 +183,12 @@ BEGIN
         UPDATE l SET descuento = l.descuento+0.01
         FROM @lineas l INNER JOIN reparto r ON r.id_producto = l.id_producto
         WHERE r.posicion <= @centavos;
+        IF EXISTS(SELECT 1 FROM @lineas WHERE TRY_CONVERT(DECIMAL(18,2),ROUND((subtotal-descuento)*porcentaje_iva/100,2)) IS NULL)
+            THROW 51218, 'El impuesto de una línea excede el límite permitido.', 1;
         UPDATE @lineas SET impuesto =
             CONVERT(DECIMAL(18,2),ROUND((subtotal-descuento)*porcentaje_iva/100,2));
+        IF EXISTS(SELECT 1 FROM @lineas WHERE TRY_CONVERT(DECIMAL(18,2),subtotal-descuento+impuesto) IS NULL)
+            THROW 51218, 'El total de una línea excede el límite permitido.', 1;
         UPDATE @lineas SET total = subtotal-descuento+impuesto;
         SELECT @impuesto = TRY_CONVERT(DECIMAL(18,2),SUM(impuesto)),
                @total = TRY_CONVERT(DECIMAL(18,2),SUM(total)) FROM @lineas;

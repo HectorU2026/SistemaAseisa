@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.AnularCompra
+CREATE   PROCEDURE dbo.AnularCompra
     @id_empresa INT,
     @id_usuario INT,
     @id_compra INT
@@ -27,10 +27,12 @@ BEGIN
         WHERE LTRIM(RTRIM(nombre_estado)) = 'Cancelada';
         IF @actual = @cancelada
         BEGIN
-            COMMIT TRANSACTION;
-            SELECT @id_compra AS IdCompra;
-            RETURN;
+            THROW 51210, 'La compra ya está cancelada.', 1;
         END;
+        IF NOT EXISTS(SELECT 1 FROM dbo.ESTADO WHERE id_estado=@actual AND nombre_estado COLLATE Latin1_General_CI_AI IN('Solicitud de cotizacion','Solicitud enviada','Orden de compra'))
+            THROW 51210, 'El estado actual no admite anulación desde Compras.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.ORDEN_COMPRA WHERE id_orden_compra=@id_compra AND confirmacion_llegada=1)
+            THROW 51211, 'La compra tiene recepción confirmada; requiere el proceso de inventario correspondiente.', 1;
         IF EXISTS (SELECT 1 FROM dbo.CUENTA_POR_PAGAR WITH (UPDLOCK,HOLDLOCK)
                    WHERE id_orden_compra = @id_compra)
             THROW 51211, 'La compra tiene una cuenta por pagar vinculada; requiere el proceso financiero correspondiente.', 1;

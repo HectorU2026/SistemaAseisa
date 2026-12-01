@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Web.Pages.IndexModel
 
 @{
@@ -96,7 +96,7 @@
                     "Compras",
                     "Órdenes y proveedores",
                     "/Compras/Listado",
-                    false
+                    User.Claims.Any(c=>c.Type==System.Security.Claims.ClaimTypes.Role&&c.Value!="Cliente")
                 ),
                 (
                     (

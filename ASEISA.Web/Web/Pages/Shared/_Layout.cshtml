@@ -26,7 +26,7 @@
           asp-append-version="true" />
 </head>
 
-<body>
+<body data-compras-sesion="@(await Web.Servicios.BorradorCompras.Scope(Context))">
 
     <div class="erp-shell">
 
@@ -122,6 +122,7 @@
 
                 </nav>
                 
+                @if(User.Claims.Any(c=>c.Type==System.Security.Claims.ClaimTypes.Role&&c.Value!="Cliente")){<nav class="erp-nav"><a asp-page="/Compras/Listado" class="erp-nav-link"><i class="bi bi-truck"></i><span>Compras</span></a></nav>}
                 <div class="erp-sidebar-caption">
                     CONFIGURACIÓN
                 </div>
@@ -278,6 +279,7 @@
             asp-append-version="true"></script>
 
     <script src="~/js/aseisa-mensajes.js" asp-append-version="true"></script>
+    <script src="~/js/compras-sesion.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 
 </body>
