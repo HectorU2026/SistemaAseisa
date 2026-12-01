@@ -14,6 +14,9 @@ namespace Abstracciones.Interfaces.DA
         Task<List<DiccionarioVista>> ObtenerDiccionarioAsync();
         Task<List<Dictionary<string, object>>> EjecutarAsync(int idEmpresa, AdHocRequest request);
         Task<FlujoEfectivoResponse> ObtenerFlujoEfectivo(int idEmpresa, FlujoEfectivoRequest request);
+        Task<EstadoResultadosResponse> ObtenerEstadoResultados(int idEmpresa, EstadoResultadosFiltro filtro);
+        Task<BalanceComprobacionResponse> ObtenerBalanceComprobacion(int idEmpresa, BalanceComprobacionFiltro filtro);
+        Task<ReporteCuentaPorCobrarResponse> ObtenerReporteCuentaPorCobrar(int idEmpresa, ReporteCuentaPorCobrarRequest request);
 
     }
 }
