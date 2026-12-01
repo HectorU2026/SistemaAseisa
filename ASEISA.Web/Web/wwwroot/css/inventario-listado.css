@@ -20,6 +20,13 @@
     white-space: nowrap;
 }
 
+.inventario-listado .inventario-productos-tabla thead th.inventario-numero,
+.inventario-listado .inventario-productos-tabla tbody td.inventario-numero {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+}
+
 .inventario-listado .inventario-acciones,
 .inventario-listado .contactos-table thead th.inventario-acciones {
     width: 84px;
@@ -185,6 +192,10 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 8px;
+}
+
+.inventario-header-acciones .btn {
     gap: 8px;
 }
 
