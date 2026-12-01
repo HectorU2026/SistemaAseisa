@@ -45,74 +45,93 @@
         <section class="contactos-panel mb-4">
             <div class="contactos-panel-header">
                 <div>
-                    <h2>Trazabilidad</h2>
-                    <p>Cotización, orden de venta y factura.</p>
+                    <h2>Información de la cotización</h2>
                 </div>
             </div>
             <div class="row g-3 px-4 pb-4">
-                <div class="col-md-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Número de cotización</span>
                     <strong>@resumen.NumeroCotizacion</strong>
                 </div>
-                <div class="col-md-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Estado de cotización</span>
                     <strong>@resumen.EstadoCotizacion</strong>
                 </div>
-                <div class="col-md-4">
+            </div>
+        </section>
+
+        <section class="contactos-panel mb-4">
+            <div class="contactos-panel-header">
+                <div>
+                    <h2>Información de la orden de venta</h2>
+                </div>
+            </div>
+            <div class="row g-3 px-4 pb-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Orden de venta</span>
                     <strong>@resumen.IdVenta</strong>
                 </div>
-                <div class="col-md-3">
-                    <span class="text-muted small d-block">Total de la orden</span>
-                    <strong>@resumen.TotalOrden.ToString("N2")</strong>
-                </div>
-                <div class="col-md-3">
-                    <span class="text-muted small d-block">Total facturado</span>
-                    <strong>@resumen.TotalFacturado.ToString("N2")</strong>
-                </div>
-                <div class="col-md-3">
-                    <span class="text-muted small d-block">Cobrado de la orden</span>
-                    <strong>@resumen.TotalCobradoOrden.ToString("N2")</strong>
-                </div>
-                <div class="col-md-3">
-                    <span class="text-muted small d-block">Saldo de la orden</span>
-                    <strong>@resumen.SaldoPendienteOrden.ToString("N2")</strong>
-                </div>
-                <div class="col-md-3">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Facturas de la venta</span>
                     <strong>@resumen.CantidadFacturasVenta</strong>
                 </div>
-                <div class="col-md-3">
+                <div class="col-12 col-md-6 col-xl-4">
+                    <span class="text-muted small d-block">Total de la orden</span>
+                    <strong>@resumen.TotalOrden.ToString("N2")</strong>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                    <span class="text-muted small d-block">Total facturado</span>
+                    <strong>@resumen.TotalFacturado.ToString("N2")</strong>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                    <span class="text-muted small d-block">Cobrado de la orden</span>
+                    <strong>@resumen.TotalCobradoOrden.ToString("N2")</strong>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                    <span class="text-muted small d-block">Saldo de la orden</span>
+                    <strong>@resumen.SaldoPendienteOrden.ToString("N2")</strong>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Cobrado de la venta</span>
                     <strong>@resumen.MontoCobradoVenta.ToString("N2")</strong>
                 </div>
-                <div class="col-md-3">
+            </div>
+        </section>
+
+        <section class="contactos-panel mb-4">
+            <div class="contactos-panel-header">
+                <div>
+                    <h2>Información de la factura</h2>
+                </div>
+            </div>
+            <div class="row g-3 px-4 pb-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Número de factura</span>
                     <strong>@resumen.NumeroFactura</strong>
                 </div>
-                <div class="col-md-3">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Estado de factura</span>
                     <strong>@resumen.EstadoFactura</strong>
                 </div>
-                <div class="col-md-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Cliente</span>
                     <strong>@resumen.NombreCliente</strong>
                 </div>
-                <div class="col-md-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Fecha de emisión</span>
                     <strong>@resumen.FechaEmision.ToString("dd/MM/yyyy")</strong>
                 </div>
-                <div class="col-md-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Total de la factura</span>
                     <strong>@resumen.TotalFactura.ToString("N2")</strong>
                 </div>
-                <div class="col-md-4">
-                    <span class="text-muted small d-block">Saldo de la factura</span>
-                    <strong>@resumen.SaldoPendienteFactura.ToString("N2")</strong>
-                </div>
-                <div class="col-md-4">
+                <div class="col-12 col-md-6 col-xl-4">
                     <span class="text-muted small d-block">Cobrado de la factura</span>
                     <strong>@(resumen.MontoCobradoFactura?.ToString("N2") ?? "—")</strong>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                    <span class="text-muted small d-block">Saldo de la factura</span>
+                    <strong>@resumen.SaldoPendienteFactura.ToString("N2")</strong>
                 </div>
             </div>
         </section>
