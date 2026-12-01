@@ -104,7 +104,7 @@ namespace Web.Pages.Seguridad
             string endpoint = _configuracion.ObtenerMetodo(
                 "ApiEndPointsSeguridad", "Registro");
 
-            using var client = new HttpClient();
+            using var client = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
 
             try
             {
@@ -147,14 +147,14 @@ namespace Web.Pages.Seguridad
 
                 // Seguridad.API registra el evento despues de confirmar la creacion.
 
-                TempData["RegistroPendiente"]="Tu solicitud de registro se ha recibido correctamente. Tu cuenta está pendiente de aprobación por un administrador. Podrás iniciar sesión una vez que sea habilitada";
+                TempData["RegistroPendiente"]="Su solicitud de registro se ha recibido correctamente. Su cuenta está pendiente de aprobación por un administrador. Podrá iniciar sesión una vez que sea habilitada.";
                 return RedirectToPage("/Seguridad/Login");
             }
             catch (HttpRequestException)
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    "No fue posible conectar con el servicio de registro.");
+                    "No se pudo confirmar la respuesta del servicio. Verifique el resultado antes de repetir el registro.");
 
                 await CargarEmpresas();
                 return Page();
@@ -163,7 +163,7 @@ namespace Web.Pages.Seguridad
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    "El servicio devolvió una respuesta no válida.");
+                    "No fue posible confirmar el resultado del registro. Verifíquelo antes de repetir la operación.");
 
                 await CargarEmpresas();
                 return Page();
@@ -175,7 +175,7 @@ namespace Web.Pages.Seguridad
             string endpoint = _configuracion.ObtenerMetodo(
                 "ApiEndPoints", "ObtenerNombreEmpresa");
 
-            using var cliente = new HttpClient();
+            using var cliente = HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
 
             var respuesta = await cliente.GetAsync(endpoint);
             respuesta.EnsureSuccessStatusCode();

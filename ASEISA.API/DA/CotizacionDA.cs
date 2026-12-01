@@ -193,7 +193,7 @@ namespace DA
                     tamano_pagina = filtro.TamanoPagina,
                     busqueda = filtro.Busqueda,
                     id_estado_cotizacion = filtro.IdEstado
-                });
+                }, commandType: System.Data.CommandType.StoredProcedure);
 
             var total = await resultado.ReadFirstOrDefaultAsync<int>();
             var items = (await resultado.ReadAsync<CotizacionResponse>()).ToList();

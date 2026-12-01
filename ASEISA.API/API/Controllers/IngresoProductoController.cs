@@ -15,12 +15,44 @@ namespace API.Controllers
     public class IngresoProductoController : Controller
     {
         private IIngresoProductoFlujo ingresoProductoFlujo;
+        private IContactoFlujo contactoFlujo;
         private IUsuarioFlujo usuarioFlujo;
 
-        public IngresoProductoController(IIngresoProductoFlujo ingresoProductoFlujo, IUsuarioFlujo usuarioFlujo)
+        public IngresoProductoController(
+            IIngresoProductoFlujo ingresoProductoFlujo,
+            IContactoFlujo contactoFlujo,
+            IUsuarioFlujo usuarioFlujo)
         {
             this.ingresoProductoFlujo = ingresoProductoFlujo;
+            this.contactoFlujo = contactoFlujo;
             this.usuarioFlujo = usuarioFlujo;
+        }
+
+        [HttpGet("ObtenerContactos")]
+        public async Task<ActionResult<IReadOnlyList<ContactoIngresoItem>>> ObtenerContactos()
+        {
+            var valor = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!int.TryParse(valor, out var idUsuario) || idUsuario <= 0)
+                return Unauthorized();
+
+            var idEmpresa = await usuarioFlujo.ObtenerEmpresaUsuarioActivo(idUsuario);
+
+            if (!idEmpresa.HasValue || idEmpresa.Value <= 0)
+                return Forbid();
+
+            var contactos = await contactoFlujo.Obtener(idEmpresa.Value, new ContactoFiltro());
+            var lista = contactos
+                .Select(contacto => new ContactoIngresoItem
+                {
+                    IdContacto = contacto.IdContacto,
+                    Nombre = contacto.Nombre ?? string.Empty,
+                    RolContacto = contacto.RolContacto ?? string.Empty,
+                    Estado = contacto.Estado ?? string.Empty
+                })
+                .ToList();
+
+            return Ok(lista);
         }
 
         [HttpPost("RegistrarIngresoProducto")]

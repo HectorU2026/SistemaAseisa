@@ -1,0 +1,255 @@
+@page
+@model Web.Pages.Inventario.InventarioFisicoModel
+
+@{
+    ViewData["Title"] = "Inventario físico";
+    var textoTotal = Model.Total == 1 ? "1 registro" : $"{Model.Total} registros";
+
+    string PresentarTipo(string? tipo)
+    {
+        if (string.IsNullOrWhiteSpace(tipo))
+            return "—";
+
+        var texto = tipo.Trim().ToLowerInvariant();
+        return texto switch
+        {
+            "bienes" => "Bienes",
+            "servicios" => "Servicios",
+            "combo" => "Combo",
+            _ => char.ToUpper(texto[0]) + texto[1..]
+        };
+    }
+}
+
+<link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/inventario-listado.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/producto-formulario.css" asp-append-version="true" />
+
+<div class="contactos-page inventario-listado">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb">
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                <span>Operaciones / Inventario</span>
+            </div>
+            <h1>Inventario físico</h1>
+            <p>Consulte la existencia y reemplace la cantidad disponible con el conteo.</p>
+        </div>
+        <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeError
+        </div>
+    }
+
+    <section class="contactos-panel">
+        <div class="contactos-panel-header">
+            <div>
+                <h2>Productos</h2>
+                <p>La búsqueda recorre el catálogo por páginas.</p>
+            </div>
+            <span class="contactos-count">@textoTotal</span>
+        </div>
+
+        <form method="get" class="contactos-filtros">
+            <div class="contactos-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="text" name="Nombre" value="@Model.Nombre" placeholder="Buscar por nombre..." aria-label="Buscar productos por nombre" />
+            </div>
+            <input type="hidden" name="Pagina" value="1" />
+            <input type="hidden" name="TamanoPagina" value="@Model.TamanoPagina" />
+            <input type="hidden" name="IdProducto" value="@Model.IdProducto" />
+            <input type="hidden" name="IdBodega" value="@Model.IdBodega" />
+            <button type="submit" class="btn btn-contacto-primary">Buscar</button>
+        </form>
+
+        <form method="get">
+            <input type="hidden" name="Nombre" value="@Model.Nombre" />
+            <input type="hidden" name="Pagina" value="@Model.Pagina" />
+            <input type="hidden" name="TamanoPagina" value="@Model.TamanoPagina" />
+            <input type="hidden" name="Consultar" value="true" />
+            <input type="hidden" name="IdProducto" id="producto-elegido" value="@Model.IdProducto" />
+
+            <div class="table-responsive">
+                <table class="table contactos-table inventario-existencia-tabla align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="inventario-seleccionar">Seleccionar</th>
+                            <th scope="col">Producto</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Productos.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4" class="contactos-empty text-center">
+                                    <strong>No se encontraron productos</strong>
+                                    <span>No hay productos que coincidan con la búsqueda.</span>
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var producto in Model.Productos)
+                        {
+                            <tr>
+                                <td class="inventario-seleccionar">
+                                    <input type="radio"
+                                           name="producto-opcion"
+                                           value="@producto.IdProducto"
+                                           @(Model.IdProducto == producto.IdProducto ? "checked" : null)
+                                           aria-label="Seleccionar @producto.Nombre"
+                                           onchange="document.getElementById('producto-elegido').value = this.value" />
+                                </td>
+                                <td>
+                                    <span class="inventario-producto-texto">
+                                        <strong>@producto.Nombre</strong>
+                                        @if (!string.IsNullOrWhiteSpace(producto.Codigo))
+                                        {
+                                            <span class="inventario-producto-codigo">@producto.Codigo</span>
+                                        }
+                                    </span>
+                                </td>
+                                <td>@PresentarTipo(producto.TipoProducto)</td>
+                                <td>@producto.Estado</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="contactos-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Página @Model.Pagina de @Model.TotalPaginas</span>
+                <div class="d-flex gap-2">
+                    @if (Model.Pagina > 1)
+                    {
+                        <a class="btn btn-contacto-outline" asp-page="/Inventario/InventarioFisico" asp-route-Nombre="@Model.Nombre" asp-route-Pagina="@(Model.Pagina - 1)" asp-route-TamanoPagina="@Model.TamanoPagina" asp-route-IdProducto="@Model.IdProducto" asp-route-IdBodega="@Model.IdBodega">Anterior</a>
+                    }
+                    @if (Model.Pagina < Model.TotalPaginas)
+                    {
+                        <a class="btn btn-contacto-outline" asp-page="/Inventario/InventarioFisico" asp-route-Nombre="@Model.Nombre" asp-route-Pagina="@(Model.Pagina + 1)" asp-route-TamanoPagina="@Model.TamanoPagina" asp-route-IdProducto="@Model.IdProducto" asp-route-IdBodega="@Model.IdBodega">Siguiente</a>
+                    }
+                </div>
+            </div>
+
+            <div class="row g-3 px-3 pb-3">
+                <div class="col-md-8">
+                    <label class="form-label" for="IdBodega">Bodega</label>
+                    <select class="form-select" id="IdBodega" name="IdBodega" required>
+                        <option value="">Seleccione</option>
+                        @foreach (var bodega in Model.Bodegas)
+                        {
+                            var texto = string.IsNullOrWhiteSpace(bodega.Codigo) ? bodega.Nombre : $"{bodega.Codigo} - {bodega.Nombre}";
+                            if (!string.IsNullOrWhiteSpace(bodega.Estado))
+                                texto = $"{texto} ({bodega.Estado})";
+                            <option value="@bodega.IdBodega" selected="@(Model.IdBodega == bodega.IdBodega)">@texto</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <button type="submit" class="btn btn-contacto-primary w-100">Consultar existencia</button>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    @if (Model.PuedeRegistrar)
+    {
+        <section class="contactos-panel producto-formulario-panel mt-3">
+            <h2 class="h5 mb-1">Conteo</h2>
+            <p class="mb-0">@Model.NombreProducto</p>
+            @if (!string.IsNullOrWhiteSpace(Model.CodigoProducto))
+            {
+                <p class="inventario-producto-codigo mb-0">@Model.CodigoProducto</p>
+            }
+            <p class="text-muted">@Model.NombreBodega</p>
+
+            <form method="post" data-conteo-form>
+                <input type="hidden" asp-for="Nombre" />
+                <input type="hidden" asp-for="Pagina" />
+                <input type="hidden" asp-for="TamanoPagina" />
+                <input type="hidden" asp-for="IdProducto" />
+                <input type="hidden" asp-for="IdBodega" />
+                <input type="hidden" asp-for="CantidadLibros" />
+                <input type="hidden" asp-for="DisponibleTexto" />
+                <input type="hidden" asp-for="ReservadaTexto" />
+                <input type="hidden" asp-for="CodigoProducto" />
+                <input type="hidden" asp-for="NombreProducto" />
+                <input type="hidden" asp-for="NombreBodega" />
+                <input type="hidden" asp-for="Vigente" />
+
+                <div class="inventario-existencia-cantidades">
+                    <div class="inventario-cantidad">
+                        <span>Cantidad disponible</span>
+                        <strong>@Model.DisponibleTexto</strong>
+                    </div>
+                    <div class="inventario-cantidad reservada">
+                        <span>Cantidad reservada</span>
+                        <strong>@Model.ReservadaTexto</strong>
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label" for="libros">Cantidad en libros</label>
+                        <input class="form-control" id="libros" value="@Model.CantidadLibros" readonly />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label obligatorio" for="Contado">Contado físicamente</label>
+                        <input class="form-control" id="Contado" name="Contado" value="@Model.Contado" inputmode="decimal" required />
+                    </div>
+                </div>
+                <p class="inventario-efecto mt-3" id="diferencia">
+                    @if (Model.Diferencia.HasValue)
+                    {
+                        <text>Diferencia (libros − conteo): @Web.Pages.Inventario.CantidadInventario.Texto(Model.Diferencia.Value). La disponible quedará igual al conteo. La reservada no cambia.</text>
+                    }
+                    else
+                    {
+                        <text>La disponible quedará igual al conteo. La reservada no cambia.</text>
+                    }
+                </p>
+                <div class="form-check mt-3">
+                    <input class="form-check-input" type="checkbox" asp-for="Confirmar" />
+                    <label class="form-check-label" asp-for="Confirmar">Confirmo reemplazar la cantidad disponible por el conteo físico.</label>
+                </div>
+                <div class="producto-formulario-acciones">
+                    <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+                    <button type="submit" class="btn btn-contacto-primary">Registrar conteo</button>
+                </div>
+            </form>
+        </section>
+    }
+</div>
+
+<script>
+    (function () {
+        var formulario = document.querySelector("[data-conteo-form]");
+        if (!formulario) return;
+        var enviando = false;
+        formulario.addEventListener("submit", function (evento) {
+            if (enviando) {
+                evento.preventDefault();
+                return;
+            }
+            enviando = true;
+            var boton = formulario.querySelector("[type=submit]");
+            if (boton) setTimeout(function () { boton.disabled = true; }, 0);
+        });
+        var contado = document.getElementById("Contado");
+        var libros = document.getElementById("libros");
+        var diferencia = document.getElementById("diferencia");
+        if (!contado || !libros || !diferencia) return;
+        contado.addEventListener("input", function () {
+            var conteo = Number(contado.value);
+            var base = Number(libros.value);
+            if (!contado.value || Number.isNaN(conteo) || Number.isNaN(base)) return;
+            var valor = (base - conteo).toFixed(4);
+            diferencia.textContent = "Diferencia (libros − conteo): " + valor + ". La disponible quedará igual al conteo. La reservada no cambia.";
+        });
+    })();
+</script>

@@ -17,8 +17,8 @@ public sealed class PlataformaCredencialesFlujo:IPlataformaCredencialesFlujo
         Validator.ValidateObject(p,new ValidationContext(p),true);
         var catalogo=await da.Validar(actor,empresa,null,ct);
         return await credenciales.Registrar(new RegistroAdministrativoRequest {
-            Nombre=p.Nombre,PrimerApellido=p.PrimerApellido,SegundoApellido=p.SegundoApellido,Correo=p.Correo,TipoCliente=p.TipoCliente,
-            Identificacion=p.Identificacion,NombreRazonSocial=p.NombreRazonSocial,Telefono=p.Telefono,Direccion=p.Direccion,
+            Nombre=p.Nombre,PrimerApellido=p.PrimerApellido,SegundoApellido=p.SegundoApellido,Correo=p.Correo,TipoCliente="Persona física",
+            Identificacion=p.Identificacion,Telefono=p.Telefono,Direccion=p.Direccion,
             IdRol=catalogo.Rol,IdsRoles=new(){catalogo.Rol},IdEstado=catalogo.Estado},empresa,actor,ct);
     }
     public async Task<ResultadoInvitacion> Restablecer(int actor,int empresa,int usuario,CancellationToken ct)

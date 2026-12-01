@@ -1,6 +1,8 @@
 CREATE TRIGGER dbo.ProtegerRolPlataforma ON dbo.ROL AFTER UPDATE,DELETE AS
 BEGIN
     SET NOCOUNT ON;
+    IF EXISTS(SELECT 1 FROM deleted WHERE nombre='Superadministrador') OR EXISTS(SELECT 1 FROM inserted WHERE nombre='Superadministrador')
+        EXEC dbo.ProtegerSuperadministradores;
     IF EXISTS(SELECT 1 FROM inserted I JOIN dbo.ROL_USUARIO RU ON RU.id_rol=I.id_rol JOIN dbo.USUARIO U ON U.id_usuario=RU.id_usuario
         WHERE (U.es_plataforma=1 AND I.nombre<>'Superadministrador') OR (U.es_plataforma=0 AND I.nombre='Superadministrador'))
         THROW 51302,'No se permite cambiar el ambito de roles asignados.',1;

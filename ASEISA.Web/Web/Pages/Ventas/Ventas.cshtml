@@ -90,7 +90,7 @@
 
                             <tr class="fila-principal"
                                 data-numero="@item.NumeroCotizacion.ToLower()"
-                                data-cliente="@item.NombreCliente.ToLower()"
+                                data-cliente="@(item.NombreCliente?.ToLowerInvariant() ?? "")"
                                 data-estado="@item.Estado"
                                 data-bs-target="#panel-@item.IdCotizacion"
                                 aria-expanded="false">
@@ -98,7 +98,7 @@
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
                                         <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background: #fff0ef; color: #F2382F; font-weight: bold;">
-                                            @item.NombreCliente.Substring(0, 1).ToUpper()
+                                            @(string.IsNullOrWhiteSpace(item.NombreCliente) ? "—" : item.NombreCliente.Substring(0, 1).ToUpperInvariant())
                                         </div>
                                         <span class="fw-semibold text-secondary">@item.NombreCliente</span>
                                     </div>

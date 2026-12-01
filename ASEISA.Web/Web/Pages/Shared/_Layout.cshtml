@@ -53,8 +53,9 @@
                     <a asp-page="/Plataforma/Index" class="erp-nav-link"><i class="bi bi-grid-1x2"></i><span>Panel principal</span></a>
                     <a asp-page="/Plataforma/Empresas" class="erp-nav-link"><i class="bi bi-buildings"></i><span>Empresas</span></a>
                     <a asp-page="/Plataforma/Administradores" class="erp-nav-link"><i class="bi bi-people"></i><span>Administradores</span></a>
+                    <a asp-page="/Plataforma/Superadministradores" class="erp-nav-link"><i class="bi bi-person-lock"></i><span>Superadministradores</span></a>
                     <a asp-page="/Plataforma/Bitacora" class="erp-nav-link"><i class="bi bi-journal-text"></i><span>Bitácora de plataforma</span></a>
-                    <a asp-page="/Seguridad/Logout" class="erp-nav-link"><i class="bi bi-box-arrow-right"></i><span>Cerrar sesión</span></a></nav>
+                    <form method="post" asp-page="/Seguridad/Logout" class="erp-logout-form"><button type="submit" class="erp-nav-link"><i class="bi bi-box-arrow-right"></i><span>Cerrar sesión</span></button></form></nav>
                 }else{
 
                 <div class="erp-sidebar-caption">
@@ -242,20 +243,19 @@
                         </span>
                     </div>
 
-                    <a asp-page="/Seguridad/Logout"
-                       class="erp-logout"
-                       title="Cerrar sesión">
+                    <form method="post" asp-page="/Seguridad/Logout" class="erp-logout-form"><button type="submit" class="erp-logout">
 
                         <i class="bi bi-box-arrow-right"></i>
                         <span>Salir</span>
 
-                    </a>
+                    </button></form>
 
                 </div>
 
             </header>
 
             <main class="erp-content" role="main">
+                @if(Context.Items[Web.Errores.FiltroErroresPagina.Aviso] is string avisoError){<div class="alert alert-danger" role="alert">@avisoError</div>}
                 @RenderBody()
             </main>
 
@@ -277,6 +277,7 @@
     <script src="~/js/aseisa-layout.js"
             asp-append-version="true"></script>
 
+    <script src="~/js/aseisa-mensajes.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 
 </body>

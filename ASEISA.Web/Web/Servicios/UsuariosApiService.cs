@@ -35,8 +35,8 @@ namespace Web.Servicios
                 }
                 return response;
             }
-            catch(HttpRequestException){throw new UsuariosApiException(HttpStatusCode.ServiceUnavailable);}
-            catch(TaskCanceledException){throw new UsuariosApiException(HttpStatusCode.ServiceUnavailable);}
+            catch(HttpRequestException ex){throw new UsuariosApiException(ex.StatusCode??HttpStatusCode.ServiceUnavailable);}
+            catch(TaskCanceledException){throw new UsuariosApiException(HttpStatusCode.GatewayTimeout);}
         }
         public async Task<List<UsuarioAdministrado>> Listar(string token,bool pendientes=false)
         {using var r=await Enviar(HttpMethod.Get,pendientes?"ObtenerSolicitudesClientesPendientes":"ObtenerUsuarios",token);return await r.Content.ReadFromJsonAsync<List<UsuarioAdministrado>>()??new();}

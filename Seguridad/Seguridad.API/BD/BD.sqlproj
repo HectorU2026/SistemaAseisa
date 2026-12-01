@@ -38,6 +38,17 @@
     <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/ValidarNombreUsuario.sql"><Link>dbo/Stored Procedures/ValidarNombreUsuario.sql</Link></None>
     <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/ValidarCorreoActivo.sql"><Link>dbo/Stored Procedures/ValidarCorreoActivo.sql</Link></None>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../../ASEISA.API/BD/dbo/Functions/EsCuentaSuperadministrador.sql"><Link>dbo/Functions/EsCuentaSuperadministrador.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Tables/PERFIL_SUPERADMINISTRADOR.sql"><Link>dbo/Tables/PERFIL_SUPERADMINISTRADOR.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Tables/CONFIRMACION_PLATAFORMA.sql"><Link>dbo/Tables/CONFIRMACION_PLATAFORMA.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/ProtegerSuperadministradores.sql"><Link>dbo/Stored Procedures/ProtegerSuperadministradores.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/ConsultarSuperadministradores.sql"><Link>dbo/Stored Procedures/ConsultarSuperadministradores.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/CrearConfirmacionPlataforma.sql"><Link>dbo/Stored Procedures/CrearConfirmacionPlataforma.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/ReservarConfirmacionPlataforma.sql"><Link>dbo/Stored Procedures/ReservarConfirmacionPlataforma.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/ValidarConfirmacionPlataforma.sql"><Link>dbo/Stored Procedures/ValidarConfirmacionPlataforma.sql</Link></None>
+    <None Include="../../../ASEISA.API/BD/dbo/Stored Procedures/GestionarSuperadministrador.sql"><Link>dbo/Stored Procedures/GestionarSuperadministrador.sql</Link></None>
+  </ItemGroup>
   <Target Name="ValidateReferences">
     <Error Condition="'@(Build)' != ''" Text="El proyecto secundario no puede compilar objetos SQL." />
     <Error Condition="!Exists('%(None.FullPath)')" Text="Referencia SQL ausente: %(None.Identity)" />
