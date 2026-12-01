@@ -1,0 +1,18 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const entorno={Intl};vm.runInNewContext(fs.readFileSync('ASEISA.Web/Web/wwwroot/js/compras.js','utf8'),entorno);
+const {calcular}=entorno.ComprasCalculo;let n=0;function caso(ok,nombre){assert.ok(ok,nombre);console.log('OK '+nombre);n++;}
+let lineas=[{id:1,cantidad:'2',precio:'10000.00',iva:'13'},{id:2,cantidad:'1',precio:'5000',iva:'4'}];let r=calcular(lineas,'0');caso(r.subtotal===2500000n&&r.iva===280000n&&r.total===2780000n,'IVA mixto exacto con BigInt');r=calcular(lineas,'10');caso(r.descuento===250000n&&r.total===2502000n,'descuento proporcional');
+r=calcular([{id:2,cantidad:'1',precio:'.01',iva:'0'}].map(l=>({...l,precio:'0.01'})).concat([{id:1,cantidad:'1',precio:'0.01',iva:'0'}]),'50');caso(r.descuento===1n&&r.lineas.find(l=>l.id===1).descuento===1n,'mayor resto con desempate por ID');
+for(const cambio of [l=>l[0].cantidad='-1',l=>l[0].cantidad='0',l=>l[0].cantidad='1.5',l=>l[0].precio='texto',l=>l[0].precio='1.001',l=>l[0].id=2]){let fallo=false;const datos=JSON.parse(JSON.stringify(lineas));try{cambio(datos);calcular(datos,'0');}catch{fallo=true;}caso(fallo,'valida líneas sin convertir dinero a Number');}
+const {validarNumero,visible}=entorno.ComprasCalculo;
+caso(visible(validarNumero('','cantidad'),false,false)==='','fila nueva no muestra errores prematuros');
+caso(visible(validarNumero('','cantidad'),true,false)==='Complete este campo.','guardar exige campos incompletos');
+caso(validarNumero('','cantidad',true)==='El campo solo admite números','entrada numérica inválida no se confunde con obligatorio');
+caso(validarNumero('0','cantidad').includes('mayor que cero'),'cantidad cero diferenciada');
+caso(validarNumero('-1','precio').includes('negativos'),'precio negativo diferenciado');
+caso(validarNumero('100.01','descuento').includes('100'),'descuento máximo validado');
+caso(validarNumero('10000.25','precio')===''&&validarNumero('1','cantidad')==='','campos corregidos eliminan errores');
+caso(validarNumero('1.001','precio').includes('decimales'),'precisión de precio conservada');
+vm.runInNewContext(fs.readFileSync('ASEISA.Web/Web/wwwroot/js/compras-sesion.js','utf8'),entorno);
+class Storage{constructor(){this.m=new Map()}get length(){return this.m.size}key(i){return [...this.m.keys()][i]}getItem(k){return this.m.get(k)??null}setItem(k,v){this.m.set(k,v)}removeItem(k){this.m.delete(k)}}
+caso(entorno.ComprasCalculo.moneda(10000n,'USD').startsWith('US$'),'presentación respeta USD sin convertir importes');caso(!entorno.ComprasCalculo.hayDatos({proveedor:'',termino:'',estado:'',fecha:'',descuento:'0',lineas:[{id:'',cantidad:'1',precio:'0'}]}),'formulario vacío no crea borrador artificial');caso(entorno.ComprasCalculo.hayDatos({proveedor:'1',termino:'',estado:'',fecha:'',descuento:'0',lineas:[]}),'datos ingresados sí requieren conservar borrador');const s=new Storage();s.setItem('otra.funcion','conservar');entorno.ComprasBorradores.sincronizar(s,'sesion1');s.setItem('aseisa.compras.sesion1','datos');entorno.ComprasBorradores.sincronizar(s,'sesion1');caso(s.getItem('aseisa.compras.sesion1')==='datos','borrador persiste en la misma sesión');entorno.ComprasBorradores.sincronizar(s,'sesion2');caso(s.getItem('aseisa.compras.sesion1')===null&&s.getItem('otra.funcion')==='conservar','identidad/sesión distinta invalida sólo borradores de compras');entorno.ComprasBorradores.sincronizar(s,'');caso(s.getItem('aseisa.compras.sesion')===null,'salida invalida borradores sin almacenar credenciales');console.log('TOTAL='+n+'; sin HTTP ni SQL');

@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Microsoft.AspNetCore.Authorization;
@@ -11,18 +11,18 @@ namespace API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    //[Authorize(Roles = "Administrador,Contador,Auxiliar")]
+    [Authorize]
     [FiltroErroresCompra]
 
     public class CompraController : ControllerBase
     {
         private readonly ICompraFlujo _compraFlujo;
-        private readonly IUsuarioFlujo _usuarioFlujo;
 
-        public CompraController(ICompraFlujo compraFlujo, IUsuarioFlujo usuarioFlujo)
+
+        public CompraController(ICompraFlujo compraFlujo)
         {
             _compraFlujo = compraFlujo;
-            _usuarioFlujo = usuarioFlujo;
+
         }
 
         #region "Operaciones"
@@ -30,7 +30,7 @@ namespace API.Controllers
         [HttpPost]
         public async Task<IActionResult> Agregar([FromBody] CompraRequest compra)
         {
-            var contexto = await ObtenerContextoUsuario();
+            var contexto = ObtenerContextoUsuario();
             if (contexto == null)
                 return Forbid();
 
@@ -45,7 +45,7 @@ namespace API.Controllers
         public async Task<IActionResult> Editar(
             [FromRoute] int idCompra, [FromBody] CompraRequest compra)
         {
-            var contexto = await ObtenerContextoUsuario();
+            var contexto = ObtenerContextoUsuario();
             if (contexto == null)
                 return Forbid();
 
@@ -58,7 +58,7 @@ namespace API.Controllers
         [HttpGet]
         public async Task<IActionResult> Obtener([FromQuery] CompraFiltro filtro)
         {
-            var contexto = await ObtenerContextoUsuario();
+            var contexto = ObtenerContextoUsuario();
             if (contexto == null)
                 return Forbid();
 
@@ -71,7 +71,7 @@ namespace API.Controllers
         [HttpGet("{idCompra:int}")]
         public async Task<IActionResult> ObtenerDetalle([FromRoute] int idCompra)
         {
-            var contexto = await ObtenerContextoUsuario();
+            var contexto = ObtenerContextoUsuario();
             if (contexto == null)
                 return Forbid();
 
@@ -87,7 +87,7 @@ namespace API.Controllers
         [HttpGet("catalogos")]
         public async Task<IActionResult> ObtenerCatalogos()
         {
-            var contexto = await ObtenerContextoUsuario();
+            var contexto = ObtenerContextoUsuario();
             if (contexto == null)
                 return Forbid();
 
@@ -101,7 +101,7 @@ namespace API.Controllers
         [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> Anular([FromRoute] int idCompra)
         {
-            var contexto = await ObtenerContextoUsuario();
+            var contexto = ObtenerContextoUsuario();
             if (contexto == null)
                 return Forbid();
 
@@ -111,17 +111,29 @@ namespace API.Controllers
             return Ok(resultado);
         }
 
+        [HttpPut("{idCompra:int}/estado")]
+        public async Task<IActionResult> CambiarEstado(int idCompra, CompraCambioEstadoRequest datos)
+        {
+            var contexto = ObtenerContextoUsuario();
+            if(contexto==null)return Forbid();
+            return Ok(await _compraFlujo.CambiarEstado(contexto.Value.IdEmpresa,contexto.Value.IdUsuario,idCompra,datos));
+        }
+
         [HttpPost("FacturarOrdenCompra")]
         //[Authorize(Roles = "Administrador,Contador,Comprador,Auxiliar")]
         public async Task<IActionResult> FacturarOrdenCompra([FromBody] ComprasFacturarRequest compra)
         {
-            var contexto = await ObtenerContextoUsuario();
+            var contexto = ObtenerContextoUsuario();
             if (contexto == null)
                 return Forbid();
 
             var (idEmpresa, idUsuario) = contexto.Value;
 
             compra ??= new ComprasFacturarRequest();
+            var orden = await _compraFlujo.Obtener(idEmpresa,idUsuario,compra.IdOrdenCompra);
+            if(orden==null)return NotFound("La compra no existe en esta empresa.");
+            compra.IdProveedor = orden.IdProveedor;
+            compra.IdTerminoPago = orden.IdTerminoPago ?? 0;
             compra.IdEmpresa = idEmpresa;
             compra.IdUsuario = idUsuario;
 
@@ -133,17 +145,16 @@ namespace API.Controllers
 
         #region "Helpers"
 
-        private async Task<(int IdEmpresa, int IdUsuario)?> ObtenerContextoUsuario()
+        private (int IdEmpresa, int IdUsuario)? ObtenerContextoUsuario()
         {
+            if (User.IsInRole("Superadministrador") || !User.Claims.Any(c => c.Type == ClaimTypes.Role && c.Value != "Cliente")) return null;
+            if (!int.TryParse(User.FindFirst("Empresa")?.Value, out var empresaAutorizada) || empresaAutorizada <= 0) return null;
             var valor = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(valor, out var idUsuario) || idUsuario <= 0)
                 return null;
 
-            var idEmpresa = await _usuarioFlujo.ObtenerEmpresaUsuarioActivo(idUsuario);
-            if (!idEmpresa.HasValue || idEmpresa.Value <= 0)
-                return null;
-
-            return (idEmpresa.Value, idUsuario);
+            // Claims reconstruidos por la revalidación central de JWT de esta solicitud.
+            return (empresaAutorizada, idUsuario);
         }
 
         public class FiltroErroresCompraAttribute : ExceptionFilterAttribute
@@ -181,10 +192,23 @@ namespace API.Controllers
                     _ => null
                 };
 
-                if (!codigoHttp.HasValue)
-                    return;
+                if (!codigoHttp.HasValue && (error.Procedure??"").Split('.').Last().Trim('[',']').Equals("RegistrarFacturaCompraManual",StringComparison.OrdinalIgnoreCase))
+                    codigoHttp=error.Number switch {50010=>503,50020=>404,50021 or 50022 or 50025=>400,50023 or 50024 or 50026 or 50027=>409,_=>null};
+                if (!codigoHttp.HasValue) return;
 
-                context.Result = new ObjectResult(error.Message)
+                if(error.Number==51210 && error.Message.Contains("Vuelva a",StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Result=new ConflictObjectResult(new { codigoCompra="VERSION_OBSOLETA" });
+                    context.ExceptionHandled=true;
+                    return;
+                }
+                if(error.Number is 51210 or 51211)
+                {
+                    context.Result=new ConflictObjectResult(new { codigoCompra=error.Number==51211?"OPERACIONES_ASOCIADAS":"ESTADO_NO_PERMITIDO" });
+                    context.ExceptionHandled=true;
+                    return;
+                }
+                context.Result = new ObjectResult(codigoHttp.Value>=500 ? "El servicio de compras no está disponible temporalmente." : error.Message)
                 {
                     StatusCode = codigoHttp.Value
                 };

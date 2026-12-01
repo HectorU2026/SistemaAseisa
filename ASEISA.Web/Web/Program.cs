@@ -37,6 +37,7 @@ builder.Services.AddHttpClient("SesionSeguridad",c=>c.Timeout=TimeSpan.FromSecon
 builder.Services.AddHttpClient<PlataformaApiService>().ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler {AllowAutoRedirect=false});
 builder.Services.AddHttpClient<UsuariosApiService>()
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler {AllowAutoRedirect=false});
+builder.Services.AddHttpClient<ComprasApiService>();
 builder.Services.AddHttpClient<ContactoApiService>();
 builder.Services.AddHttpClient<TerminoPagoApiService>();
 builder.Services.AddHttpClient<MetodoPagoApiService>();

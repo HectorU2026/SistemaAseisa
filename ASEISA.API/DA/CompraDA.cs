@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Text.Json;
 using Abstracciones.Interfaces.DA;
 using Abstracciones.Modelos;
@@ -43,7 +43,7 @@ public class CompraDA : ICompraDA
     public async Task<CompraGuardadaResponse> Editar(int idEmpresa, int idUsuario, int idCompra, CompraRequest compra)
     {
         using var conexion = new SqlConnection(_connectionString);
-        return await conexion.QuerySingleAsync<CompraGuardadaResponse>("dbo.EditarCompra", new
+        var parametros = new DynamicParameters(new
         {
             id_empresa = idEmpresa,
             id_usuario = idUsuario,
@@ -54,10 +54,20 @@ public class CompraDA : ICompraDA
             porcentaje_descuento = compra.PorcentajeDescuento,
             confirmacion_llegada = compra.ConfirmacionLlegada,
             id_estado = compra.IdEstado,
-            fecha_requerida = compra.FechaRequerida
-        }, commandType: CommandType.StoredProcedure);
+            fecha_requerida = compra.FechaRequerida,
+            version_esperada = compra.VersionEsperada
+        });
+        parametros.Add("version_esperada", compra.VersionEsperada, DbType.DateTime2);
+        return await conexion.QuerySingleAsync<CompraGuardadaResponse>("dbo.EditarCompra", parametros, commandType: CommandType.StoredProcedure);
     }
 
+    public async Task<int> CambiarEstado(int idEmpresa,int idUsuario,int idCompra,CompraCambioEstadoRequest datos)
+    {
+        using var conexion=new SqlConnection(_connectionString);
+        var parametros=new DynamicParameters(new{id_empresa=idEmpresa,id_usuario=idUsuario,id_compra=idCompra,id_estado=datos.IdEstado});
+        parametros.Add("version_esperada",datos.VersionEsperada,DbType.DateTime2);
+        return await conexion.ExecuteScalarAsync<int>("dbo.CambiarEstadoCompra",parametros,commandType:CommandType.StoredProcedure);
+    }
     public async Task<int> Anular(int idEmpresa, int idUsuario, int idCompra)
     {
         using var conexion = new SqlConnection(_connectionString);
@@ -112,7 +122,10 @@ public class CompraDA : ICompraDA
         var productos = (await resultados.ReadAsync<CompraProductoResponse>()).ToList();
 
         if (compra != null)
+        {
             compra.Productos = productos;
+            if(!resultados.IsConsumed)compra.Historial=(await resultados.ReadAsync<CompraEventoResponse>()).ToList();
+        }
 
         return compra;
     }
@@ -131,12 +144,15 @@ public class CompraDA : ICompraDA
         var terminos = (await resultados.ReadAsync<CompraTerminoPagoCatalogoResponse>()).ToList();
         var estados = (await resultados.ReadAsync<CompraEstadoCatalogoResponse>()).ToList();
 
+        var moneda=resultados.IsConsumed?null:await resultados.ReadSingleOrDefaultAsync<string>();
+        if(string.IsNullOrWhiteSpace(moneda))throw new HttpRequestException("Los catálogos de Compras requieren actualización.",null,System.Net.HttpStatusCode.ServiceUnavailable);
         return new CompraCatalogosResponse
         {
             Proveedores = proveedores,
             Productos = productos,
             TerminosPago = terminos,
-            Estados = estados
+            Estados = estados,
+            Moneda = moneda
         };
     }
 

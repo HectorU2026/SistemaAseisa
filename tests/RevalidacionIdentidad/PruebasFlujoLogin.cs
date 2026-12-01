@@ -33,7 +33,7 @@ internal static class PruebasFlujoLogin
         var transporte=new ApiFalsa();builder.Services.AddSingleton(transporte);
         builder.Services.AddTransient<ErroresHttpHandler>();
         builder.Services.ConfigureHttpClientDefaults(c=>c.AddHttpMessageHandler<ErroresHttpHandler>().ConfigurePrimaryHttpMessageHandler(()=>transporte));
-        builder.Services.AddHttpClient();builder.Services.AddHttpClient("SesionSeguridad");builder.Services.AddHttpClient<PlataformaApiService>();builder.Services.AddHttpClient<FacturaApiService>();builder.Services.AddHttpClient<TerminoPagoApiService>();
+        builder.Services.AddHttpClient();builder.Services.AddHttpClient("SesionSeguridad");builder.Services.AddHttpClient<PlataformaApiService>();builder.Services.AddHttpClient<ComprasApiService>();builder.Services.AddHttpClient<FacturaApiService>();builder.Services.AddHttpClient<TerminoPagoApiService>();
         builder.Services.AddScoped<SesionCookieEvents>();builder.Services.AddScoped<EventosCookieErrores>();builder.Services.AddScoped<RenderizadorErrores>();
         builder.Services.AddAuthentication("Cookies").AddCookie(o=>{o.LoginPath="/Seguridad/Login";o.EventsType=typeof(EventosCookieErrores);});
         builder.Services.AddRazorPages(o=>{o.Conventions.AuthorizeFolder("/");foreach(var p in new[]{"/Seguridad/Login","/Seguridad/Logout","/Error"})o.Conventions.AllowAnonymousToPage(p);}).AddMvcOptions(o=>o.Filters.Add<FiltroErroresPagina>());
@@ -144,6 +144,20 @@ internal static class PruebasFlujoLogin
         pago=await Enviar("/Banco/RegistrarPago","POST",camposPago);
         Caso(pago.Estado==400&&pago.Html.Contains("saldo pendiente")&&transporte.Pagos==2,"Rechazo por saldo conserva 400, mensaje y formulario");
         transporte.PagoRechazado=false;
+        var compras=await Enviar("/Compras/Listado");Caso(compras.Estado==200&&compras.Html.Contains("OC-0000000001")&&compras.Html.Contains("Proveedor ficticio"),"Compras lista datos reales del contrato paginado");
+        var crearCompra=await Enviar("/Compras/Crear");Caso(crearCompra.Estado==200&&crearCompra.Html.Contains("data-formulario-compra")&&crearCompra.Html.Contains("Proveedor ficticio"),"Compras carga formulario y catálogos reales");
+        string Antiforgery(Respuesta p)=>WebUtility.HtmlDecode(Regex.Match(p.Html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+        var camposCompra=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(crearCompra)},{"Formulario.IdProveedor","1"},{"Formulario.IdTerminoPago","1"},{"Formulario.IdEstado","10"},{"Formulario.PorcentajeDescuento","0"},{"Formulario.Productos[0].IdProducto","1"},{"Formulario.Productos[0].Cantidad","2"},{"Formulario.Productos[0].PrecioUnitario","10000.00"},{"Formulario.Productos[1].IdProducto","2"},{"Formulario.Productos[1].Cantidad","1"},{"Formulario.Productos[1].PrecioUnitario","5000.00"},{"Formulario.IdEmpresa","999"},{"Formulario.Total","0.01"}};
+        var creada=await Enviar("/Compras/Crear","POST",camposCompra);Caso(creada.Estado==302&&creada.Destino=="/Compras/Listado"&&transporte.ComprasGuardadas==1&&!transporte.CompraConTotalesManipulados,"Compras guarda una vez sin confiar empresa ni totales del navegador");
+        compras=await Enviar(creada.Destino);Caso(compras.Estado==200&&compras.Html.Contains("Compra registrada exitosamente")&&compras.Html.Contains("data-compra-registrada"),"Compras PRG confirma éxito y ordena limpiar borrador");
+        crearCompra=await Enviar("/Compras/Crear");camposCompra["__RequestVerificationToken"]=Antiforgery(crearCompra);camposCompra["Formulario.Productos[0].Cantidad"]="-1";creada=await Enviar("/Compras/Crear","POST",camposCompra);Caso(creada.Estado==400&&transporte.ComprasGuardadas==1&&creada.Html.Contains("data-formulario-compra"),"Compras rechaza cantidad negativa conservando formulario");
+        var detalleCompra=await Enviar("/Compras/Detalle/1");Caso(detalleCompra.Estado==200&&detalleCompra.Html.Contains("Historial")&&detalleCompra.Html.Contains("Confirmar orden"),"Compras detalle muestra acciones e historial sin emitir factura paralela");
+        var edicionCompra=await Enviar("/Compras/Editar/1");Caso(edicionCompra.Estado==200&&edicionCompra.Html.Contains("20000")==false&&edicionCompra.Html.Contains("value=\"10000.00\""),"Compras edición carga líneas históricas con precio unitario");
+        camposCompra["__RequestVerificationToken"]=Antiforgery(edicionCompra);camposCompra["Formulario.Productos[0].Cantidad"]="2";camposCompra["Formulario.VersionEsperada"]="2026-12-01T00:00:00";var editada=await Enviar("/Compras/Editar/1","POST",camposCompra);Caso(editada.Estado==302&&transporte.ComprasEditadas==1,"Compras edición hace PRG con versión de concurrencia");
+        edicionCompra=await Enviar("/Compras/Editar/1");camposCompra["__RequestVerificationToken"]=Antiforgery(edicionCompra);transporte.ConflictoCompra=true;editada=await Enviar("/Compras/Editar/1","POST",camposCompra);Caso(editada.Estado==409&&editada.Html.Contains("fue modificada")&&transporte.ComprasEditadas==1,"Compras conserva datos ante conflicto concurrente");transporte.ConflictoCompra=false;
+        compras=await Enviar("/Compras/Listado");var anulada=await Enviar("/Compras/Listado?handler=Anular","POST",new(){{"__RequestVerificationToken",Antiforgery(compras)},{"id","1"}});Caso(anulada.Estado==302&&transporte.CompraCancelada,"Compras anulación POST conserva PRG");detalleCompra=await Enviar("/Compras/Detalle/1");Caso(detalleCompra.Estado==200&&detalleCompra.Html.Contains("La compra está cancelada")&&!detalleCompra.Html.Contains("Confirmar orden"),"Compra cancelada sólo ofrece consulta");
+        transporte.FalloCatalogo=true;crearCompra=await Enviar("/Compras/Crear");Caso(crearCompra.Estado==503&&!crearCompra.Html.Contains("Compra registrada exitosamente"),"Compras catálogo caído no muestra listado vacío ni éxito");transporte.FalloCatalogo=false;
+        cookies.Clear();transporte.Cliente=true;await Login();var consultasAntes=transporte.ComprasConsultadas;compras=await Enviar("/Compras/Listado");Caso(compras.Estado==403&&transporte.ComprasConsultadas==consultasAntes,"Cliente sin rol empresarial no accede ni por URL directa");transporte.Cliente=false;
         return total;
     }
     private static string FalloLocal()=>throw new InvalidOperationException("detalle-ficticio-no-publicar");
@@ -158,16 +172,16 @@ internal static class PruebasFlujoLogin
             _=>throw new NotSupportedException(n)});
     }
     private sealed class ApiFalsa:HttpMessageHandler{
-        public bool Super,NoDisponible,Revocada,Multirrol;public HttpStatusCode EstadoTerminos=HttpStatusCode.OK,EstadoCuentas=HttpStatusCode.OK;public int FacturasConsultadas,Pagos;public bool PagoRechazado,ClientesVacios;private string tokenEmitido="";public bool JwtIncorrecto;public int Auxiliares,Logins;public HttpStatusCode EstadoLogin=HttpStatusCode.OK;
+        public bool Super,NoDisponible,Revocada,Multirrol,Cliente;public bool CompraCancelada,ConflictoCompra,FalloCatalogo;public int ComprasGuardadas,ComprasEditadas,ComprasConsultadas;public bool CompraConTotalesManipulados;public HttpStatusCode EstadoTerminos=HttpStatusCode.OK,EstadoCuentas=HttpStatusCode.OK;public int FacturasConsultadas,Pagos;public bool PagoRechazado,ClientesVacios;private string tokenEmitido="";public bool JwtIncorrecto;public int Auxiliares,Logins;public HttpStatusCode EstadoLogin=HttpStatusCode.OK;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
-            var rol=Super?"Superadministrador":"Administrador";var roles=Multirrol?new[]{"Administrador","Contador"}:new[]{rol};
+            var rol=Super?"Superadministrador":Cliente?"Cliente":"Administrador";var roles=Multirrol&&!Cliente?new[]{"Administrador","Contador"}:new[]{rol};
             if(request.RequestUri!.AbsolutePath.EndsWith("/ActualizarUltimoAcceso")){Auxiliares++;return new(HttpStatusCode.NotFound){Content=new StringContent("{}",Encoding.UTF8,"application/json")};}
             if(request.RequestUri.AbsolutePath.EndsWith("/Login")){
                 Logins++;if(EstadoLogin!=HttpStatusCode.OK)return new(EstadoLogin){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
                 var texto=await request.Content!.ReadAsStringAsync(ct);
                 if(texto.Contains("incorrecta"))return Json(new{ValidacionExitosa=false});
                 var claims=new List<Claim>{new(ClaimTypes.Name,"persona"),new(ClaimTypes.NameIdentifier,"7"),new(ClaimTypes.Email,"persona@example.invalid"),new(ClaimTypes.Role,rol)};
-                if(Multirrol)claims.Add(new(ClaimTypes.Role,"Contador"));
+                if(Multirrol&&!Cliente)claims.Add(new(ClaimTypes.Role,"Contador"));
                 claims.Add(Super?new("Ambito","Plataforma"):new("Empresa","8"));
                 var jwt=new JwtSecurityToken(claims:claims,expires:DateTime.UtcNow.AddMinutes(10));
                 tokenEmitido=new JwtSecurityTokenHandler().WriteToken(jwt);return Json(new{ValidacionExitosa=true,AccessToken=tokenEmitido});
@@ -183,6 +197,22 @@ internal static class PruebasFlujoLogin
             if(ruta=="/api/TerminoPago")return EstadoTerminos==HttpStatusCode.OK?Json(Array.Empty<object>()):new(EstadoTerminos){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
             if(ruta=="/api/CuentasPorCobrar/empresa/8/usuario/7")return EstadoCuentas==HttpStatusCode.OK?Json(new[]{new{IdCuentaCobrar=1,NombreCliente="Cliente ficticio",NumeroFactura="FAC-PRUEBA",FechaEmision=DateTime.UtcNow,FechaVencimiento=DateTime.UtcNow,SaldoPendiente=100,EstadoMorosidad="Al día"}}):new(EstadoCuentas){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
             if(ruta is "/api/Factura" or "/api/Factura/estados"){FacturasConsultadas++;return Json(Array.Empty<object>());}
+            if(ruta.StartsWith("/api/Compra")){
+                ComprasConsultadas++;
+                if(ruta=="/api/Compra/catalogos")return FalloCatalogo?new(HttpStatusCode.ServiceUnavailable){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:Json(new Abstracciones.Modelos.CompraCatalogosResponse{Moneda="CRC",
+                    Proveedores=[new(){IdProveedor=1,Nombre="Proveedor ficticio",IdTerminoPagoPredeterminado=1}],Productos=[new(){IdProducto=1,Nombre="Producto A",Codigo="A",CostoReferencia=10000,PorcentajeIVA=13},new(){IdProducto=2,Nombre="Producto B",Codigo="B",CostoReferencia=5000,PorcentajeIVA=4}],TerminosPago=[new(){IdTerminoPago=1,Nombre="Pago inmediato",DiasCredito=0}],Estados=[new(){IdEstado=10,Nombre="Solicitud de cotizacion"},new(){IdEstado=11,Nombre="Solicitud enviada"},new(){IdEstado=12,Nombre="Orden de compra"},new(){IdEstado=13,Nombre="Cancelada"}]});
+                var compra=new Abstracciones.Modelos.CompraResponse{Moneda="CRC",IdCompra=1,IdEmpresa=8,IdProveedor=1,Proveedor="Proveedor ficticio",NumeroOrden="OC-0000000001",IdTerminoPago=1,TerminoPago="Pago inmediato",IdEstado=CompraCancelada?13:10,Estado=CompraCancelada?"Cancelada":"Solicitud de cotizacion",FechaRegistro=new DateTime(2026,12,1),FechaCreacion=new DateTime(2026,12,1),Productos=[new(){IdProducto=1,Codigo="A",Producto="Producto A",Cantidad=2,PrecioUnitario=10000,PorcentajeIVA=13}],Subtotal=20000,IVA=2600,Total=22600};
+                if(ruta=="/api/Compra/1/anular"){CompraCancelada=true;return Json(1);}
+                if(ruta=="/api/Compra/1/estado")return ConflictoCompra?new(HttpStatusCode.Conflict){Content=new StringContent("\"La compra cambió. Vuelva a consultarla.\"",Encoding.UTF8,"application/json")}:Json(1);
+                if(request.Method==HttpMethod.Get)return ruta=="/api/Compra"?Json(new Abstracciones.Modelos.CompraPaginaResponse{Compras=[compra],Paginacion=new(){TotalRegistros=1,Pagina=1,TamanoPagina=20,TotalPaginas=1}}):Json(compra);
+                if(request.Method==HttpMethod.Post||request.Method==HttpMethod.Put){
+                    var cuerpo=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.CompraRequest>(cancellationToken:ct);if(cuerpo!.IdProveedor!=1)throw new Exception("Proveedor ficticio inválido");
+                    var bruto=await request.Content.ReadAsStringAsync(ct);CompraConTotalesManipulados=bruto.Contains("idEmpresa")||bruto.Contains("total\"");
+                    if(ConflictoCompra)return new(HttpStatusCode.Conflict){Content=new StringContent("\"La compra fue modificada. Vuelva a consultarla.\"",Encoding.UTF8,"application/json")};
+                    if(request.Method==HttpMethod.Post)ComprasGuardadas++;else ComprasEditadas++;
+                    return Json(new Abstracciones.Modelos.CompraGuardadaResponse{IdCompra=1,NumeroOrden="OC-0000000001",Total=27800});
+                }
+            }
             if(ruta=="/api/Plataforma")return Json(new VistaPlataforma());
             throw new InvalidOperationException("Ruta ficticia no prevista: "+ruta);
         }
