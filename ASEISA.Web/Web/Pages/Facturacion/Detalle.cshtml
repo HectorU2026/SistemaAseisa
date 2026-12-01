@@ -34,11 +34,31 @@
     var versionFila = factura?.VersionFila is { Length: 8 }
         ? Convert.ToBase64String(factura.VersionFila)
         : string.Empty;
+    var pdfEsPrincipal = puedeDocumento
+        && factura is not null
+        && string.Equals(factura.Estado, "Pagada", StringComparison.Ordinal);
+    var mostrarPdfEnMenu = puedeDocumento && factura is not null && !pdfEsPrincipal;
+    var mostrarXml = puedeDocumento && factura is not null;
+    var mostrarEnviar = puedeDocumento && factura is not null;
+    var mostrarDocumentos = mostrarPdfEnMenu || mostrarXml || mostrarEnviar;
+    var mostrarMasAcciones = puedeRegistrarNota || puedeRestablecer || puedeInactivar;
+    var claseEstado = factura is null
+        ? string.Empty
+        : string.Equals(factura.Estado, "Pagada", StringComparison.Ordinal) ? "activo"
+        : string.Equals(factura.Estado, "Inactiva", StringComparison.Ordinal) ? "inactivo"
+        : string.Equals(factura.Estado, "Borrador", StringComparison.Ordinal) ? "facturacion-estado-borrador"
+        : string.Equals(factura.Estado, "Emitida", StringComparison.Ordinal) ? "facturacion-estado-emitida"
+        : "facturacion-estado-neutral";
 }
 
 <link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/facturacion-detalle.css" asp-append-version="true" />
 
-<div class="contactos-page">
+<div class="contactos-page facturacion-detalle">
+    <a class="facturacion-volver" asp-page="/Facturacion/Listado">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Volver al listado
+    </a>
     <div class="contactos-header">
         <div>
             <div class="contactos-breadcrumb">
@@ -46,16 +66,19 @@
                 <a asp-page="/Facturacion/Listado">Facturación</a>
                 <span>/ Detalle</span>
             </div>
-            <h1>@(factura?.NumeroFactura ?? "Detalle de factura")</h1>
+            <div class="facturacion-detalle-titulo">
+                <h1>@(factura?.NumeroFactura ?? "Detalle de factura")</h1>
+                @if (factura is not null)
+                {
+                    <span class="contacto-estado @claseEstado">
+                        <span class="estado-punto" aria-hidden="true"></span>
+                        @factura.Estado
+                    </span>
+                }
+            </div>
             <p>Consulte la información de la factura de su empresa.</p>
-            @if (puedeDocumento)
-            {
-                <p class="text-muted small mb-0">
-                    El XML descargado es un documento interno de ASEISA y no es un comprobante oficial de Hacienda.
-                </p>
-            }
         </div>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="facturacion-detalle-acciones">
             @if (puedeConfirmar)
             {
                 <button type="button"
@@ -63,33 +86,6 @@
                         data-bs-toggle="modal"
                         data-bs-target="#modalConfirmarFactura">
                     Confirmar factura
-                </button>
-            }
-            @if (puedeRestablecer)
-            {
-                <button type="button"
-                        class="btn btn-contacto-outline"
-                        data-bs-toggle="modal"
-                        data-bs-target="#modalRestablecerFactura">
-                    Restablecer factura
-                </button>
-            }
-            @if (puedeInactivar)
-            {
-                <button type="button"
-                        class="btn btn-contacto-outline"
-                        data-bs-toggle="modal"
-                        data-bs-target="#modalInactivarFactura">
-                    Inactivar factura
-                </button>
-            }
-            @if (puedeReactivar)
-            {
-                <button type="button"
-                        class="btn btn-contacto-primary"
-                        data-bs-toggle="modal"
-                        data-bs-target="#modalReactivarFactura">
-                    Reactivar factura
                 </button>
             }
             @if (puedeRegistrarPago)
@@ -101,39 +97,126 @@
                     Registrar pago
                 </button>
             }
-            @if (puedeRegistrarNota)
+            @if (pdfEsPrincipal)
             {
-                <button type="button"
-                        class="btn btn-contacto-outline"
-                        data-bs-toggle="modal"
-                        data-bs-target="#modalRegistrarNotaCredito">
-                    Registrar nota de crédito
-                </button>
-            }
-            @if (puedeDocumento && factura is not null)
-            {
-                <a class="btn btn-contacto-outline"
+                <a class="btn btn-contacto-primary"
                    asp-page-handler="DescargarPdf"
-                   asp-route-idFactura="@factura.IdFactura">
+                   asp-route-idFactura="@factura!.IdFactura">
                     Descargar PDF
                 </a>
-                <a class="btn btn-contacto-outline"
-                   asp-page-handler="DescargarXml"
-                   asp-route-idFactura="@factura.IdFactura">
-                    Descargar XML
-                </a>
+            }
+            @if (puedeReactivar)
+            {
                 <button type="button"
-                        class="btn btn-contacto-outline"
+                        class="btn btn-contacto-primary"
                         data-bs-toggle="modal"
-                        data-bs-target="#modalEnviarFactura">
-                    Enviar factura
+                        data-bs-target="#modalReactivarFactura">
+                    Reactivar factura
                 </button>
             }
-            <a asp-page="/Facturacion/Listado" class="btn btn-contacto-outline">
-                Volver al listado
-            </a>
+            @if (mostrarDocumentos)
+            {
+                <div class="dropdown">
+                    <button type="button"
+                            class="btn btn-contacto-outline dropdown-toggle"
+                            id="menuDocumentosFactura"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            aria-haspopup="true">
+                        Documentos
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="menuDocumentosFactura">
+                        @if (mostrarPdfEnMenu)
+                        {
+                            <li>
+                                <a class="dropdown-item"
+                                   asp-page-handler="DescargarPdf"
+                                   asp-route-idFactura="@factura!.IdFactura">
+                                    Descargar PDF
+                                </a>
+                            </li>
+                        }
+                        @if (mostrarXml)
+                        {
+                            <li>
+                                <a class="dropdown-item"
+                                   asp-page-handler="DescargarXml"
+                                   asp-route-idFactura="@factura!.IdFactura">
+                                    Descargar XML
+                                </a>
+                            </li>
+                        }
+                        @if (mostrarEnviar)
+                        {
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalEnviarFactura">
+                                    Enviar factura
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+            @if (mostrarMasAcciones)
+            {
+                <div class="dropdown">
+                    <button type="button"
+                            class="btn btn-contacto-outline dropdown-toggle"
+                            id="menuMasAccionesFactura"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            aria-haspopup="true">
+                        Más acciones
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="menuMasAccionesFactura">
+                        @if (puedeRegistrarNota)
+                        {
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalRegistrarNotaCredito">
+                                    Registrar nota de crédito
+                                </button>
+                            </li>
+                        }
+                        @if (puedeRestablecer)
+                        {
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalRestablecerFactura">
+                                    Restablecer factura
+                                </button>
+                            </li>
+                        }
+                        @if (puedeInactivar)
+                        {
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item facturacion-accion-destructiva"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalInactivarFactura">
+                                    Inactivar factura
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
         </div>
     </div>
+
+    @if (puedeDocumento)
+    {
+        <p class="facturacion-aviso-xml text-muted small mb-0">
+            El XML descargado es un documento interno de ASEISA y no es un comprobante oficial de Hacienda.
+        </p>
+    }
 
     @if (!string.IsNullOrWhiteSpace(Model.MensajeExito))
     {
