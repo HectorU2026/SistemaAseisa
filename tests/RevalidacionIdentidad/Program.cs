@@ -195,6 +195,7 @@ pruebas+=await PruebasSuperadministradoresWeb.Ejecutar();
 pruebas+=await PruebasManejoErrores.Ejecutar();
 pruebas+=await PruebasNavegacionLogin.Ejecutar();
 pruebas+=await PruebasFlujoLogin.Ejecutar();
+pruebas+=await PruebasCompras.Ejecutar();
 pruebas+=await PruebasCuentasPorCobrar.Ejecutar();
 #endif
 Console.WriteLine("TOTAL=" + pruebas + "; Sin SQL ni red.");

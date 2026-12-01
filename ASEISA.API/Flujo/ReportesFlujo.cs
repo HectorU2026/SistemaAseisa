@@ -5,40 +5,48 @@ using Flujo.Helpers;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Text;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace Flujo
 {
     public class ReportesFlujo : IReportesFlujo
     {
-        private IReportesDA _reportesDA;
+        private readonly IReportesDA _reportesDA;
 
         public ReportesFlujo(IReportesDA reportesDA)
         {
             _reportesDA = reportesDA;
         }
 
+        private static void ValidarContextoYPermisosFiltro(int idEmpresa, int? idUsuario = null)
+        {
+            if (idEmpresa <= 0)
+                throw new UnauthorizedAccessException("No se cuenta con una empresa autorizada para consultar los reportes.");
+
+            if (idUsuario.HasValue && idUsuario.Value <= 0)
+                throw new UnauthorizedAccessException("El usuario no tiene permisos válidos para aplicar este filtro.");
+        }
 
         public async Task<FlujoEfectivoResponse> ObtenerFlujoEfectivo(int idEmpresa, FlujoEfectivoRequest request)
         {
-            ValidarId(idEmpresa, nameof(idEmpresa));
+            ValidarContextoYPermisosFiltro(idEmpresa);
             ValidarRangoFechas(request.FechaInicio, request.FechaFin);
 
             return await _reportesDA.ObtenerFlujoEfectivo(idEmpresa, request);
         }
 
-
         public async Task<BalanceGeneralResponse> ObtenerBalanceGeneral(int idEmpresa, BalanceGeneralFiltro filtro)
         {
-            ValidarId(idEmpresa, nameof(idEmpresa));
+            ValidarContextoYPermisosFiltro(idEmpresa);
             ValidarFechas(filtro.FechaCorte1, filtro.FechaCorte2);
-            
+
             return await _reportesDA.ObtenerBalanceGeneral(idEmpresa, filtro);
         }
 
         public async Task<LibroMayorResponse> ObtenerLibroMayor(int idEmpresa, LibroMayorRequest request)
         {
-            ValidarId(idEmpresa, nameof(idEmpresa));
+            ValidarContextoYPermisosFiltro(idEmpresa);
             ValidarRangoFechas(request.FechaInicio, request.FechaFin);
 
             return await _reportesDA.ObtenerLibroMayor(idEmpresa, request);
@@ -46,16 +54,65 @@ namespace Flujo
 
         public async Task<ReporteCuentaPorPagarResponse> ObtenerReporteCuentaPorPagar(int idEmpresa, ReporteCuentaPorPagarRequest request)
         {
-            ValidarId(idEmpresa, nameof(idEmpresa));    
+            ValidarContextoYPermisosFiltro(idEmpresa);
             ValidarFechaCorte(request.FechaCorte);
+
             return await _reportesDA.ObtenerReporteCuentaPorPagar(idEmpresa, request);
         }
 
+        public async Task<EstadoResultadosResponse> ObtenerEstadoResultados(int idEmpresa, EstadoResultadosFiltro filtro)
+        {
+            ValidarContextoYPermisosFiltro(idEmpresa);
+            ArgumentNullException.ThrowIfNull(filtro);
+
+            ValidarRangoFechas(filtro.FechaInicio1, filtro.FechaFin1);
+
+            if (filtro.FechaInicio2.HasValue || filtro.FechaFin2.HasValue)
+            {
+                if (!filtro.FechaInicio2.HasValue || !filtro.FechaFin2.HasValue)
+                    throw new ValidationException("Para comparar períodos debe indicar tanto la fecha de inicio como la fecha de fin del período comparativo.");
+
+                ValidarRangoFechas(filtro.FechaInicio2.Value, filtro.FechaFin2.Value);
+            }
+
+            return await _reportesDA.ObtenerEstadoResultados(idEmpresa, filtro);
+        }
+
+        public async Task<BalanceComprobacionResponse> ObtenerBalanceComprobacion(int idEmpresa, BalanceComprobacionFiltro filtro)
+        {
+            ValidarContextoYPermisosFiltro(idEmpresa);
+            ArgumentNullException.ThrowIfNull(filtro);
+
+            ValidarRangoFechas(filtro.FechaInicio, filtro.FechaFin);
+
+            filtro.CodigoCuentaInicio = Limpiar(filtro.CodigoCuentaInicio);
+            filtro.CodigoCuentaFin = Limpiar(filtro.CodigoCuentaFin);
+
+            if (!string.IsNullOrEmpty(filtro.CodigoCuentaInicio) &&
+                !string.IsNullOrEmpty(filtro.CodigoCuentaFin) &&
+                string.Compare(filtro.CodigoCuentaInicio, filtro.CodigoCuentaFin, StringComparison.OrdinalIgnoreCase) > 0)
+            {
+                throw new ValidationException("La cuenta inicial no puede ser mayor que la cuenta final.");
+            }
+
+            return await _reportesDA.ObtenerBalanceComprobacion(idEmpresa, filtro);
+        }
+
+        public async Task<ReporteCuentaPorCobrarResponse> ObtenerReporteCuentaPorCobrar(int idEmpresa, ReporteCuentaPorCobrarRequest request)
+        {
+            ValidarContextoYPermisosFiltro(idEmpresa);
+            ArgumentNullException.ThrowIfNull(request);
+
+            if (request.IdCliente.HasValue && request.IdCliente.Value <= 0)
+                throw new ValidationException("El cliente seleccionado no es válido.");
+
+            ValidarFechaCorte(request.FechaCorte);
+            return await _reportesDA.ObtenerReporteCuentaPorCobrar(idEmpresa, request);
+        }
 
         public async Task<byte[]> ExportarExcelAsync(string tipoReporte, int idEmpresa, Dictionary<string, string> filtros)
         {
-            if (idEmpresa <= 0)
-                throw new ValidationException("El id de la empresa debe ser mayor que cero.");
+            ValidarContextoYPermisosFiltro(idEmpresa);
 
             string nombreSP;
             string tituloReporte;
@@ -71,12 +128,24 @@ namespace Flujo
                     tituloReporte = "Cuentas por Pagar";
                     break;
                 case "balancegeneral":
-                    nombreSP = "ObtenerBalanceGeneralDetalle"; 
+                    nombreSP = "ObtenerBalanceGeneralDetalle";
                     tituloReporte = "Balance General";
                     break;
                 case "libromayor":
                     nombreSP = "ObtenerLibroMayor";
                     tituloReporte = "Libro Mayor";
+                    break;
+                case "estadoresultados":
+                    nombreSP = "ObtenerEstadoResultados";
+                    tituloReporte = "Estado de Resultados";
+                    break;
+                case "balancecomprobacion":
+                    nombreSP = "ObtenerBalanceComprobacion";
+                    tituloReporte = "Balance de Comprobación";
+                    break;
+                case "cuentasporcobrar":
+                    nombreSP = "ObtenerReporteCuentasPorCobrar";
+                    tituloReporte = "Cuentas por Cobrar";
                     break;
                 default:
                     throw new ValidationException("El tipo de reporte no es válido.");
@@ -86,6 +155,7 @@ namespace Flujo
             {
                 { "id_empresa", idEmpresa }
             };
+
             foreach (var filtro in filtros)
             {
                 if (filtro.Key.Equals("reporte", StringComparison.OrdinalIgnoreCase))
@@ -95,6 +165,10 @@ namespace Flujo
             }
 
             if (tipoReporte.ToLower() == "cuentasporpagar" && !parametros.ContainsKey("fecha_corte"))
+            {
+                parametros["fecha_corte"] = DateTime.Today;
+            }
+            if (tipoReporte.ToLower() == "cuentasporcobrar" && !parametros.ContainsKey("fecha_corte"))
             {
                 parametros["fecha_corte"] = DateTime.Today;
             }
@@ -117,7 +191,8 @@ namespace Flujo
 
         public async Task<List<Dictionary<string, object>>> EjecutarReporteAsync(int idEmpresa, AdHocRequest request)
         {
-            if (idEmpresa <= 0) throw new ValidationException("El id de la empresa es inválido.");
+            ValidarContextoYPermisosFiltro(idEmpresa);
+
             if (request.Columnas == null || !request.Columnas.Any())
                 throw new ValidationException("Debe seleccionar al menos una columna.");
 
@@ -147,19 +222,10 @@ namespace Flujo
             }
         }
 
-
-
         #region "Helpers"
 
         private static string? Limpiar(string? valor) =>
             string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
-
-        private static void ValidarId(int valor, string nombre)
-        {
-            if (valor <= 0)
-                throw new ValidationException($"{nombre} debe ser mayor que cero.");
-        }
-
 
         private static void ValidarFechas(DateTime fecha1, DateTime? fecha2)
         {
@@ -205,12 +271,12 @@ namespace Flujo
 
         private static object ConvertirValor(string valor)
         {
-            if (string.IsNullOrEmpty(valor)) return null;
+            if (string.IsNullOrEmpty(valor)) return null!;
             if (bool.TryParse(valor, out var b)) return b;
             if (int.TryParse(valor, out var i)) return i;
             if (decimal.TryParse(valor, out var d)) return d;
             if (DateTime.TryParse(valor, out var dt)) return dt;
-            return valor; 
+            return valor;
         }
 
         #endregion

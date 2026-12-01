@@ -241,6 +241,117 @@ namespace DA
             }
             return lista;
         }
+
+        public async Task<EstadoResultadosResponse> ObtenerEstadoResultados(int idEmpresa, EstadoResultadosFiltro filtro)
+        {
+            using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
+
+            var parametros = new
+            {
+                id_empresa = idEmpresa,
+                fecha_inicio_1 = filtro.FechaInicio1.Date,
+                fecha_fin_1 = filtro.FechaFin1.Date,
+                fecha_inicio_2 = filtro.FechaInicio2?.Date,
+                fecha_fin_2 = filtro.FechaFin2?.Date,
+                incluir_sin_mov = filtro.IncluirSinMovimiento
+            };
+
+            using var multi = await conexion.QueryMultipleAsync(
+                "dbo.ObtenerEstadoResultados",
+                parametros,
+                commandType: CommandType.StoredProcedure);
+
+            var detalle = (await multi.ReadAsync<EstadoResultadosDetalle>()).ToList();
+            var resumen = await multi.ReadSingleOrDefaultAsync<EstadoResultadosResumen>() ?? new EstadoResultadosResumen();
+
+            return new EstadoResultadosResponse
+            {
+                Detalle = detalle,
+                Resumen = resumen
+            };
+        }
+
+        public async Task<BalanceComprobacionResponse> ObtenerBalanceComprobacion(int idEmpresa, BalanceComprobacionFiltro filtro)
+        {
+            using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
+
+            var parametros = new
+            {
+                id_empresa = idEmpresa,
+                fecha_inicio = filtro.FechaInicio.Date,
+                fecha_fin = filtro.FechaFin.Date,
+                codigo_cuenta_inicio = string.IsNullOrWhiteSpace(filtro.CodigoCuentaInicio) ? null : filtro.CodigoCuentaInicio.Trim(),
+                codigo_cuenta_fin = string.IsNullOrWhiteSpace(filtro.CodigoCuentaFin) ? null : filtro.CodigoCuentaFin.Trim(),
+                incluir_sin_mov = filtro.IncluirSinMovimiento
+            };
+
+            using var multi = await conexion.QueryMultipleAsync(
+                "dbo.ObtenerBalanceComprobacion",
+                parametros,
+                commandType: CommandType.StoredProcedure);
+
+            var detalle = (await multi.ReadAsync<BalanceComprobacionDetalle>()).ToList();
+            var resumen = await multi.ReadSingleOrDefaultAsync<BalanceComprobacionResumen>() ?? new BalanceComprobacionResumen();
+
+            return new BalanceComprobacionResponse
+            {
+                Detalle = detalle,
+                Resumen = resumen
+            };
+        }
+
+
+        public async Task<ReporteCuentaPorCobrarResponse> ObtenerReporteCuentaPorCobrar(int idEmpresa, ReporteCuentaPorCobrarRequest request)
+        {
+            var fechaCorte = (request.FechaCorte ?? DateTime.Today).Date;
+
+            var parametros = new
+            {
+                id_empresa = idEmpresa,
+                id_cliente = request.IdCliente,
+                solo_vencidas = request.SoloVencidas,
+                fecha_corte = fechaCorte
+            };
+
+            var listaPlana = (await _sqlConnection.QueryAsync<ReporteCuentaPorCobrarDetalle>(
+                "dbo.ObtenerReporteCuentasPorCobrar",
+                parametros,
+                commandType: CommandType.StoredProcedure)).ToList();
+
+            var clientesAgrupados = listaPlana
+                .GroupBy(x => new { x.IdCliente, x.Cliente })
+                .Select(g => new ReporteCuentaPorCobrarCliente
+                {
+                    IdCliente = g.Key.IdCliente,
+                    NombreCliente = g.Key.Cliente,
+                    TotalAdeudado = g.Sum(x => x.SaldoPendiente),
+                    TotalVencido = g.Where(x => x.EstadoVencimiento == "Vencida").Sum(x => x.SaldoPendiente),
+                    TotalVigente = g.Where(x => x.EstadoVencimiento == "Vigente").Sum(x => x.SaldoPendiente),
+                    Facturas = g.ToList()
+                })
+                .OrderBy(x => x.NombreCliente)
+                .ToList();
+
+            var response = new ReporteCuentaPorCobrarResponse
+            {
+                Clientes = clientesAgrupados,
+                Resumen = new ReporteCuentaPorCobrarResumen
+                {
+                    FechaCorte = fechaCorte,
+                    CantidadFacturas = listaPlana.Count,
+                    TotalPorCobrar = listaPlana.Sum(x => x.SaldoPendiente),
+                    TotalVencido = listaPlana.Where(x => x.EstadoVencimiento == "Vencida").Sum(x => x.SaldoPendiente),
+                    TotalVigente = listaPlana.Where(x => x.EstadoVencimiento == "Vigente").Sum(x => x.SaldoPendiente)
+                }
+            };
+
+            if (!listaPlana.Any())
+            {
+                response.Resumen.Mensaje = "La empresa no tiene cuentas por cobrar para los filtros que se seleccionaron.";
+            }
+
+            return response;
+        }
     }
 }
     

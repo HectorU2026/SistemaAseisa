@@ -84,6 +84,9 @@
     <Build Include="dbo\Views\VW_AdHoc_ActivosFijos.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerReporteAdHoc.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerDiccionarioDatos.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerReporteCuentasPorCobrar.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerEstadoResultados.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerBalanceComprobacion.sql" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="dbo\Tables\VENTAS.sql" />
@@ -293,4 +296,5 @@
     <Build Include="dbo\Stored Procedures\ValidarConfirmacionPlataforma.sql" />
     <Build Include="dbo\Stored Procedures\GestionarSuperadministrador.sql" />
   </ItemGroup>
+  <ItemGroup><Build Include="dbo\Stored Procedures\CambiarEstadoCompra.sql" /></ItemGroup>
 </Project>

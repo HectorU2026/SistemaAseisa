@@ -2,10 +2,9 @@
 using Abstracciones.Modelos;
 using Flujo;
 using Flujo.Helpers;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
 using System.ComponentModel.DataAnnotations;
-using System.Data;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -16,8 +15,7 @@ namespace API.Controllers
     public class ReportesController : Controller
     {
         private readonly IUsuarioFlujo _usuarioFlujo;
-        private IReportesFlujo _reportesFlujo;
-
+        private readonly IReportesFlujo _reportesFlujo;
 
         public ReportesController(IReportesFlujo reportesFlujo, IUsuarioFlujo usuarioFlujo)
         {
@@ -41,6 +39,10 @@ namespace API.Controllers
             {
                 return BadRequest(ex.Message);
             }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
         }
 
         [HttpGet("ObtenerBalanceGeneral")]
@@ -50,14 +52,24 @@ namespace API.Controllers
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
 
-            var resultado = await _reportesFlujo.ObtenerBalanceGeneral(contexto.Value.IdEmpresa, filtro);
-            if (resultado == null)
+            try
             {
-                return NotFound("No se encontraron resultados para el balance general");
+                var resultado = await _reportesFlujo.ObtenerBalanceGeneral(contexto.Value.IdEmpresa, filtro);
+                if (resultado == null)
+                {
+                    return NotFound("No se encontraron resultados para el balance general");
+                }
+                return Ok(resultado);
             }
-            return Ok(resultado);
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
         }
-
 
         [HttpGet("ObtenerLibroMayor")]
         public async Task<IActionResult> ObtenerLibroMayor([FromQuery] LibroMayorRequest request)
@@ -66,12 +78,23 @@ namespace API.Controllers
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
 
-            var resultado = await _reportesFlujo.ObtenerLibroMayor(contexto.Value.IdEmpresa, request);
-            if (resultado == null)
+            try
             {
-                return NotFound("No se encontraron resultados para el libro mayor");
+                var resultado = await _reportesFlujo.ObtenerLibroMayor(contexto.Value.IdEmpresa, request);
+                if (resultado == null)
+                {
+                    return NotFound("No se encontraron resultados para el libro mayor");
+                }
+                return Ok(resultado);
             }
-            return Ok(resultado);
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
         }
 
         [HttpGet("ObtenerReporteCuentaPorPagar")]
@@ -81,19 +104,95 @@ namespace API.Controllers
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
 
-            var resultado = await _reportesFlujo.ObtenerReporteCuentaPorPagar(contexto.Value.IdEmpresa, request);
-            if (resultado == null)
+            try
             {
-                return NotFound("No se encontraron resultados para el reporte de cuentas por pagar");
+                var resultado = await _reportesFlujo.ObtenerReporteCuentaPorPagar(contexto.Value.IdEmpresa, request);
+                if (resultado == null)
+                {
+                    return NotFound("No se encontraron resultados para el reporte de cuentas por pagar");
+                }
+                return Ok(resultado);
             }
-            return Ok(resultado);
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
         }
 
+        [HttpGet("ObtenerEstadoResultados")]
+        public async Task<IActionResult> ObtenerEstadoResultados([FromQuery] EstadoResultadosFiltro filtro)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerEstadoResultados(contexto.Value.IdEmpresa, filtro);
+                return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+        [HttpGet("ObtenerBalanceComprobacion")]
+        public async Task<IActionResult> ObtenerBalanceComprobacion([FromQuery] BalanceComprobacionFiltro filtro)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerBalanceComprobacion(contexto.Value.IdEmpresa, filtro);
+                return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+        [HttpGet("ObtenerReporteCuentaPorCobrar")]
+        public async Task<IActionResult> ObtenerReporteCuentaPorCobrar([FromQuery] ReporteCuentaPorCobrarRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerReporteCuentaPorCobrar(contexto.Value.IdEmpresa, request);
+                return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
 
         [HttpGet("ExportarExcel")]
         public async Task<IActionResult> ExportarExcel(
-        [FromQuery] string reporte,
-        [FromQuery] Dictionary<string, string> filtros)
+            [FromQuery] string reporte,
+            [FromQuery] Dictionary<string, string> filtros)
         {
             var contexto = await ObtenerContextoUsuario();
             if (contexto == null) return Unauthorized("No se pudo identificar al usuario.");
@@ -133,12 +232,15 @@ namespace API.Controllers
             {
                 return BadRequest(ex.Message);
             }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
             catch (Exception ex)
             {
                 return StatusCode(500, $"Error al generar el archivo Excel: {ex.Message}");
             }
         }
-
 
         [HttpPost("ExportarAdHoc")]
         public async Task<IActionResult> ExportarAdHoc([FromBody] AdHocRequest request)
@@ -160,10 +262,19 @@ namespace API.Controllers
 
                 return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
             }
-            catch (ValidationException ex) { return BadRequest(ex.Message); }
-            catch (Exception ex) { return StatusCode(500, $"Error interno: {ex.Message}"); }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error interno: {ex.Message}");
+            }
         }
-
 
         [HttpGet("Diccionario")]
         public async Task<IActionResult> ObtenerDiccionario()
@@ -179,11 +290,20 @@ namespace API.Controllers
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
 
-            var resultado = await _reportesFlujo.EjecutarReporteAsync(contexto.Value.IdEmpresa, request);
-            return Ok(resultado);
+            try
+            {
+                var resultado = await _reportesFlujo.EjecutarReporteAsync(contexto.Value.IdEmpresa, request);
+                return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
         }
-
-
 
         #region "Helpers"
         private async Task<(int IdEmpresa, int IdUsuario)?> ObtenerContextoUsuario()
