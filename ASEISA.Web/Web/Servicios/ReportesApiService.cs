@@ -1,6 +1,7 @@
-﻿using System.Net.Http.Headers;
-using System.Net.Http.Json;
+﻿using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 
 namespace Web.Servicios;
 
@@ -83,6 +84,84 @@ public class ReportesApiService(HttpClient cliente, IConfiguration configuracion
 
         return await respuesta.Content.ReadFromJsonAsync<BalanceGeneralResponse>(cancellationToken: cancelacion)
             ?? new BalanceGeneralResponse();
+    }
+
+    public async Task<BalanceComprobacionResponse> ObtenerBalanceComprobacionAsync(
+    DateTime fechaInicio,
+    DateTime fechaFin,
+    string? codigoCuentaInicio,
+    string? codigoCuentaFin,
+    bool incluirSinMovimiento,
+    string token,
+    CancellationToken ct = default)
+    {
+        var endpoint = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerBalanceComprobacion");
+
+        var query = new List<string>
+    {
+        $"FechaInicio={fechaInicio:yyyy-MM-dd}",
+        $"FechaFin={fechaFin:yyyy-MM-dd}",
+        $"IncluirSinMovimiento={incluirSinMovimiento.ToString().ToLower()}"
+    };
+
+        if (!string.IsNullOrWhiteSpace(codigoCuentaInicio))
+            query.Add($"CodigoCuentaInicio={Uri.EscapeDataString(codigoCuentaInicio.Trim())}");
+
+        if (!string.IsNullOrWhiteSpace(codigoCuentaFin))
+            query.Add($"CodigoCuentaFin={Uri.EscapeDataString(codigoCuentaFin.Trim())}");
+
+        var request = new HttpRequestMessage(HttpMethod.Get, $"{endpoint}?{string.Join("&", query)}");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+
+        var contenido = await response.Content.ReadAsStringAsync(ct);
+        return System.Text.Json.JsonSerializer.Deserialize<BalanceComprobacionResponse>(
+            contenido,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new BalanceComprobacionResponse();
+    }
+
+    public async Task<ReporteCuentaPorCobrarResponse> ObtenerCuentasPorCobrarAsync(
+    int? idCliente,
+    bool soloVencidas,
+    DateTime? fechaCorte,
+    string token,
+    CancellationToken ct = default)
+    {
+        var endpoint = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerReporteCuentaPorCobrar");
+
+        var query = new List<string>
+    {
+        $"SoloVencidas={soloVencidas.ToString().ToLower()}"
+    };
+
+        if (idCliente.HasValue && idCliente.Value > 0)
+            query.Add($"IdCliente={idCliente.Value}");
+
+        if (fechaCorte.HasValue)
+            query.Add($"FechaCorte={fechaCorte.Value:yyyy-MM-dd}");
+
+        var request = new HttpRequestMessage(HttpMethod.Get, $"{endpoint}?{string.Join("&", query)}");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+
+        var contenido = await response.Content.ReadAsStringAsync(ct);
+        return System.Text.Json.JsonSerializer.Deserialize<ReporteCuentaPorCobrarResponse>(
+            contenido,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new ReporteCuentaPorCobrarResponse();
+    }
+
+
+    protected static string ConstruirQueryString(IDictionary<string, string?> parametros)
+    {
+        var partes = parametros
+            .Where(kvp => !string.IsNullOrWhiteSpace(kvp.Value))
+            .Select(kvp => $"{Uri.EscapeDataString(kvp.Key)}={Uri.EscapeDataString(kvp.Value!.Trim())}");
+
+        return string.Join("&", partes);
     }
 
 
@@ -201,6 +280,43 @@ public class ReportesApiService(HttpClient cliente, IConfiguration configuracion
         solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         return await cliente.SendAsync(solicitud, cancelacion);
+    }
+
+
+    public async Task<EstadoResultadosResponse> ObtenerEstadoResultadosAsync(
+    DateTime fechaInicio1,
+    DateTime fechaFin1,
+    DateTime? fechaInicio2,
+    DateTime? fechaFin2,
+    bool incluirSinMovimiento,
+    string token,
+    CancellationToken ct = default)
+    {
+        var endpoint = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerEstadoResultados");
+
+        var query = new List<string>
+    {
+        $"FechaInicio1={fechaInicio1:yyyy-MM-dd}",
+        $"FechaFin1={fechaFin1:yyyy-MM-dd}",
+        $"IncluirSinMovimiento={incluirSinMovimiento.ToString().ToLower()}"
+    };
+
+        if (fechaInicio2.HasValue && fechaFin2.HasValue)
+        {
+            query.Add($"FechaInicio2={fechaInicio2.Value:yyyy-MM-dd}");
+            query.Add($"FechaFin2={fechaFin2.Value:yyyy-MM-dd}");
+        }
+
+        var request = new HttpRequestMessage(HttpMethod.Get, $"{endpoint}?{string.Join("&", query)}");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+
+        var contenido = await response.Content.ReadAsStringAsync(ct);
+        return System.Text.Json.JsonSerializer.Deserialize<EstadoResultadosResponse>(
+            contenido,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new EstadoResultadosResponse();
     }
 
     public static bool EsErrorDeCarga(Exception ex, CancellationToken ct) =>

@@ -1,0 +1,38 @@
+﻿@model string?
+@{
+    var placeholder = string.IsNullOrWhiteSpace(Model)
+        ? "Buscar por nombre, código, factura, asiento o referencia..."
+        : Model;
+}
+
+<div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;">
+    <div class="card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="input-group" style="max-width: 520px;">
+            <span class="input-group-text bg-white border-end-0 text-muted">
+                <i class="bi bi-search"></i>
+            </span>
+            <input type="text"
+                   id="txtBuscarReporte"
+                   class="form-control border-start-0 ps-0"
+                   placeholder="@placeholder"
+                   autocomplete="off" />
+            <button type="button"
+                    id="btnLimpiarBusqueda"
+                    class="btn btn-outline-secondary d-none"
+                    title="Limpiar búsqueda">
+                <i class="bi bi-x-lg"></i> Limpiar
+            </button>
+        </div>
+
+        <span id="contadorResultadosBusqueda" class="badge bg-light text-dark border d-none"></span>
+    </div>
+</div>
+
+<div id="sinResultadosBusqueda"
+     class="alert alert-warning d-none d-flex align-items-center gap-2 shadow-sm mb-3"
+     style="border-radius: 12px;">
+    <i class="bi bi-search fs-5"></i>
+    <span>No se encontraron resultados que coincidan con el término de búsqueda ingresado.</span>
+</div>
+
+<script src="~/js/reportes-busqueda.js" asp-append-version="true"></script>
