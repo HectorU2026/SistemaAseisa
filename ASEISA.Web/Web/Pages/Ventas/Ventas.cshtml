@@ -108,8 +108,20 @@
                                 <td class="text-center">
                                     <span class="badge-venta @badgeClass">@item.Estado</span>
                                 </td>
-                                <td class="text-center text-muted">
-                                    <i class="bi bi-chevron-down chevron-icon"></i>
+                                <td class="text-center" style="width: 100px;">
+                                    <div class="d-flex align-items-center justify-content-center gap-2">
+
+                                        <form method="post" asp-page="/Ventas/Detalle" class="m-0">
+                                            <input type="hidden" name="id" value="@item.IdCotizacion" />
+                                            <button type="submit" class="btn btn-sm btn-light border shadow-sm text-primary"
+                                                    title="Ver Detalle"
+                                                    onclick="event.stopPropagation();">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                        </form>
+
+                                        <i class="bi bi-chevron-down chevron-icon text-muted"></i>
+                                    </div>
                                 </td>
                             </tr>
 
