@@ -1,11 +1,13 @@
 using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Text.Json;
 
 namespace Web.Pages.CuentasPorCobrar
 {
+    [Authorize(Roles = "Administrador,Contador,Auxiliar")]
     public class CuentasPorPagarModel : PageModel
     {
         private readonly IConfiguracion _configuracion;
