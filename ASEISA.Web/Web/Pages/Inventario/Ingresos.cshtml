@@ -1,0 +1,218 @@
+@page
+@model Web.Pages.Inventario.IngresosModel
+
+@{
+    ViewData["Title"] = "Historial de ingresos";
+    var textoTotal = Model.Total == 1 ? "1 registro" : $"{Model.Total} registros";
+    var sinResultados = string.IsNullOrWhiteSpace(Model.MensajeError) && Model.Ingresos.Count == 0;
+    var mensajeVacio = string.IsNullOrWhiteSpace(Model.Busqueda)
+        && Model.IdBodega is null
+        && string.IsNullOrWhiteSpace(Model.TipoOperacion)
+        && string.IsNullOrWhiteSpace(Model.Estado)
+        && Model.FechaEntregaDesde is null
+        && Model.FechaEntregaHasta is null
+        ? "No hay ingresos de productos registrados"
+        : "No hay movimientos que coincidan con la búsqueda";
+}
+
+<link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/inventario-listado.css" asp-append-version="true" />
+
+<div class="contactos-page inventario-listado">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb">
+                <i class="bi bi-clock-history" aria-hidden="true"></i>
+                <a asp-page="/Inventario/IngresoProducto">Ingreso de productos</a>
+                <span>/ Historial</span>
+            </div>
+            <h1>Historial de ingresos</h1>
+            <p>Consulte las recepciones y entregas de su empresa.</p>
+        </div>
+        <a class="btn btn-contacto-outline" asp-page="/Inventario/IngresoProducto">Volver</a>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeError
+        </div>
+    }
+
+    <section class="contactos-panel">
+        <div class="contactos-panel-header">
+            <div>
+                <h2>Movimientos</h2>
+                <p>El borrador no modifica las existencias.</p>
+            </div>
+            @if (string.IsNullOrWhiteSpace(Model.MensajeError))
+            {
+                <span class="contactos-count">@textoTotal</span>
+            }
+        </div>
+
+        <form method="get" class="contactos-filtros inventario-filtros">
+            <div>
+                <label class="form-label" for="busqueda">Producto</label>
+                <input id="busqueda"
+                       class="form-control"
+                       type="text"
+                       name="Busqueda"
+                       value="@Model.Busqueda"
+                       maxlength="150"
+                       placeholder="Código o nombre"
+                       aria-label="Buscar por código o nombre del producto" />
+            </div>
+            <div>
+                <label class="form-label" for="idBodega">Bodega</label>
+                <select id="idBodega" class="form-select" name="IdBodega" aria-label="Bodega">
+                    <option value="" selected="@(Model.IdBodega is null)">Todas las bodegas</option>
+                    @foreach (var bodega in Model.Bodegas)
+                    {
+                        <option value="@bodega.IdBodega" selected="@(Model.IdBodega == bodega.IdBodega)">
+                            @bodega.Codigo - @bodega.Nombre
+                        </option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="tipoOperacion">Tipo</label>
+                <select id="tipoOperacion" class="form-select" name="TipoOperacion" aria-label="Tipo de operación">
+                    <option value="" selected="@(string.IsNullOrWhiteSpace(Model.TipoOperacion))">Todos los tipos</option>
+                    <option value="recepcion" selected="@(Model.TipoOperacion == "recepcion")">Recepción</option>
+                    <option value="entrega" selected="@(Model.TipoOperacion == "entrega")">Entrega</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="estado">Estado</label>
+                <select id="estado" class="form-select" name="Estado" aria-label="Estado del movimiento">
+                    <option value="" selected="@(string.IsNullOrWhiteSpace(Model.Estado))">Todos los estados</option>
+                    <option value="Borrador" selected="@(Model.Estado == "Borrador")">Borrador</option>
+                    <option value="Listo" selected="@(Model.Estado == "Listo")">Listo</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="fechaEntregaDesde">Entrega desde</label>
+                <input id="fechaEntregaDesde"
+                       class="form-control"
+                       type="date"
+                       name="FechaEntregaDesde"
+                       value="@Model.FechaEntregaDesde?.ToString("yyyy-MM-dd")"
+                       aria-label="Fecha de entrega desde" />
+            </div>
+            <div>
+                <label class="form-label" for="fechaEntregaHasta">Entrega hasta</label>
+                <input id="fechaEntregaHasta"
+                       class="form-control"
+                       type="date"
+                       name="FechaEntregaHasta"
+                       value="@Model.FechaEntregaHasta?.ToString("yyyy-MM-dd")"
+                       aria-label="Fecha de entrega hasta" />
+            </div>
+            <input type="hidden" name="Pagina" value="1" />
+            <input type="hidden" name="TamanoPagina" value="@Model.TamanoPagina" />
+            <button type="submit" class="btn btn-contacto-primary">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                Buscar
+            </button>
+            <a asp-page="/Inventario/Ingresos" class="btn btn-contacto-outline">Limpiar</a>
+        </form>
+
+        @if (string.IsNullOrWhiteSpace(Model.MensajeError))
+        {
+            <div class="table-responsive">
+                <table class="table contactos-table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Fecha de entrega</th>
+                            <th scope="col">Producto</th>
+                            <th scope="col">Bodega</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col" class="inventario-numero">Cantidad</th>
+                            <th scope="col">Contacto</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="inventario-acciones">Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (sinResultados)
+                        {
+                            <tr>
+                                <td colspan="8" class="contactos-empty text-center">
+                                    <i class="bi bi-inbox" aria-hidden="true"></i>
+                                    <strong>@mensajeVacio</strong>
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var ingreso in Model.Ingresos)
+                        {
+                            <tr>
+                                <td>@ingreso.FechaEntrega.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <div class="inventario-producto-texto">
+                                        <strong>@ingreso.NombreProducto</strong>
+                                        <span class="inventario-producto-codigo">@ingreso.CodigoProducto</span>
+                                    </div>
+                                </td>
+                                <td>@ingreso.CodigoBodega - @ingreso.NombreBodega</td>
+                                <td>@Model.PresentarTipo(ingreso.TipoOperacion)</td>
+                                <td class="inventario-numero">@Model.PresentarCantidad(ingreso.Cantidad)</td>
+                                <td>@ingreso.NombreContacto</td>
+                                <td>
+                                    <span class="@Model.ClaseEstado(ingreso.Estado)">
+                                        <span class="estado-punto" aria-hidden="true"></span>
+                                        @ingreso.Estado
+                                    </span>
+                                </td>
+                                <td class="inventario-acciones">
+                                    <a class="btn btn-contacto-outline"
+                                       asp-page="/Inventario/IngresoDetalle"
+                                       asp-route-id="@ingreso.IdIngresoProducto">
+                                        Ver detalle
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="contactos-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Página @Model.Pagina de @Model.TotalPaginas</span>
+                <div class="d-flex gap-2">
+                    @if (Model.Pagina > 1)
+                    {
+                        <a class="btn btn-contacto-outline"
+                           asp-page="/Inventario/Ingresos"
+                           asp-route-Busqueda="@Model.Busqueda"
+                           asp-route-IdBodega="@Model.IdBodega"
+                           asp-route-TipoOperacion="@Model.TipoOperacion"
+                           asp-route-Estado="@Model.Estado"
+                           asp-route-FechaEntregaDesde="@Model.FechaEntregaDesde?.ToString("yyyy-MM-dd")"
+                           asp-route-FechaEntregaHasta="@Model.FechaEntregaHasta?.ToString("yyyy-MM-dd")"
+                           asp-route-Pagina="@(Model.Pagina - 1)"
+                           asp-route-TamanoPagina="@Model.TamanoPagina">
+                            Anterior
+                        </a>
+                    }
+                    @if (Model.Pagina < Model.TotalPaginas)
+                    {
+                        <a class="btn btn-contacto-outline"
+                           asp-page="/Inventario/Ingresos"
+                           asp-route-Busqueda="@Model.Busqueda"
+                           asp-route-IdBodega="@Model.IdBodega"
+                           asp-route-TipoOperacion="@Model.TipoOperacion"
+                           asp-route-Estado="@Model.Estado"
+                           asp-route-FechaEntregaDesde="@Model.FechaEntregaDesde?.ToString("yyyy-MM-dd")"
+                           asp-route-FechaEntregaHasta="@Model.FechaEntregaHasta?.ToString("yyyy-MM-dd")"
+                           asp-route-Pagina="@(Model.Pagina + 1)"
+                           asp-route-TamanoPagina="@Model.TamanoPagina">
+                            Siguiente
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </section>
+</div>

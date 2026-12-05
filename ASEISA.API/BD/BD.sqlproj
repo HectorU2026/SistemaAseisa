@@ -144,6 +144,9 @@
     <Build Include="dbo\Stored Procedures\RegistrarInventarioFisico.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerExistencia.sql" />
     <Build Include="dbo\Stored Procedures\RegistrarIngresoProducto.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerIngresosProducto.sql" />
+    <Build Include="dbo\Stored Procedures\ObtenerIngresoProducto.sql" />
+    <Build Include="dbo\Stored Procedures\ConfirmarIngresoProducto.sql" />
     <Build Include="dbo\Stored Procedures\RegistroUsuario.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerNombreEmpresa.sql" />
     <Build Include="dbo\Tables\TERMINO_PAGO.sql" />
