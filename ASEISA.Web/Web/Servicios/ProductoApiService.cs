@@ -156,6 +156,90 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
         string token, InventarioFisicoRegistro inventario, CancellationToken ct) =>
         EnviarEscrituraAsync(token, HttpMethod.Post, "RegistrarInventarioFisico", inventario, ct);
 
+    public async Task<IngresoProductoListadoRespuesta> ObtenerIngresosProductoAsync(
+        string token,
+        string? busqueda,
+        int? idBodega,
+        string? tipoOperacion,
+        string? estado,
+        DateTime? fechaEntregaDesde,
+        DateTime? fechaEntregaHasta,
+        int pagina,
+        int tamanoPagina,
+        CancellationToken ct)
+    {
+        ValidarToken(token);
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerIngresosProducto");
+        var consulta = new List<string>
+        {
+            $"pagina={pagina}",
+            $"tamanoPagina={tamanoPagina}"
+        };
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+            consulta.Add($"busqueda={Uri.EscapeDataString(busqueda.Trim())}");
+
+        if (idBodega is > 0)
+            consulta.Add($"idBodega={idBodega.Value}");
+
+        if (!string.IsNullOrWhiteSpace(tipoOperacion))
+            consulta.Add($"tipoOperacion={Uri.EscapeDataString(tipoOperacion.Trim())}");
+
+        if (!string.IsNullOrWhiteSpace(estado))
+            consulta.Add($"estado={Uri.EscapeDataString(estado.Trim())}");
+
+        if (fechaEntregaDesde.HasValue)
+            consulta.Add($"fechaEntregaDesde={fechaEntregaDesde.Value:yyyy-MM-dd}");
+
+        if (fechaEntregaHasta.HasValue)
+            consulta.Add($"fechaEntregaHasta={fechaEntregaHasta.Value:yyyy-MM-dd}");
+
+        using var solicitud = Crear(HttpMethod.Get, $"{endpoint}?{string.Join("&", consulta)}", token);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorAsync(respuesta, "No se pudo consultar el historial de ingresos.", ct);
+
+        var resultado = await respuesta.Content
+            .ReadFromJsonAsync<IngresoProductoListadoRespuesta>(Json, ct);
+
+        if (resultado == null)
+        {
+            throw new InvalidOperationException(
+                "La API no devolvió el historial de ingresos.");
+        }
+
+        resultado.Items ??= [];
+        return resultado;
+    }
+
+    public async Task<IngresoProductoDetalle> ObtenerIngresoProductoAsync(
+        string token, int idIngresoProducto, CancellationToken ct)
+    {
+        ValidarToken(token);
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerIngresoProducto");
+        using var solicitud = Crear(HttpMethod.Get, $"{endpoint}/{idIngresoProducto}", token);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorAsync(respuesta, "No se pudo consultar el ingreso de producto.", ct);
+
+        var detalle = await respuesta.Content.ReadFromJsonAsync<IngresoProductoDetalle>(Json, ct);
+        if (detalle == null)
+        {
+            throw new InvalidOperationException("La API no devolvió el ingreso de producto.");
+        }
+
+        return detalle;
+    }
+
+    public async Task<string> ConfirmarIngresoProductoAsync(
+        string token, int idIngresoProducto, CancellationToken ct)
+    {
+        ValidarToken(token);
+        var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ConfirmarIngresoProducto");
+        using var solicitud = Crear(HttpMethod.Post, $"{endpoint}/{idIngresoProducto}", token);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        await LanzarSiErrorAsync(respuesta, "No se pudo confirmar el ingreso de producto.", ct);
+        return await LeerTextoAsync(respuesta, ct);
+    }
+
     public Task<string> RegistrarIngresoProductoAsync(
         string token, IngresoProductoRegistro ingreso, CancellationToken ct) =>
         EnviarEscrituraAsync(token, HttpMethod.Post, "RegistrarIngresoProducto", ingreso, ct);
@@ -245,7 +329,7 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
             return;
 
         var texto = await LeerTextoAsync(respuesta, ct);
-        var mensaje = string.IsNullOrWhiteSpace(texto) ? mensajePredeterminado : texto;
+        var mensaje = MensajeDeError(texto, mensajePredeterminado);
 
         if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
             mensaje = "La sesión no está autorizada para esta operación.";
@@ -254,6 +338,59 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
             mensaje = "No tiene permisos para esta operación.";
 
         throw new HttpRequestException(mensaje, null, respuesta.StatusCode);
+    }
+
+    private static string MensajeDeError(string texto, string mensajePredeterminado)
+    {
+        if (string.IsNullOrWhiteSpace(texto))
+            return mensajePredeterminado;
+
+        var recortado = texto.Trim();
+        if (!recortado.StartsWith('{'))
+            return recortado;
+
+        try
+        {
+            using var json = JsonDocument.Parse(recortado);
+            if (json.RootElement.ValueKind != JsonValueKind.Object)
+                return mensajePredeterminado;
+
+            if (PropiedadTexto(json.RootElement, "mensaje", out var mensaje))
+                return mensaje;
+
+            if (PropiedadTexto(json.RootElement, "detail", out var detalle))
+                return detalle;
+        }
+        catch (JsonException)
+        {
+            return mensajePredeterminado;
+        }
+
+        return mensajePredeterminado;
+    }
+
+    private static bool PropiedadTexto(JsonElement objeto, string nombre, out string valor)
+    {
+        foreach (var propiedad in objeto.EnumerateObject())
+        {
+            if (!propiedad.Name.Equals(nombre, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (propiedad.Value.ValueKind == JsonValueKind.String)
+            {
+                var texto = propiedad.Value.GetString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(texto))
+                {
+                    valor = texto;
+                    return true;
+                }
+            }
+
+            break;
+        }
+
+        valor = string.Empty;
+        return false;
     }
 
     private static async Task<string> LeerTextoAsync(

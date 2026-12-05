@@ -36,7 +36,13 @@
             <h1>Ingreso de productos</h1>
             <p>Registre una recepción o una entrega. Borrador no mueve existencias.</p>
         </div>
-        <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+        <div class="inventario-header-acciones">
+            <a class="btn btn-contacto-outline" asp-page="/Inventario/Ingresos">
+                <i class="bi bi-clock-history" aria-hidden="true"></i>
+                Historial de ingresos
+            </a>
+            <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+        </div>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
