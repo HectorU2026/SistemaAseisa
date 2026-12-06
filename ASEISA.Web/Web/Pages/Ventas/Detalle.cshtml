@@ -1,0 +1,121 @@
+﻿@page
+@model Web.Pages.Ventas.DetalleModel
+@{
+    ViewData["Title"] = "Detalle de Cotización";
+}
+
+<link rel="stylesheet" href="~/css/ventas.css" asp-append-version="true" />
+
+<div class="container mt-4 mb-5 ventas-page">
+
+    <div class="ventas-header">
+        <div>
+            <div class="ventas-breadcrumb">
+                <i class="bi bi-file-earmark-text"></i>
+                <span>Ventas / Detalle de Cotización</span>
+            </div>
+            <h1>Cotización @Model.Cotizacion.NumeroCotizacion</h1>
+            <p class="text-muted mb-0">Emitida el @Model.Cotizacion.FechaEmision.ToString("dd/MM/yyyy")</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/Ventas/Ventas" class="btn-venta-outline">
+                <i class="bi bi-arrow-left"></i> Volver al listado
+            </a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.MensajeError))
+    {
+        <div class="alert alert-danger shadow-sm">@Model.MensajeError</div>
+    }
+
+    @if (Model.Cotizacion.IdCotizacion > 0)
+    {
+        <div class="row g-4">
+            <div class="col-md-4">
+                <!-- Tarjeta de Cliente -->
+                <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+                    <div class="card-header bg-white border-bottom-0 pt-4 pb-2">
+                        <h6 class="fw-bold text-muted small text-uppercase mb-0"><i class="bi bi-person-badge me-1"></i> Cliente</h6>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="fw-bold text-dark mb-1">@Model.Cotizacion.Cliente.NombreRazonSocial</h5>
+                        <p class="text-muted small mb-1"><i class="bi bi-card-text me-1"></i> @Model.Cotizacion.Cliente.Identificacion</p>
+                        <p class="text-muted small mb-1"><i class="bi bi-envelope me-1"></i> @Model.Cotizacion.Cliente.Correo</p>
+                        <p class="text-muted small mb-0"><i class="bi bi-telephone me-1"></i> @Model.Cotizacion.Cliente.Telefono</p>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm" style="border-radius: 12px;">
+                    <div class="card-body">
+                        <h6 class="fw-bold text-muted small text-uppercase mb-3">Estado Actual</h6>
+                        @{
+                            string badgeClass = "bg-cotizacion";
+                            if (Model.Cotizacion.NombreEstado == "Cotización Enviada") badgeClass = "bg-enviada";
+                            else if (Model.Cotizacion.NombreEstado == "Orden de Venta") badgeClass = "bg-orden";
+                            else if (Model.Cotizacion.NombreEstado == "Cancelada") badgeClass = "bg-cancelada";
+                        }
+                        <span class="badge-venta @badgeClass fs-6">@Model.Cotizacion.NombreEstado</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA: TABLA DE PRODUCTOS Y TOTALES -->
+            <div class="col-md-8">
+                <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-reporte mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th class="text-center">Cantidad</th>
+                                        <th class="text-end">Precio Unit.</th>
+                                        <th class="text-end">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var det in Model.Cotizacion.Detalles)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold text-dark">@det.NombreProducto</div>
+                                                <small class="text-muted">@det.CodigoProducto</small>
+                                            </td>
+                                            <td class="text-center">@det.Cantidad</td>
+                                            <td class="text-end">@det.PrecioUnitario.ToString("C")</td>
+                                            <td class="text-end fw-bold">@det.Subtotal.ToString("C")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm" style="border-radius: 12px;">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-end gap-4">
+                            <div class="text-end">
+                                <p class="text-muted small mb-1">Subtotal</p>
+                                <h6 class="fw-bold mb-0">@Model.Cotizacion.Subtotal.ToString("C")</h6>
+                            </div>
+                            <div class="text-end">
+                                <p class="text-muted small mb-1">Impuesto</p>
+                                <h6 class="fw-bold mb-0">@Model.Cotizacion.Impuesto.ToString("C")</h6>
+                            </div>
+                            <div class="text-end">
+                                <p class="text-muted small mb-1">Descuento</p>
+                                <h6 class="fw-bold mb-0">@Model.Cotizacion.Descuento.ToString("C")</h6>
+                            </div>
+                            <div class="text-end border-start ps-4">
+                                <p class="text-muted small mb-1">Total</p>
+                                <h4 class="fw-bold mb-0" style="color: #F2382F;">@Model.Cotizacion.Total.ToString("C")</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

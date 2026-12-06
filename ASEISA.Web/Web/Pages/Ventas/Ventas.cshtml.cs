@@ -1,5 +1,6 @@
 using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Security.Claims;
@@ -16,6 +17,7 @@ namespace Web.Pages.Ventas
         public List<CotizacionResponse> items { get; set; } = new();
     }
 
+    [Authorize(Roles = "Administrador,Vendedor")]
     public class VentasModel : PageModel
     {
         private readonly IConfiguracion _configuracion;

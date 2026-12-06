@@ -3,13 +3,15 @@ using ASEISA.Errores;
 using System.Net;
 using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Text.Json;
 
 namespace Web.Pages.Ventas
 {
-    [Authorize,CulturaCotizacion]
+    [Authorize(Roles = "Administrador,Vendedor")]
+    [CulturaCotizacion]
     public class EditarModel : PageModel
     {
         private readonly IConfiguracion _configuracion;

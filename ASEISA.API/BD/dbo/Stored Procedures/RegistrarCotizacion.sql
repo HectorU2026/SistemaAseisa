@@ -1,6 +1,5 @@
 ﻿
-
-CREATE   PROCEDURE [dbo].[RegistrarCotizacion]
+CREATE PROCEDURE [dbo].[RegistrarCotizacion]
     @id_empresa         INT,
     @id_cliente         INT,
     @numero_cotizacion  VARCHAR(50),
@@ -12,16 +11,28 @@ CREATE   PROCEDURE [dbo].[RegistrarCotizacion]
     @impuesto           DECIMAL(18,2),
     @descuento          DECIMAL(18,2),
     @total              DECIMAL(18,2),
-    @id_estado          INT, 
-    @id_usuario         INT, 
-    @detalles_json      NVARCHAR(MAX) 
+    @id_estado          INT = 1,
+    @id_usuario         INT,
+    @detalles_json      NVARCHAR(MAX)
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-    
+
     IF @@TRANCOUNT <> 0
         THROW 51000, 'RegistrarCotizacion debe ejecutarse sin una transaccion externa.', 1;
+
+    -- Asegurar un estado válido (1 = Pendiente) si C# envía 0, NULL o un ID inexistente
+    IF @id_estado IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.ESTADO_COTIZACION WHERE id_estado_cotizacion = @id_estado)
+    BEGIN
+        SELECT TOP 1 @id_estado = id_estado_cotizacion
+        FROM dbo.ESTADO_COTIZACION
+        WHERE nombre_estado = 'Cotización'
+        ORDER BY id_estado_cotizacion ASC;
+
+        IF @id_estado IS NULL
+            SET @id_estado = 1;
+    END
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -42,7 +53,7 @@ BEGIN
 
         DECLARE @nueva_cotizacion_id INT = CAST(SCOPE_IDENTITY() AS INT);
 
-        -- 2. Insertar los detalles des serializando el JSON recibido
+        -- 2. Insertar los detalles deserializando el JSON recibido
         INSERT INTO dbo.DETALLE_COTIZACION
         (
             id_cotizacion, id_producto, cantidad, precio_unitario, 
