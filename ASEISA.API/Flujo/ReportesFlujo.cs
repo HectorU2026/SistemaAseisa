@@ -110,79 +110,522 @@ namespace Flujo
             return await _reportesDA.ObtenerReporteCuentaPorCobrar(idEmpresa, request);
         }
 
-        public async Task<byte[]> ExportarExcelAsync(string tipoReporte, int idEmpresa, Dictionary<string, string> filtros)
+        public async Task<byte[]> ExportarExcelAsync(
+    string tipoReporte,
+    int idEmpresa,
+    Dictionary<string, string> filtros)
         {
             ValidarContextoYPermisosFiltro(idEmpresa);
 
-            string nombreSP;
-            string tituloReporte;
+            var tipo = tipoReporte.ToLowerInvariant();
 
-            switch (tipoReporte.ToLower())
+            // Lista cerrada de filtros permitidos.
+            var permitidos = tipo switch
             {
-                case "flujoefectivo":
-                    nombreSP = "ObtenerFlujoEfectivo";
-                    tituloReporte = "Flujo de Efectivo";
-                    break;
-                case "cuentasporpagar":
-                    nombreSP = "ObtenerReporteCuentasPorPagar";
-                    tituloReporte = "Cuentas por Pagar";
-                    break;
-                case "balancegeneral":
-                    nombreSP = "ObtenerBalanceGeneralDetalle";
-                    tituloReporte = "Balance General";
-                    break;
-                case "libromayor":
-                    nombreSP = "ObtenerLibroMayor";
-                    tituloReporte = "Libro Mayor";
-                    break;
-                case "estadoresultados":
-                    nombreSP = "ObtenerEstadoResultados";
-                    tituloReporte = "Estado de Resultados";
-                    break;
-                case "balancecomprobacion":
-                    nombreSP = "ObtenerBalanceComprobacion";
-                    tituloReporte = "Balance de Comprobación";
-                    break;
-                case "cuentasporcobrar":
-                    nombreSP = "ObtenerReporteCuentasPorCobrar";
-                    tituloReporte = "Cuentas por Cobrar";
-                    break;
-                default:
-                    throw new ValidationException("El tipo de reporte no es válido.");
-            }
-
-            var parametros = new Dictionary<string, object>
-            {
-                { "id_empresa", idEmpresa }
+                "libromayor" => new[]
+                {
+            "id_cuenta_contable", "fecha_inicio", "fecha_fin",
+            "ordenar_por", "ascendente"
+        },
+                "cuentasporpagar" => new[]
+                {
+            "id_proveedor", "solo_vencidas", "fecha_corte",
+            "ordenar_por", "ascendente"
+        },
+                "flujoefectivo" => new[]
+                {
+            "fecha_inicio", "fecha_fin", "incluir_pendientes",
+            "ordenar_por", "ascendente"
+        },
+                "balancegeneral" => new[]
+                {
+            "fecha_corte_1", "fecha_corte_2", "incluir_sin_mov"
+        },
+                "estadoresultados" => new[]
+                {
+            "fecha_inicio_1", "fecha_fin_1",
+            "fecha_inicio_2", "fecha_fin_2",
+            "incluir_sin_mov"
+        },
+                "balancecomprobacion" => new[]
+                {
+            "fecha_inicio", "fecha_fin",
+            "codigo_cuenta_inicio", "codigo_cuenta_fin",
+            "incluir_sin_mov"
+        },
+                "cuentasporcobrar" => new[]
+                {
+            "id_cliente", "solo_vencidas", "fecha_corte"
+        },
+                _ => throw new ValidationException(
+                    "El tipo de reporte no es válido.")
             };
 
-            foreach (var filtro in filtros)
-            {
-                if (filtro.Key.Equals("reporte", StringComparison.OrdinalIgnoreCase))
-                    continue;
+            var f = new Dictionary<string, string>(
+                filtros, StringComparer.OrdinalIgnoreCase);
 
-                parametros[filtro.Key] = ConvertirValor(filtro.Value);
+            f.Remove("reporte");
+
+            if (f.Keys.Any(k =>
+                !permitidos.Contains(k, StringComparer.OrdinalIgnoreCase)))
+            {
+                throw new ValidationException(
+                    "Los filtros del reporte no son válidos.");
             }
 
-            if (tipoReporte.ToLower() == "cuentasporpagar" && !parametros.ContainsKey("fecha_corte"))
+            // Funciones auxiliares para validar los filtros.
+
+            DateTime? Fecha(string clave, bool requerida = false)
             {
-                parametros["fecha_corte"] = DateTime.Today;
+                if (!f.TryGetValue(clave, out var valor) ||
+                    string.IsNullOrWhiteSpace(valor))
+                {
+                    if (requerida)
+                        throw new ValidationException(
+                            "Indique las fechas requeridas del reporte.");
+
+                    return null;
+                }
+
+                if (!DateTime.TryParseExact(
+                    valor,
+                    "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,
+                    out var fecha))
+                {
+                    throw new ValidationException(
+                        "Indique una fecha válida con formato año-mes-día.");
+                }
+
+                return fecha;
             }
-            if (tipoReporte.ToLower() == "cuentasporcobrar" && !parametros.ContainsKey("fecha_corte"))
+
+            int? Id(string clave)
             {
-                parametros["fecha_corte"] = DateTime.Today;
+                if (!f.TryGetValue(clave, out var valor) ||
+                    string.IsNullOrWhiteSpace(valor))
+                    return null;
+
+                if (!int.TryParse(valor, out var id) || id <= 0)
+                    throw new ValidationException(
+                        "Seleccione un registro válido para el reporte.");
+
+                return id;
             }
 
-            var datos = await _reportesDA.EjecutarSP(nombreSP, parametros);
+            bool Bandera(string clave, bool defecto = false)
+            {
+                if (!f.TryGetValue(clave, out var valor))
+                    return defecto;
 
-            if (datos == null || datos.Count == 0)
-                throw new ValidationException("No existen datos para exportar con los filtros seleccionados.");
+                if (!bool.TryParse(valor, out var resultado))
+                    throw new ValidationException(
+                        "Revise las opciones del reporte.");
 
-            string nombreEmpresa = "ASEISA";
-            byte[] excelBytes = ExcelHelper.GenerarExcelGenerico(datos, tituloReporte, nombreEmpresa);
+                return resultado;
+            }
 
-            return excelBytes;
+            string? Texto(string clave)
+            {
+                return f.TryGetValue(clave, out var valor)
+                    ? Limpiar(valor)
+                    : null;
+            }
+
+            List<T> Ordenar<T>(
+                IEnumerable<T> datos, params string[] campos)
+            {
+                if (!f.TryGetValue("ordenar_por", out var campo) ||
+                    string.IsNullOrWhiteSpace(campo))
+                    return datos.ToList();
+
+                if (!campos.Contains(campo, StringComparer.Ordinal))
+                    throw new ValidationException(
+                        "Seleccione un orden válido para el reporte.");
+
+                var propiedad = typeof(T).GetProperty(campo)!;
+
+                return (Bandera("ascendente", true)
+                    ? datos.OrderBy(x => propiedad.GetValue(x))
+                    : datos.OrderByDescending(x => propiedad.GetValue(x)))
+                    .ToList();
+            }
+
+            List<Dictionary<string, object>> filas;
+            List<Dictionary<string, object>> resumen;
+            string titulo;
+
+            switch (tipo)
+            {
+                // 1. LIBRO MAYOR
+                case "libromayor":
+                    {
+                        var r = await ObtenerLibroMayor(idEmpresa, new()
+                        {
+                            IdCuentaContable = Id("id_cuenta_contable")
+                                ?? throw new ValidationException(
+                                    "Seleccione una cuenta contable."),
+                            FechaInicio = Fecha("fecha_inicio", true)!.Value,
+                            FechaFin = Fecha("fecha_fin", true)!.Value
+                        });
+
+                        filas = Ordenar(
+                            r.Movimientos,
+                            "Fecha", "Referencia", "Debito",
+                            "Credito", "SaldoAcumulado")
+                            .Select(x => Fila(
+                                ("Fecha", x.Fecha),
+                                ("Referencia", x.Referencia),
+                                ("Descripción", x.Descripcion),
+                                ("Débito", x.Debito),
+                                ("Crédito", x.Credito),
+                                ("Saldo acumulado", x.SaldoAcumulado)))
+                            .ToList();
+
+                        resumen =
+                        [
+                            Fila(("Concepto", "Cuenta"),
+                    ("Valor", r.Cuenta.CodigoCuenta +
+                    " — " + r.Cuenta.NombreCuenta)),
+                Fila(("Concepto", "Naturaleza"),
+                    ("Valor", r.Cuenta.Naturaleza)),
+                Fila(("Concepto", "Saldo inicial"),
+                    ("Valor", r.Cuenta.SaldoInicial)),
+                Fila(("Concepto", "Débitos"),
+                    ("Valor", r.Cuenta.TotalDebito)),
+                Fila(("Concepto", "Créditos"),
+                    ("Valor", r.Cuenta.TotalCredito)),
+                Fila(("Concepto", "Saldo final"),
+                    ("Valor", r.Cuenta.SaldoFinal))
+                        ];
+
+                        titulo = "Libro Mayor";
+                        break;
+                    }
+
+                // 2. CUENTAS POR PAGAR
+                case "cuentasporpagar":
+                    {
+                        var r = await ObtenerReporteCuentaPorPagar(
+                            idEmpresa, new()
+                            {
+                                IdProveedor = Id("id_proveedor"),
+                                SoloVencidas = Bandera("solo_vencidas"),
+                                FechaCorte = Fecha("fecha_corte")
+                                    ?? DateTime.Today
+                            });
+
+                        var grupos = r.Proveedores.Select(p => new
+                        {
+                            p.NombreProveedor,
+                            Facturas = Ordenar(
+                                p.Facturas,
+                                "FechaVencimiento",
+                                "MontoTotal",
+                                "SaldoPendiente")
+                        }).ToList();
+
+                        if (f.TryGetValue("ordenar_por", out var campo) &&
+                            !string.IsNullOrWhiteSpace(campo))
+                        {
+                            if (!new[] {
+                    "FechaVencimiento",
+                    "MontoTotal",
+                    "SaldoPendiente"
+                }.Contains(campo, StringComparer.Ordinal))
+                            {
+                                throw new ValidationException(
+                                    "Seleccione un orden válido para el reporte.");
+                            }
+
+                            var propiedad =
+                                typeof(ReporteCuentaPorPagarDetalle)
+                                .GetProperty(campo)!;
+
+                            grupos = (Bandera("ascendente", true)
+                                ? grupos.OrderBy(g => g.Facturas.Count > 0
+                                    ? propiedad.GetValue(g.Facturas[0])
+                                    : null)
+                                : grupos.OrderByDescending(g =>
+                                    g.Facturas.Count > 0
+                                    ? propiedad.GetValue(g.Facturas[0])
+                                    : null)).ToList();
+                        }
+
+                        filas = grupos.SelectMany(p =>
+                            p.Facturas.Select(x => Fila(
+                                ("Proveedor", p.NombreProveedor),
+                                ("Factura", x.NumeroFacturaCompra),
+                                ("Vencimiento", x.FechaVencimiento),
+                                ("Monto total", x.MontoTotal),
+                                ("Pagado", x.PagosAplicados),
+                                ("Saldo pendiente", x.SaldoPendiente),
+                                ("Estado", x.EstadoVencimiento))))
+                            .ToList();
+
+                        resumen =
+                        [
+                            Fila(("Concepto", "Fecha de corte"),
+                    ("Valor", r.Resumen.FechaCorte)),
+                Fila(("Concepto", "Total por pagar"),
+                    ("Valor", r.Resumen.TotalPorPagar)),
+                Fila(("Concepto", "Vencido"),
+                    ("Valor", r.Resumen.TotalVencido)),
+                Fila(("Concepto", "Por vencer"),
+                    ("Valor", r.Resumen.TotalPorVencer))
+                        ];
+
+                        titulo = "Cuentas por Pagar";
+                        break;
+                    }
+
+                // 3. FLUJO DE EFECTIVO
+                case "flujoefectivo":
+                    {
+                        var r = await ObtenerFlujoEfectivo(
+                            idEmpresa, new()
+                            {
+                                FechaInicio = Fecha("fecha_inicio", true)!.Value,
+                                FechaFin = Fecha("fecha_fin", true)!.Value,
+                                IncluirPendientes =
+                                    Bandera("incluir_pendientes", true)
+                            });
+
+                        filas = Ordenar(
+                            r.Categorias,
+                            "Categoria", "Entradas", "Salidas", "FlujoNeto")
+                            .Select(x => Fila(
+                                ("Categoría", x.Categoria),
+                                ("Entradas", x.Entradas),
+                                ("Salidas", x.Salidas),
+                                ("Flujo neto", x.FlujoNeto)))
+                            .ToList();
+
+                        resumen =
+                        [
+                            Fila(("Concepto", "Moneda"),
+                    ("Valor", r.Resumen.Moneda)),
+                Fila(("Concepto", "Saldo inicial"),
+                    ("Valor", r.Resumen.SaldoInicial)),
+                Fila(("Concepto", "Variación neta"),
+                    ("Valor", r.Resumen.VariacionNeta)),
+                Fila(("Concepto", "Saldo final"),
+                    ("Valor", r.Resumen.SaldoFinal))
+                        ];
+
+                        titulo = "Flujo de Efectivo";
+                        break;
+                    }
+
+                // 4. BALANCE GENERAL
+                case "balancegeneral":
+                    {
+                        var r = await ObtenerBalanceGeneral(
+                            idEmpresa, new()
+                            {
+                                FechaCorte1 = Fecha("fecha_corte_1", true)!.Value,
+                                FechaCorte2 = Fecha("fecha_corte_2"),
+                                IncluirSinMovimiento = Bandera("incluir_sin_mov")
+                            });
+
+                        filas = r.Detalle.Select(x => Fila(
+                            ("Código", x.CodigoCuenta),
+                            ("Cuenta", x.NombreCuenta),
+                            ("Clasificación", x.Clasificacion),
+                            ("Saldo actual", x.SaldoActual),
+                            ("Saldo anterior", x.SaldoAnterior),
+                            ("Variación", x.Variacion)))
+                            .ToList();
+
+                        resumen = r.Totales.Select(x => Fila(
+                            ("Clasificación", x.Clasificacion),
+                            ("Saldo actual", x.SaldoActual),
+                            ("Saldo anterior", x.SaldoAnterior),
+                            ("Variación", x.Variacion),
+                            ("Provisional", x.EsProvisional ? "Sí" : "No")))
+                            .ToList();
+
+                        titulo = "Balance General";
+                        break;
+                    }
+
+                // 5. ESTADO DE RESULTADOS
+                case "estadoresultados":
+                    {
+                        var r = await ObtenerEstadoResultados(
+                            idEmpresa, new()
+                            {
+                                FechaInicio1 = Fecha("fecha_inicio_1", true)!.Value,
+                                FechaFin1 = Fecha("fecha_fin_1", true)!.Value,
+                                FechaInicio2 = Fecha("fecha_inicio_2"),
+                                FechaFin2 = Fecha("fecha_fin_2"),
+                                IncluirSinMovimiento = Bandera("incluir_sin_mov")
+                            });
+
+                        bool comparativo = r.Resumen.EsComparativo;
+
+                        filas = r.Detalle.Select(x =>
+                        {
+                            var fila = Fila(
+                                ("Código", x.CodigoCuenta),
+                                ("Cuenta", x.NombreCuenta),
+                                ("Clasificación", x.Clasificacion),
+                                ("Monto actual", x.MontoActual));
+
+                            if (comparativo)
+                            {
+                                fila["Monto anterior"] = x.MontoAnterior;
+                                fila["Variación"] = x.Variacion;
+                                fila["Variación (%)"] = x.PorcentajeVariacion;
+                            }
+
+                            return fila;
+                        }).ToList();
+
+                        resumen =
+                        [
+                            Fila(("Concepto", "Ingresos actuales"),
+                    ("Valor", r.Resumen.TotalIngresosActual)),
+                Fila(("Concepto", "Costos actuales"),
+                    ("Valor", r.Resumen.TotalCostosActual)),
+                Fila(("Concepto", "Gastos actuales"),
+                    ("Valor", r.Resumen.TotalGastosActual)),
+                Fila(("Concepto", "Resultado neto actual"),
+                    ("Valor", r.Resumen.ResultadoNetoActual)),
+                Fila(("Concepto", "Tipo de resultado actual"),
+                    ("Valor", r.Resumen.TipoResultadoActual))
+                        ];
+
+                        if (comparativo)
+                        {
+                            resumen.AddRange(
+                            [
+                                Fila(("Concepto", "Ingresos anteriores"),
+                        ("Valor", r.Resumen.TotalIngresosAnterior)),
+                    Fila(("Concepto", "Costos anteriores"),
+                        ("Valor", r.Resumen.TotalCostosAnterior)),
+                    Fila(("Concepto", "Gastos anteriores"),
+                        ("Valor", r.Resumen.TotalGastosAnterior)),
+                    Fila(("Concepto", "Resultado neto anterior"),
+                        ("Valor", r.Resumen.ResultadoNetoAnterior)),
+                    Fila(("Concepto", "Tipo de resultado anterior"),
+                        ("Valor", r.Resumen.TipoResultadoAnterior)),
+                    Fila(("Concepto", "Variación neta"),
+                        ("Valor", r.Resumen.VariacionNeta)),
+                    Fila(("Concepto", "Variación neta (%)"),
+                        ("Valor", r.Resumen.PorcentajeVariacionNeta))
+                            ]);
+                        }
+
+                        titulo = "Estado de Resultados";
+                        break;
+                    }
+
+                // 6. BALANCE DE COMPROBACIÓN
+                case "balancecomprobacion":
+                    {
+                        var r = await ObtenerBalanceComprobacion(
+                            idEmpresa, new()
+                            {
+                                FechaInicio = Fecha("fecha_inicio", true)!.Value,
+                                FechaFin = Fecha("fecha_fin", true)!.Value,
+                                CodigoCuentaInicio = Texto("codigo_cuenta_inicio"),
+                                CodigoCuentaFin = Texto("codigo_cuenta_fin"),
+                                IncluirSinMovimiento = Bandera("incluir_sin_mov")
+                            });
+
+                        filas = r.Detalle.Select(x => Fila(
+                            ("Código", x.CodigoCuenta),
+                            ("Cuenta", x.NombreCuenta),
+                            ("Tipo de cuenta", x.TipoCuenta),
+                            ("Naturaleza", x.Naturaleza),
+                            ("Nivel", x.Nivel),
+                            ("Saldo inicial", x.SaldoInicial),
+                            ("Débitos", x.Debitos),
+                            ("Créditos", x.Creditos),
+                            ("Saldo final", x.SaldoFinal)))
+                            .ToList();
+
+                        resumen =
+                        [
+                            Fila(("Concepto", "Saldo inicial"),
+                    ("Valor", r.Resumen.TotalSaldoInicial)),
+                Fila(("Concepto", "Total débitos"),
+                    ("Valor", r.Resumen.TotalDebitos)),
+                Fila(("Concepto", "Total créditos"),
+                    ("Valor", r.Resumen.TotalCreditos)),
+                Fila(("Concepto", "Saldo final"),
+                    ("Valor", r.Resumen.TotalSaldoFinal)),
+                Fila(("Concepto", "Diferencia"),
+                    ("Valor", r.Resumen.Diferencia)),
+                Fila(("Concepto", "Balance cuadrado"),
+                    ("Valor", r.Resumen.EstaCuadrado ? "Sí" : "No"))
+                        ];
+
+                        titulo = "Balance de Comprobación";
+                        break;
+                    }
+
+                // 7. CUENTAS POR COBRAR
+                case "cuentasporcobrar":
+                    {
+                        var r = await ObtenerReporteCuentaPorCobrar(
+                            idEmpresa, new()
+                            {
+                                IdCliente = Id("id_cliente"),
+                                SoloVencidas = Bandera("solo_vencidas"),
+                                FechaCorte = Fecha("fecha_corte")
+                                    ?? DateTime.Today
+                            });
+
+                        filas = r.Clientes
+                            .OrderBy(c => c.NombreCliente)
+                            .SelectMany(c => c.Facturas.Select(x => Fila(
+                                ("Cliente", c.NombreCliente),
+                                ("Factura", x.NumeroFactura),
+                                ("Emisión", x.FechaEmision),
+                                ("Vencimiento", x.FechaVencimiento),
+                                ("Monto original", x.MontoOriginal),
+                                ("Monto pagado", x.MontoPagado),
+                                ("Saldo pendiente", x.SaldoPendiente),
+                                ("Estado", x.EstadoVencimiento),
+                                ("Días de atraso", x.DiasAtraso),
+                                ("Porcentaje pagado (%)", x.PorcentajePagado))))
+                            .ToList();
+
+                        resumen =
+                        [
+                            Fila(("Concepto", "Fecha de corte"),
+                    ("Valor", r.Resumen.FechaCorte)),
+                Fila(("Concepto", "Total por cobrar"),
+                    ("Valor", r.Resumen.TotalPorCobrar)),
+                Fila(("Concepto", "Total vencido"),
+                    ("Valor", r.Resumen.TotalVencido)),
+                Fila(("Concepto", "Total vigente"),
+                    ("Valor", r.Resumen.TotalVigente)),
+                Fila(("Concepto", "Cantidad de facturas"),
+                    ("Valor", r.Resumen.CantidadFacturas))
+                        ];
+
+                        titulo = "Cuentas por Cobrar";
+                        break;
+                    }
+
+                default:
+                    throw new ValidationException(
+                        "El tipo de reporte no es válido.");
+            }
+
+            if (filas.Count == 0)
+                throw new ValidationException(
+                    "No existen datos para exportar con los filtros seleccionados.");
+
+            return ExcelHelper.GenerarExcelContable(
+                filas, resumen, f, titulo);
         }
+
+        private static Dictionary<string,object> Fila(params (string Nombre,object? Valor)[] campos)=>campos.ToDictionary(x=>x.Nombre,x=>x.Valor??"");
 
         public async Task<List<DiccionarioVista>> ObtenerDiccionarioAsync()
         {

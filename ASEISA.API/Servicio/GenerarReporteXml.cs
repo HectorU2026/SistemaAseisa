@@ -165,6 +165,23 @@ namespace Flujo.Helpers
             return stream.ToArray();
         }
 
+        // Reutiliza los formatos existentes, incluyendo números decimales como celdas numéricas.
+        public static byte[] GenerarExcelContable(List<Dictionary<string,object>> filas,
+            List<Dictionary<string,object>> resumen,Dictionary<string,string> filtros,string titulo)
+        {
+            using var libro=new XLWorkbook(new MemoryStream(GenerarExcelGenerico(filas,titulo,"ASEISA · importes en moneda base")));
+            if(resumen.Count>0){
+                using var totales=new XLWorkbook(new MemoryStream(GenerarExcelGenerico(resumen,"Resumen — "+titulo,"ASEISA")));
+                totales.Worksheet(1).CopyTo(libro,"Resumen");
+            }
+            var valores=filtros.Select(x=>new Dictionary<string,object>{{"Filtro",x.Key},{"Valor",x.Value}}).ToList();
+            if(valores.Count>0){
+                using var opciones=new XLWorkbook(new MemoryStream(GenerarExcelGenerico(valores,"Filtros aplicados","ASEISA")));
+                opciones.Worksheet(1).CopyTo(libro,"Filtros");
+            }
+            using var salida=new MemoryStream();libro.SaveAs(salida);return salida.ToArray();
+        }
+
         // "MontoTotal" -> "Monto Total", "numero_factura" -> "Numero factura"
         private static string SepararPalabras(string nombre)
         {

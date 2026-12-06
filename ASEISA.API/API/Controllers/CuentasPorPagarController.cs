@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 ﻿using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Flujo;
@@ -9,6 +11,7 @@ namespace API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles="Administrador,Contador,Auxiliar")]
     public class CuentasPorPagarController : Controller
     {
         private readonly ICuentasPorPagarFlujo _cuentasPorPagarFlujo;
@@ -36,20 +39,21 @@ namespace API.Controllers
         }
 
         [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [HttpGet("estados")]
+        public async Task<ActionResult<IEnumerable<EstadoCuentaPorPagar>>> Estados()
+        {
+            if(User.IsInRole("Superadministrador")||!int.TryParse(User.FindFirstValue("Empresa"),out var empresa)||empresa<=0||!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||actor<=0)return Forbid();
+            return Ok(await _cuentasPorPagarFlujo.ObtenerEstados());
+        }
+
         [HttpGet("ObtenerCuentasPorPagar")]
         public async Task<ActionResult<IEnumerable<CuentaPorPagar>>> ObtenerCuentasPorPagar(
             string? busqueda = null,
             int? idEstado = null,
             DateTime? fechaVencimiento = null)
         {
-            var contexto = await ObtenerContextoUsuario();
-            if (contexto == null) return Unauthorized("No se pudo identificar al usuario.");
-
-            var (idEmpresa, _) = contexto.Value;
-
-            var resultado = await _cuentasPorPagarFlujo.ObtenerCuentasPorPagar(
-                idEmpresa, busqueda, idEstado, fechaVencimiento);
-
+            if(User.IsInRole("Superadministrador")||!int.TryParse(User.FindFirstValue("Empresa"),out var empresa)||empresa<=0||!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||actor<=0)return Forbid();
+            var resultado = await _cuentasPorPagarFlujo.ObtenerCuentasPorPagar(empresa,busqueda,idEstado,fechaVencimiento);
             return Ok(resultado);
         }
     }

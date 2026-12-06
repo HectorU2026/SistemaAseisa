@@ -29,7 +29,7 @@ namespace Flujo
         {
             ValidarId(idEmpresa, nameof(idEmpresa));
             ValidarId(idUsuario, nameof(idUsuario));
-            var datos = NormalizarYValidar(cotizacion);
+            var datos = NormalizarYValidar(cotizacion,validarEstado:false);
             return await _cotizacionDA.RegistrarCotizacion(idEmpresa, idUsuario, datos);
         }
 
@@ -262,9 +262,10 @@ namespace Flujo
             }
         }
 
-        private static CotizacionRequest NormalizarYValidar(CotizacionRequest cotizacion)
+        private static CotizacionRequest NormalizarYValidar(CotizacionRequest cotizacion,bool validarEstado=true)
         {
             ArgumentNullException.ThrowIfNull(cotizacion);
+            ImportesCotizacion.Calcular(cotizacion);
 
             if (cotizacion.Detalles == null || cotizacion.Detalles.Count == 0)
                 throw new ValidationException("La cotización debe tener al menos un detalle.");
@@ -273,7 +274,7 @@ namespace Flujo
                 throw new ValidationException("La cotización no puede tener más de 500 líneas de detalle.");
 
             ValidarId(cotizacion.IdCliente, "IdCliente");
-            ValidarId(cotizacion.IdEstado, "IdEstado");
+            if(validarEstado)ValidarId(cotizacion.IdEstado, "IdEstado");
 
             if (cotizacion.FechaEmision == DateTime.MinValue)
                 throw new ValidationException("La fecha de emisión es obligatoria.");

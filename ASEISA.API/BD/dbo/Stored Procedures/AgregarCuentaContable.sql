@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE [dbo].[AgregarCuentaContable]
+CREATE   PROCEDURE [dbo].[AgregarCuentaContable]
     @idEmpresa INT,
     @idUsuario INT,
     @idCuentaPrincipal INT,
@@ -13,6 +13,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=0;
 
     SET @codigo = NULLIF(TRIM(@codigo), '');
     SET @nombre = NULLIF(TRIM(@nombre), '');
@@ -21,7 +22,7 @@ BEGIN
        OR @conciliacionPagos IS NULL OR @idEstado IS NULL
         THROW 51401, 'Escriba todos los datos requeridos.', 1;
 
-    IF @idEstado NOT IN (1, 2)
+    IF @idEstado NOT IN (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado IN ('Activo','Inactivo'))
         THROW 51402, 'Seleccione un estado válido.', 1;
 
     BEGIN TRY
@@ -41,7 +42,7 @@ BEGIN
         FROM dbo.CUENTA_CONTABLE WITH (HOLDLOCK)
         WHERE id_cuenta_contable = @idCuentaPrincipal
           AND id_empresa = @idEmpresa
-          AND id_estado = 1;
+          AND id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo');
 
         IF @nivel IS NULL
             THROW 51403, 'Seleccione una cuenta principal activa de su empresa.', 1;

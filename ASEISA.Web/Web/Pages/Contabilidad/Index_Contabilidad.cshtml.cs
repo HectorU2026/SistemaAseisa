@@ -22,9 +22,9 @@ public class Index_ContabilidadModel(CuentaContableApiService servicio) : PageMo
         try
         {
             var cuentas = await servicio.ObtenerAsync(token, ct);
-            var activas = cuentas.Where(c => c.IdEstado == 1).ToList();
+            var activas = cuentas.Where(c => c.Estado == "Activo").ToList();
             Activas = activas.Count;
-            Inactivas = cuentas.Count(c => c.IdEstado == 2);
+            Inactivas = cuentas.Count(c => c.Estado == "Inactivo");
             Raices = activas.Count(c => c.IdCuentaPrincipal is null);
             PorTipo = activas.GroupBy(c => string.IsNullOrWhiteSpace(c.TipoCuenta) ? "Sin tipo" : c.TipoCuenta)
                 .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)

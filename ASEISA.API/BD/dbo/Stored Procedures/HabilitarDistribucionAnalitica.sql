@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.HabilitarDistribucionAnalitica
+CREATE   PROCEDURE dbo.HabilitarDistribucionAnalitica
     @idEmpresa INT,
     @idUsuario INT,
     @idDistribucion INT
@@ -6,6 +6,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=1;
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -22,7 +23,7 @@ BEGIN
         IF @estado IS NULL
             THROW 51301, 'La distribución analítica no existe.', 1;
 
-        IF @estado <> 2
+        IF @estado <> (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Inactivo')
             THROW 51306, 'Solo se pueden habilitar distribuciones inactivas.', 1;
 
         SELECT @anterior = (
@@ -34,7 +35,7 @@ BEGIN
         );
 
         UPDATE dbo.DISTRIBUCION_ANALITICA
-        SET id_estado = 1,
+        SET id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo'),
             fecha_modificacion = SYSDATETIME()
         WHERE id_empresa = @idEmpresa
           AND id_distribucion_analitica = @idDistribucion;

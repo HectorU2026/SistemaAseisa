@@ -6,6 +6,7 @@ using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Data;
 
 namespace DA
 {
@@ -19,6 +20,8 @@ namespace DA
             _repositorioDapper = repositorioDapper;
             _sqlConnection = _repositorioDapper.ObtenerRepositorio();
         }
+        public Task<IEnumerable<EstadoCuentaPorPagar>> ObtenerEstados() => _sqlConnection.QueryAsync<EstadoCuentaPorPagar>("dbo.ObtenerEstadosCuentasPorPagar",commandType:CommandType.StoredProcedure);
+
         public async Task<IEnumerable<CuentaPorPagar>> ObtenerCuentasPorPagar()
         {
             var sql = @"ObtenerCuentasPorPagas";
@@ -37,7 +40,7 @@ namespace DA
                     busqueda = string.IsNullOrWhiteSpace(busqueda) ? null : busqueda,
                     id_estado = idEstado,
                     fecha_vencimiento = fechaVencimiento
-                });
+                },commandType:CommandType.StoredProcedure);
 
             return resultado;
         }

@@ -52,6 +52,7 @@ namespace API.Controllers
                 var result = await _cotizacionFlujo.RegistrarCotizacionFlujo(idEmpresa, idUsuario, cotizacion);
                 return Ok(result);
             }
+            catch(CatalogoCotizacionException){return StatusCode(503,new{codigo="CATALOGO_COTIZACION_NO_CONFIGURADO"});}
             catch (ValidationException ex)
             {
                 return BadRequest(ex.Message);

@@ -27,6 +27,8 @@ public class IngresoProductoModel(ProductoApiService servicio) : PageModel
     [BindProperty(SupportsGet = true)]
     public int IdBodega { get; set; }
 
+    [BindProperty(SupportsGet=true)]public int? IdOrdenCompra {get;set;}
+    [BindProperty]public Guid ClaveOperacion {get;set;}
     [BindProperty]
     public int IdContacto { get; set; }
 
@@ -107,6 +109,7 @@ public class IngresoProductoModel(ProductoApiService servicio) : PageModel
         if (string.IsNullOrWhiteSpace(Estado))
             Estado = "Borrador";
 
+        if(IdOrdenCompra.HasValue){ClaveOperacion=Guid.NewGuid();TipoOperacion="recepcion";Estado="Listo";}
         var identidad = Identidad();
         if (identidad.Resultado != null)
             return identidad.Resultado;
@@ -137,6 +140,7 @@ public class IngresoProductoModel(ProductoApiService servicio) : PageModel
             return Page();
         }
 
+        if(IdOrdenCompra.HasValue&&ClaveOperacion==Guid.Empty){MensajeError="Vuelva a abrir la recepción desde la compra antes de registrarla.";return Page();}
         var listo = string.Equals(Estado, "Listo", StringComparison.Ordinal);
         if (listo && (!RevisionCoincide() || !Confirmar))
             return await PrepararConfirmacionAsync(identidad.Token, identidad.IdEmpresa, cantidad, ct);
@@ -153,6 +157,8 @@ public class IngresoProductoModel(ProductoApiService servicio) : PageModel
                 identidad.Token,
                 new IngresoProductoRegistro
                 {
+                    IdOrdenCompra=IdOrdenCompra,
+                    ClaveOperacion=IdOrdenCompra.HasValue?ClaveOperacion:null,
                     IdEmpresa = identidad.IdEmpresa,
                     IdUsuario = identidad.IdUsuario,
                     IdProducto = IdProducto,
@@ -171,7 +177,7 @@ public class IngresoProductoModel(ProductoApiService servicio) : PageModel
             TempData["MensajeExito"] = string.IsNullOrWhiteSpace(mensaje)
                 ? "Ingreso de producto registrado con éxito"
                 : mensaje;
-            return RedirectToPage("/Inventario/Listado");
+            return IdOrdenCompra.HasValue?RedirectToPage("/Compras/Detalle",new{Id=IdOrdenCompra.Value}):RedirectToPage("/Inventario/Listado");
         }
         catch (UnauthorizedAccessException)
         {
@@ -204,9 +210,10 @@ public class IngresoProductoModel(ProductoApiService servicio) : PageModel
     {
         try
         {
-            var existencia = await servicio.ObtenerExistenciaAsync(token, idEmpresa, IdProducto, IdBodega, ct);
-            ExistenciaEstado = "encontrada";
-            DisponibleTexto = CantidadInventario.Texto(existencia.CantidadDisponible);
+            var existencia = await servicio.ConsultarExistenciaAsync(
+                token, idEmpresa, IdProducto, IdBodega, ct, permitirSinExistencia: true);
+            ExistenciaEstado = existencia is null ? "inexistente" : "encontrada";
+            DisponibleTexto = existencia is null ? null : CantidadInventario.Texto(existencia.CantidadDisponible);
         }
         catch (UnauthorizedAccessException)
         {
@@ -219,11 +226,6 @@ public class IngresoProductoModel(ProductoApiService servicio) : PageModel
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
         {
             return Forbid();
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            ExistenciaEstado = "inexistente";
-            DisponibleTexto = null;
         }
         catch (HttpRequestException ex)
         {

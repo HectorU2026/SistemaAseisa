@@ -7,6 +7,7 @@ namespace Abstracciones.Interfaces.DA
 {
     public interface IProductoDA
     {
+        Task<IReadOnlyList<ImpuestoContable>> ObtenerImpuestosProducto(int empresa);
         Task<int> RegistrarProducto(Producto producto, int idEmpresa);
         Task<int> EditarProducto(Producto producto, int idEmpresa);
         Task<int> InhabilitarProducto(int idProducto, int idEmpresa);

@@ -210,11 +210,11 @@
                        value="${item ? item.precioUnitario : 0}" oninput="recalcularTotales()" required />
             </td>
             <td>
-                <input type="number" step="0.01" min="0" max="100" class="form-control input-panel campo-descuento"
+                <input type="number" step="0.0001" min="0" max="100" class="form-control input-panel campo-descuento"
                        value="${item ? item.porcentajeDescuento : 0}" oninput="recalcularTotales()" />
             </td>
             <td>
-                <input type="number" step="0.01" min="0" max="100" class="form-control input-panel campo-impuesto"
+                <input type="number" step="0.0001" min="0" max="100" class="form-control input-panel campo-impuesto"
                        value="${item ? item.porcentajeImpuesto : 13}" oninput="recalcularTotales()" />
             </td>
             <td class="text-end fw-bold text-dark celda-subtotal-linea">₡0.00</td>
@@ -241,7 +241,7 @@
             var precio = parseFloat(opt.getAttribute('data-precio') || '0');
             var impuesto = parseFloat(opt.getAttribute('data-impuesto') || '0');
             tr.querySelector('.campo-precio').value = precio.toFixed(2);
-            tr.querySelector('.campo-impuesto').value = impuesto.toFixed(2);
+            tr.querySelector('.campo-impuesto').value = impuesto.toString();
         }
         recalcularTotales();
     }

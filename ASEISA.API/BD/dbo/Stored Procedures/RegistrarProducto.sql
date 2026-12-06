@@ -16,13 +16,23 @@ CREATE PROCEDURE RegistrarProducto
     @id_cuenta_ingreso          INT,
     @id_cuenta_gasto            INT,
     @id_bodega                  INT,
-    @cantidad                   DECIMAL(18, 4)
+    @cantidad                   DECIMAL(18, 4),
+    @id_impuesto_venta INT=NULL,
+    @id_impuesto_compra INT=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
 
     BEGIN TRY
         BEGIN TRANSACTION;
+        IF @id_impuesto_venta IS NOT NULL BEGIN
+        IF NOT EXISTS(SELECT 1 FROM dbo.IMPUESTO WITH(HOLDLOCK) WHERE id_impuesto=@id_impuesto_venta AND id_empresa=@id_empresa AND activo=1) THROW 51502,'Seleccione un impuesto de venta activo de la empresa.',1;
+        SELECT @porcentaje_impuesto_venta=porcentaje FROM dbo.IMPUESTO WHERE id_impuesto=@id_impuesto_venta AND id_empresa=@id_empresa;
+        END;
+        IF @id_impuesto_compra IS NOT NULL BEGIN
+        IF NOT EXISTS(SELECT 1 FROM dbo.IMPUESTO WITH(HOLDLOCK) WHERE id_impuesto=@id_impuesto_compra AND id_empresa=@id_empresa AND activo=1) THROW 51502,'Seleccione un impuesto de compra activo de la empresa.',1;
+        SELECT @porcentaje_impuesto_compra=porcentaje FROM dbo.IMPUESTO WHERE id_impuesto=@id_impuesto_compra AND id_empresa=@id_empresa;
+        END;
 
         IF NOT EXISTS
         (
@@ -74,7 +84,7 @@ BEGIN
             precio_venta,
             id_estado,
             politica_facturacion,
-            porcentaje_impuesto_venta,
+            id_impuesto_venta,id_impuesto_compra,porcentaje_impuesto_venta,
             porcentaje_impuesto_compra,
             peso,
             volumen,
@@ -93,7 +103,7 @@ BEGIN
             @precio_venta,
             @id_estado,
             @politica_facturacion,
-            @porcentaje_impuesto_venta,
+            @id_impuesto_venta,@id_impuesto_compra,@porcentaje_impuesto_venta,
             @porcentaje_impuesto_compra,
             @peso,
             @volumen,

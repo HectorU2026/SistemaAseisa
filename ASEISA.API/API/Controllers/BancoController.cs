@@ -1,4 +1,4 @@
-﻿using Abstracciones.Interfaces.Flujo;
+using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Flujo;
 using Microsoft.AspNetCore.Http;
@@ -61,6 +61,7 @@ namespace API.Controllers
         }
 
         [HttpPost("RegistrarPagoCliente")]
+        [Microsoft.AspNetCore.Authorization.Authorize(Roles="Administrador,Contador,Auxiliar")]
         public async Task<ActionResult> RegistrarPagoCliente(PagoClienteRequest pago)
         {
             var contexto = await ObtenerContextoUsuario();

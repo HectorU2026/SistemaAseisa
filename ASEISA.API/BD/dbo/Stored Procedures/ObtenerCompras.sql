@@ -30,6 +30,7 @@ BEGIN
         o.porcentaje_descuento AS PorcentajeDescuento,o.monto_descuento AS MontoDescuento,
         o.impuesto AS IVA,o.total AS Total,o.confirmacion_llegada AS ConfirmacionLlegada,
         (SELECT MIN(cp.id_cuenta_pagar) FROM dbo.CUENTA_POR_PAGAR cp WHERE cp.id_orden_compra=o.id_orden_compra) AS IdCuentaPagar,
+        CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.INGRESO_PRODUCTO i WHERE i.id_orden_compra=o.id_orden_compra AND i.id_empresa=o.id_empresa) THEN 1 ELSE 0 END AS BIT) TieneRecepciones,
         o.id_estado AS IdEstado,e.nombre_estado AS Estado INTO #filtradas
     FROM dbo.ORDEN_COMPRA o
     INNER JOIN dbo.EMPRESA em ON em.id_empresa = o.id_empresa

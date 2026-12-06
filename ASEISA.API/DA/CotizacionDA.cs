@@ -32,6 +32,8 @@ namespace DA
             var detallesJson = JsonSerializer.Serialize(cotizacion.Detalles);
 
             using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
+            var estados=(await conexion.QueryAsync<int>("SELECT id_estado_cotizacion FROM dbo.ESTADO_COTIZACION WHERE LTRIM(RTRIM(nombre_estado))=N'Cotización';")).ToArray();
+            if(estados.Length!=1)throw new CatalogoCotizacionException();
             return await conexion.QuerySingleAsync<int>(
                 @"RegistrarCotizacion", new
                 {
@@ -46,7 +48,7 @@ namespace DA
                     impuesto = cotizacion.Impuesto,
                     descuento = cotizacion.Descuento,
                     total = cotizacion.Total,
-                    id_estado = cotizacion.IdEstado,
+                    id_estado = estados[0],
                     id_usuario = idUsuario,
                     detalles_json = detallesJson
                 }, commandType: System.Data.CommandType.StoredProcedure);

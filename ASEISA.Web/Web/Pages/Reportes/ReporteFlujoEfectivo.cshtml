@@ -94,6 +94,8 @@
             </form>
 
             <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
+                <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
                 <input type="hidden" name="FechaInicio" value="@(Model.FechaInicio?.ToString("yyyy-MM-dd"))" />
                 <input type="hidden" name="FechaFin" value="@(Model.FechaFin?.ToString("yyyy-MM-dd"))" />
                 <input type="hidden" name="ExcluirPendientes" value="@Model.ExcluirPendientes.ToString().ToLower()" />

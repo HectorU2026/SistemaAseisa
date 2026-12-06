@@ -137,7 +137,7 @@ public class DetalleModel(FacturaApiService servicio) : PageModel
         int idFactura,
         string? monto,
         string? metodoPago,
-        CancellationToken ct)
+        CancellationToken ct, Guid? claveOperacion = null)
     {
         if (!User.IsInRole("Contador"))
             return Forbid();
@@ -177,7 +177,7 @@ public class DetalleModel(FacturaApiService servicio) : PageModel
                 idFactura,
                 montoPago,
                 metodo!,
-                ct);
+                ct, claveOperacion);
             TempData["MensajeExito"] = string.IsNullOrWhiteSpace(resultado.Mensaje)
                 ? "Pago registrado"
                 : resultado.Mensaje;

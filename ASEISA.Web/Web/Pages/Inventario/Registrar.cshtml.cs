@@ -10,6 +10,7 @@ namespace Web.Pages.Inventario;
 [Authorize(Roles = "Administrador,Contador,Comprador")]
 public class RegistrarModel(ProductoApiService servicio) : PageModel, IProductoFormularioPagina
 {
+    public IReadOnlyList<ImpuestoContable> Impuestos {get;private set;}=[];
     [BindProperty]
     public ProductoFormulario Formulario { get; set; } = new();
 
@@ -113,6 +114,7 @@ public class RegistrarModel(ProductoApiService servicio) : PageModel, IProductoF
     {
         try
         {
+            Impuestos=await servicio.ObtenerImpuestosAsync(token,ct);
             var bodegas = servicio.ObtenerBodegasAsync(token, ct);
             var estados = servicio.ObtenerEstadosAsync(token, ct);
             var cuentas = servicio.ObtenerCuentasAsync(token, ct);

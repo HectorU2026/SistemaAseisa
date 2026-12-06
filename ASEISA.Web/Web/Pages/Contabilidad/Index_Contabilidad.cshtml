@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Web.Pages.Contabilidad.Index_ContabilidadModel
 @{
     ViewData["Title"] = "Contabilidad";
@@ -7,12 +7,12 @@
 <link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/contabilidad.css" asp-append-version="true" />
 
-<div class="contactos-page">
+<div class="contactos-page conta-gestion">
     <div class="contactos-header">
         <div>
             <div class="contactos-breadcrumb"><i class="bi bi-bank" aria-hidden="true"></i><span>Finanzas / Contabilidad</span></div>
             <h1>Contabilidad</h1>
-            <p>Revisá el catálogo contable y accedé a las herramientas de tu empresa.</p>
+            <p>Revise el catálogo contable y acceda a las herramientas de su empresa.</p>
         </div>
     </div>
 
@@ -49,7 +49,7 @@
         }
         else
         {
-            <p class="mb-0">No fue posible cargar el resumen. Podés volver a intentarlo al recargar la página.</p>
+            <p class="mb-0">No fue posible cargar el resumen. Puede volver a intentarlo al recargar la página.</p>
         }
     </section>
 
@@ -58,7 +58,7 @@
             <span class="conta-icono"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
             <div>
                 <h2>Distribución analítica</h2>
-                <p>Consultá y administrá las distribuciones asociadas a proveedores y productos.</p>
+                <p>Consulte y administre las distribuciones asociadas a proveedores y productos.</p>
                 <span class="conta-enlace">Ver distribuciones <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
             </div>
         </a>
@@ -66,17 +66,13 @@
             <span class="conta-icono"><i class="bi bi-journal-text" aria-hidden="true"></i></span>
             <div>
                 <h2>Cuentas contables</h2>
-                <p>Consultá el catálogo de cuentas, su clasificación y la relación con sus cuentas principales.</p>
+                <p>Consulte el catálogo de cuentas, su clasificación y la relación con sus cuentas principales.</p>
                 <span class="conta-enlace">Ver cuentas contables <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
             </div>
         </a>
-    </section>
 
-    <section class="conta-historial" aria-labelledby="titulo-historial">
-        <span class="conta-icono"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
-        <div>
-            <h2 id="titulo-historial">Historial de asientos</h2>
-            <p>Cuando se habilite el módulo de asientos, podrás consultar aquí sus registros.</p>
-        </div>
+    <a asp-page="Asientos" class="conta-tarjeta"><span class="conta-icono"><i class="bi bi-journal-bookmark"></i></span><div><h2>Asientos contables</h2><p>Consulte el historial y gestione los borradores y movimientos contables.</p><span class="conta-enlace">Ver asientos <i class="bi bi-arrow-right" aria-hidden="true"></i></span></div></a>
+    @foreach(var item in new[]{("impuestos","Impuestos","bi-percent","Administre las tasas de compra y venta sin alterar documentos históricos."),("diarios","Diarios contables","bi-journals","Organice los asientos por tipo de operación, prefijo y cuentas asociadas."),("periodos","Períodos contables","bi-calendar-check","Consulte, abra y cierre los períodos contables de su empresa."),("configuracion","Configuración contable","bi-gear","Configure cuentas, diarios y distribuciones para generar asientos automáticos.")}){
+    @if(item.Item1!="configuracion"||User.IsInRole("Administrador")||User.IsInRole("Contador")){<a asp-page="Catalogos" asp-route-apartado="@item.Item1" class="conta-tarjeta"><span class="conta-icono"><i class="bi @item.Item3"></i></span><div><h2>@item.Item2</h2><p>@item.Item4</p><span class="conta-enlace">Ver @item.Item2.ToLowerInvariant() <i class="bi bi-arrow-right" aria-hidden="true"></i></span></div></a>}}
     </section>
 </div>

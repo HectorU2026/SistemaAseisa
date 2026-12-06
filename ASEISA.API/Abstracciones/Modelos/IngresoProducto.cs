@@ -15,6 +15,8 @@ namespace Abstracciones.Modelos
         public string TipoOperacion { get; set; } = string.Empty;
         public decimal? Cantidad { get; set; }
         public string? CotizacionCompra { get; set; }
+        public int? IdOrdenCompra {get;set;}
+        public Guid? ClaveOperacion {get;set;}
         public int? IdCotizacion { get; set; }
         public int? IdDistribucionAnalitica { get; set; }
         public string Estado { get; set; } = string.Empty;

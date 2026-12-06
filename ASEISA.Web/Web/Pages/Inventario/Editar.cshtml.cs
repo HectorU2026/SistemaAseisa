@@ -10,6 +10,7 @@ namespace Web.Pages.Inventario;
 [Authorize(Roles = "Administrador,Contador,Comprador")]
 public class EditarModel(ProductoApiService servicio) : PageModel, IProductoFormularioPagina
 {
+    public IReadOnlyList<ImpuestoContable> Impuestos {get;private set;}=[];
     [BindProperty]
     public ProductoFormulario Formulario { get; set; } = new();
 
@@ -136,6 +137,7 @@ public class EditarModel(ProductoApiService servicio) : PageModel, IProductoForm
             TipoProducto = producto.TipoProducto,
             PoliticaFacturacion = producto.PoliticaFacturacion,
             PrecioVenta = ProductoEntrada.Texto(producto.PrecioVenta, 2),
+            IdImpuestoVenta=producto.IdImpuestoVenta,IdImpuestoCompra=producto.IdImpuestoCompra,
             PorcentajeImpuestoVenta = ProductoEntrada.Texto(producto.PorcentajeImpuestoVenta, 4),
             CostoPromedio = ProductoEntrada.Texto(producto.CostoPromedio, 4),
             PorcentajeImpuestoCompra = ProductoEntrada.Texto(producto.PorcentajeImpuestoCompra, 4),
@@ -206,6 +208,7 @@ public class EditarModel(ProductoApiService servicio) : PageModel, IProductoForm
     {
         try
         {
+            Impuestos=await servicio.ObtenerImpuestosAsync(token,ct);
             var bodegas = servicio.ObtenerBodegasAsync(token, ct);
             var estados = servicio.ObtenerEstadosAsync(token, ct);
             var cuentas = servicio.ObtenerCuentasAsync(token, ct);

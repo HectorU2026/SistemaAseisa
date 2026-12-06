@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Web.Pages.Contabilidad.Listado_CuentaContableModel
 @{
     ViewData["Title"] = "Cuentas contables";
@@ -15,19 +15,19 @@
                 <a asp-page="./Index_Contabilidad">Contabilidad</a><span>/ Cuentas contables</span>
             </div>
             <h1>Cuentas contables</h1>
-            <p>Administrá el catálogo de cuentas de tu empresa.</p>
+            <p>Administrá el catálogo de cuentas de su empresa.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             @if (Model.PuedeCambiarEstado)
             {
-                <a asp-page="./Formulario_CuentaContable"
+                <a asp-page="./Formulario_CuentaContable" asp-route-volver="@($"{Request.Path}{Request.QueryString}")"
                    asp-route-raiz="true"
                    class="btn btn-contacto-outline">
                     <i class="bi bi-diagram-3 me-2" aria-hidden="true"></i>
                     Nueva cuenta raíz
                 </a>
             }
-            <a asp-page="./Formulario_CuentaContable" class="btn btn-contacto-primary">
+            <a asp-page="./Formulario_CuentaContable" asp-route-volver="@($"{Request.Path}{Request.QueryString}")" class="btn btn-contacto-primary">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva cuenta
             </a>
         </div>
@@ -58,8 +58,7 @@
             <input asp-for="Busqueda" class="form-control" placeholder="Buscar cuenta…" aria-label="Buscar cuenta" />
             <select asp-for="Estado" class="form-select" aria-label="Filtrar por estado">
                 <option value="">Todos los estados</option>
-                <option value="1">Activas</option>
-                <option value="2">Inactivas</option>
+                @foreach(var estado in Model.Estados){<option value="@estado.Id">@estado.Nombre</option>}
             </select>
             <button type="submit" class="btn btn-contacto-primary">Filtrar</button>
             <a asp-page="./Listado_CuentaContable" class="btn btn-contacto-outline">Limpiar</a>
@@ -89,17 +88,17 @@
                                 <td><strong>@cuenta.Nombre</strong><small class="conta-codigo">@cuenta.Codigo</small></td>
                                 <td>@cuenta.TipoCuenta</td>
                                 <td>@(cuenta.CuentaPrincipal ?? "Cuenta raíz")</td>
-                                <td><span class="conta-estado @(cuenta.IdEstado == 1 ? "conta-estado-activo" : "")">@cuenta.Estado</span></td>
+                                <td><span class="conta-estado @(cuenta.Estado == "Activo" ? "conta-estado-activo" : "")">@cuenta.Estado</span></td>
                                 <td>
                                     <div class="conta-acciones">
-                                        <a asp-page="./Formulario_CuentaContable" asp-route-id="@cuenta.IdCuentaContable"
+                                        <a asp-page="./Formulario_CuentaContable" asp-route-volver="@($"{Request.Path}{Request.QueryString}")" asp-route-id="@cuenta.IdCuentaContable"
                                            class="btn btn-contacto-action" title="Editar cuenta"
                                            aria-label="Editar cuenta @cuenta.Codigo">
                                             <i class="bi bi-pencil" aria-hidden="true"></i>
                                         </a>
-                                        @if (Model.PuedeCambiarEstado && (cuenta.IdEstado is 1 or 2))
+                                        @if (Model.PuedeCambiarEstado && (cuenta.Estado is "Activo" or "Inactivo"))
                                         {
-                                            var habilitar = cuenta.IdEstado == 2;
+                                            var habilitar = cuenta.Estado == "Inactivo";
                                             var accion = habilitar ? "Habilitar" : "Inhabilitar";
                                             <button type="button"
                                                 class="btn btn-contacto-estado @(habilitar ? "btn-contacto-activar" : "btn-contacto-desactivar")"

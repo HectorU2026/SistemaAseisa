@@ -700,6 +700,8 @@
                           asp-page-handler="RegistrarPago"
                           data-registrar-pago
                           data-saldo="@saldoPago">
+<input type="hidden" name="claveOperacion" value="@Guid.NewGuid()"/>
+
                         <div class="text-start mb-3">
                             <label class="form-label" for="montoPago">Monto del pago</label>
                             <input id="montoPago"

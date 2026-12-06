@@ -591,7 +591,7 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
         int idFactura,
         decimal monto,
         string metodoPago,
-        CancellationToken ct)
+        CancellationToken ct, Guid? claveOperacion = null)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -607,6 +607,7 @@ public class FacturaApiService(HttpClient cliente, IConfiguracion configuracion)
             new AuthenticationHeaderValue("Bearer", token);
         solicitud.Content = JsonContent.Create(new FacturaPagoRequest
         {
+            ClaveOperacion=claveOperacion,
             Monto = monto,
             MetodoPago = metodoPago
         });

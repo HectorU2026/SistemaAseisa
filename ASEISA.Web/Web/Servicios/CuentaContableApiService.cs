@@ -7,6 +7,11 @@ namespace Web.Servicios;
 
 public class CuentaContableApiService(HttpClient cliente, IConfiguration configuracion)
 {
+    public async Task<List<Abstracciones.Modelos.OpcionContable>> EstadosAsync(string token,CancellationToken ct){
+        var baseApi=configuracion["ApiEndPoints:UrlBase"]??throw new InvalidOperationException("Servicio no configurado.");
+        using var req=new HttpRequestMessage(HttpMethod.Get,baseApi.TrimEnd('/')+"/Contabilidad/catalogos");req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+        using var res=await cliente.SendAsync(req,ct);res.EnsureSuccessStatusCode();return (await res.Content.ReadFromJsonAsync<Abstracciones.Modelos.CatalogosContabilidad>(cancellationToken:ct))?.Estados??throw new InvalidOperationException("No se pudo cargar el catálogo de estados.");
+    }
     public Task<List<CuentaFila>> ObtenerAsync(string token, CancellationToken ct)
         => LeerAsync<List<CuentaFila>>("", token, ct);
 
@@ -67,5 +72,5 @@ public class CuentaContableApiService(HttpClient cliente, IConfiguration configu
 
     public record CuentaFila(int IdCuentaContable, string Codigo, string Nombre, string TipoCuenta,
         string Naturaleza, int Nivel, int IdEstado, string Estado, int? IdCuentaPrincipal,
-        string? CuentaPrincipal, bool ConciliacionPagos, decimal? Impuestos, string? Descripcion);
+        string? CuentaPrincipal, bool ConciliacionPagos, decimal? Impuestos, string? Descripcion, string? CategoriaFlujo = null, byte[]? Version = null);
 }

@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Abstracciones.Interfaces.DA;
 using Abstracciones.Modelos;
 using Dapper;
@@ -34,7 +34,7 @@ public class DistribucionAnaliticaDA : IDistribucionAnaliticaDA
     {
         using var conexion = new SqlConnection(_connectionString);
         return await conexion.QuerySingleAsync<int>("dbo.EditarDistribucionAnalitica",
-            new { idEmpresa, idUsuario, idDistribucion, datos.IdProveedor, datos.IdProducto, datos.Importe, datos.Descripcion, datos.Referencia, datos.Unidad }, commandType: CommandType.StoredProcedure);
+            new { idEmpresa, idUsuario, idDistribucion, datos.IdProveedor, datos.IdProducto, datos.Importe, datos.Descripcion, datos.Referencia, datos.Unidad, version=datos.Version }, commandType: CommandType.StoredProcedure);
     }
 
     public async Task<int> Inhabilitar(int idEmpresa, int idUsuario, int idDistribucion)

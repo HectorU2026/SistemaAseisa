@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
+using ASEISA.Errores;
+using System.Net;
 using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
 using Microsoft.AspNetCore.Authorization;
@@ -8,9 +11,11 @@ using System.Text.Json;
 namespace Web.Pages.Ventas
 {
     [Authorize(Roles = "Administrador,Vendedor")]
+    [CulturaCotizacion]
     public class CrearModel : PageModel
     {
         private readonly IConfiguracion _configuracion;
+        private readonly IHttpClientFactory _clientes;
 
         [BindProperty]
         public CotizacionRequest Cotizacion { get; set; } = new();
@@ -19,14 +24,14 @@ namespace Web.Pages.Ventas
         public List<ProductoCatalogoItem> Productos { get; set; } = new();
         public string? MensajeError { get; set; }
 
-        public CrearModel(IConfiguracion configuracion)
+        public CrearModel(IConfiguracion configuracion,IHttpClientFactory clientes)
         {
-            _configuracion = configuracion;
+            _configuracion = configuracion;_clientes=clientes;
         }
 
         public async Task<IActionResult> OnGetAsync()
         {
-            if (User.FindFirst("Empresa") is null)
+            if (ObtenerIdEmpresa()<=0)
                 return RedirectToPage("/Seguridad/Login");
 
             Cotizacion.NumeroCotizacion = $"COT-{DateTime.Now:yyyyMMdd-HHmm}";
@@ -44,50 +49,17 @@ namespace Web.Pages.Ventas
             if (User.FindFirst("Empresa") is null)
                 return RedirectToPage("/Seguridad/Login");
 
-            var detallesValidos = (Cotizacion.Detalles ?? new())
-                .Where(d => d.IdProducto > 0 && d.Cantidad > 0)
-                .ToList();
-
-            if (Cotizacion.IdCliente <= 0
-                || string.IsNullOrWhiteSpace(Cotizacion.NumeroCotizacion)
-                || !detallesValidos.Any())
-            {
-                MensajeError = "Seleccione un cliente, indique el número de cotización y agregue al menos un producto válido.";
-                await CargarCatalogosAsync();
-                return Page();
-            }
-
-            // Recalcular subtotales e impuestos de forma exacta antes de enviar a la API
-            decimal subtotalBruto = 0m;
-            decimal totalDescuento = 0m;
-            decimal totalImpuesto = 0m;
-
-            foreach (var d in detallesValidos)
-            {
-                decimal bruto = d.Cantidad * d.PrecioUnitario;
-                decimal desc = bruto * ((d.PorcentajeDescuento ?? 0m) / 100m);
-                decimal neto = bruto - desc;
-                decimal imp = neto * ((d.PorcentajeImpuesto ?? 0m) / 100m);
-
-                d.Subtotal = Math.Round(neto, 2);
-                subtotalBruto += bruto;
-                totalDescuento += desc;
-                totalImpuesto += imp;
-            }
-
-            Cotizacion.IdEmpresa = ObtenerIdEmpresa();
-            Cotizacion.IdEstado = 1; // Estado inicial: Cotización
-            Cotizacion.Moneda = string.IsNullOrWhiteSpace(Cotizacion.Moneda) ? "CRC" : Cotizacion.Moneda;
-            Cotizacion.TipoCambio ??= 1.00m;
-            Cotizacion.Subtotal = Math.Round(subtotalBruto, 2);
-            Cotizacion.Descuento = Math.Round(totalDescuento, 2);
-            Cotizacion.Impuesto = Math.Round(totalImpuesto, 2);
-            Cotizacion.Total = Math.Round(subtotalBruto - totalDescuento + totalImpuesto, 2);
-            Cotizacion.Detalles = detallesValidos;
-
+            if(!ModelState.IsValid){Response.StatusCode=400;MensajeError="Revise los campos numéricos: utilice números sin separadores de miles y punto decimal.";await CargarCatalogosAsync();return Page();}
+            try{ImportesCotizacion.Calcular(Cotizacion);}catch(System.ComponentModel.DataAnnotations.ValidationException e){Response.StatusCode=400;MensajeError=e.Message;await CargarCatalogosAsync();return Page();}
+            if(Cotizacion.IdCliente<=0||string.IsNullOrWhiteSpace(Cotizacion.NumeroCotizacion)){Response.StatusCode=400;MensajeError="Seleccione el cliente e indique los datos obligatorios de la cotización.";await CargarCatalogosAsync();return Page();}
+            Cotizacion.IdEmpresa=ObtenerIdEmpresa();
+            Cotizacion.IdEstado=0; // Resuelto por nombre en el servidor.
+            Cotizacion.Moneda=string.IsNullOrWhiteSpace(Cotizacion.Moneda)?"CRC":Cotizacion.Moneda;
+            Cotizacion.TipoCambio??=1m;
+            try{
             string endpoint = _configuracion.ObtenerMetodo("ApiEndPoints", "RegistrarCotizacionFlujo");
             var cliente = ObtenerClienteConToken();
-            var respuesta = await cliente.PostAsJsonAsync(endpoint, Cotizacion);
+            using var respuesta = await cliente.PostAsJsonAsync(endpoint, Cotizacion);
 
             if (respuesta.IsSuccessStatusCode)
             {
@@ -96,15 +68,21 @@ namespace Web.Pages.Ventas
             }
             else
             {
-                var error = await respuesta.Content.ReadAsStringAsync();
-                MensajeError = string.IsNullOrWhiteSpace(error)
-                    ? "Ocurrió un error al registrar la cotización."
-                    : error.Trim('"');
+                Response.StatusCode=(int)respuesta.StatusCode;
+                MensajeError = await MensajesErrores.Leer(respuesta);
                 await CargarCatalogosAsync();
                 return Page();
             }
+            }
+            catch(HttpRequestException ex){
+                if(ex.StatusCode==HttpStatusCode.Unauthorized)return Challenge();
+                if(ex.StatusCode==HttpStatusCode.Forbidden)return Forbid();
+                Response.StatusCode=(int)(ex.StatusCode??HttpStatusCode.ServiceUnavailable);
+                MensajeError=MensajesErrores.DesdeExcepcion(ex,ex.Message!="CATALOGO_COTIZACION_NO_CONFIGURADO");
+                try{await CargarCatalogosAsync();}catch(HttpRequestException){} // Conservar el error del guardado y los valores ingresados.
+                return Page();
+            }
         }
-
         private async Task CargarCatalogosAsync()
         {
             var cliente = ObtenerClienteConToken();
@@ -119,6 +97,8 @@ namespace Web.Pages.Ventas
 
             await Task.WhenAll(tareaContactos, tareaProductos);
 
+            if(!tareaContactos.Result.IsSuccessStatusCode)throw new HttpRequestException(await MensajesErrores.Leer(tareaContactos.Result),null,tareaContactos.Result.StatusCode);
+            if(!tareaProductos.Result.IsSuccessStatusCode)throw new HttpRequestException(await MensajesErrores.Leer(tareaProductos.Result),null,tareaProductos.Result.StatusCode);
             if (tareaContactos.Result.IsSuccessStatusCode)
             {
                 var jsonContactos = await tareaContactos.Result.Content.ReadAsStringAsync();
@@ -142,15 +122,14 @@ namespace Web.Pages.Ventas
 
         private int ObtenerIdEmpresa()
         {
-            var empresaStr = User.FindFirst("IdEmpresa")?.Value
-                             ?? User.FindFirst("Empresa")?.Value;
-            return int.TryParse(empresaStr, out int idEmpresa) && idEmpresa > 0 ? idEmpresa : 1;
+            var empresaStr = User.FindFirst("Empresa")?.Value;
+            return int.TryParse(empresaStr, out int idEmpresa) && idEmpresa > 0 ? idEmpresa : 0;
         }
 
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = _clientes.CreateClient();
             if (tokenClaim != null)
             {
                 cliente.DefaultRequestHeaders.Authorization =

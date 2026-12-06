@@ -27,7 +27,7 @@ BEGIN
     BEGIN
         SELECT TOP 1 @id_estado = id_estado_cotizacion
         FROM dbo.ESTADO_COTIZACION
-        WHERE nombre_estado = 'Pendiente'
+        WHERE nombre_estado = 'Cotización'
         ORDER BY id_estado_cotizacion ASC;
 
         IF @id_estado IS NULL

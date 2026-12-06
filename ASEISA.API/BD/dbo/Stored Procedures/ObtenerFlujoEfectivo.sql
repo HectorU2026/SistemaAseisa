@@ -1,4 +1,4 @@
-﻿
+
 
 CREATE   PROCEDURE dbo.ObtenerFlujoEfectivo
     @id_empresa         INT,
@@ -35,10 +35,10 @@ BEGIN
                     ELSE 'Pendiente' END AS estado_conciliacion
         FROM dbo.DETALLE_ASIENTO da
         INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento
-        INNER JOIN dbo.ESTADO e            ON e.id_estado = ac.id_estado AND e.nombre_estado <> 'Borrador'
-        INNER JOIN dbo.CUENTA_CONTABLE cc  ON cc.id_cuenta_contable = da.id_cuenta_contable
+        INNER JOIN dbo.ESTADO e            ON e.id_estado = ac.id_estado AND e.nombre_estado IN ('Contabilizado','Activo','Emitida')
+        INNER JOIN dbo.CUENTA_CONTABLE cc  ON cc.id_cuenta_contable = da.id_cuenta_contable AND cc.id_empresa = @id_empresa
                                           AND cc.categoria_flujo = 'Efectivo'
-        LEFT  JOIN dbo.CUENTA_BANCARIA cb  ON cb.id_cuenta_contable = da.id_cuenta_contable
+        LEFT  JOIN dbo.CUENTA_BANCARIA cb  ON cb.id_cuenta_contable = da.id_cuenta_contable AND cb.id_empresa = @id_empresa
         WHERE ac.id_empresa = @id_empresa
           AND ac.fecha_asiento <= @fecha_fin
         GROUP BY ac.id_asiento, ac.fecha_asiento
@@ -57,7 +57,7 @@ BEGIN
                CASE WHEN e.neto > 0 THEN da.haber ELSE da.debe END AS peso
         FROM @efectivo e
         INNER JOIN dbo.DETALLE_ASIENTO da ON da.id_asiento = e.id_asiento
-        INNER JOIN dbo.CUENTA_CONTABLE cc ON cc.id_cuenta_contable = da.id_cuenta_contable
+        INNER JOIN dbo.CUENTA_CONTABLE cc ON cc.id_cuenta_contable = da.id_cuenta_contable AND cc.id_empresa = @id_empresa
         WHERE e.incluido = 1 AND e.neto <> 0
           AND e.fecha BETWEEN @fecha_inicio AND @fecha_fin
           AND (cc.categoria_flujo IS NULL OR cc.categoria_flujo <> 'Efectivo')

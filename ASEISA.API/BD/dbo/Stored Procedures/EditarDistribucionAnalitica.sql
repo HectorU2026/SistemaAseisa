@@ -1,11 +1,13 @@
-﻿CREATE PROCEDURE dbo.EditarDistribucionAnalitica
+CREATE PROCEDURE dbo.EditarDistribucionAnalitica
     @idEmpresa INT, @idUsuario INT, @idDistribucion INT,
     @idProveedor INT, @idProducto INT, @importe DECIMAL(18,2),
-    @descripcion NVARCHAR(300) = NULL, @referencia NVARCHAR(100) = NULL, @unidad NVARCHAR(50) = NULL
+    @descripcion NVARCHAR(300) = NULL, @referencia NVARCHAR(100) = NULL, @unidad NVARCHAR(50) = NULL,
+    @version BINARY(8)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=0;
     BEGIN TRY
         BEGIN TRANSACTION;
         DECLARE @anterior NVARCHAR(MAX), @nuevo NVARCHAR(MAX);
@@ -16,7 +18,8 @@ BEGIN
         );
         IF NULLIF(@anterior, '') IS NULL
             THROW 51301, 'La distribución analítica no existe.', 1;
-        IF JSON_VALUE(@anterior, '$.activo') = 'false'
+        IF NOT EXISTS(SELECT 1 FROM dbo.DISTRIBUCION_ANALITICA WHERE id_empresa=@idEmpresa AND id_distribucion_analitica=@idDistribucion AND version_fila=@version)THROW 51503,'La distribución cambió. Vuelva a consultarla.',1;
+        IF TRY_CONVERT(INT,JSON_VALUE(@anterior, '$.id_estado')) = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Inactivo')
             THROW 51302, 'La distribución analítica ya está inactiva.', 1;
         IF NOT EXISTS (
             SELECT 1 FROM dbo.PROVEEDOR p WITH (HOLDLOCK)

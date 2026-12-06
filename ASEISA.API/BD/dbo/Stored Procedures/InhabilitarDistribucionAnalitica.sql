@@ -1,9 +1,10 @@
-﻿CREATE PROCEDURE dbo.InhabilitarDistribucionAnalitica
+CREATE PROCEDURE dbo.InhabilitarDistribucionAnalitica
     @idEmpresa INT, @idUsuario INT, @idDistribucion INT
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=1;
     BEGIN TRY
         BEGIN TRANSACTION;
         DECLARE @anterior NVARCHAR(MAX), @nuevo NVARCHAR(MAX);
@@ -12,11 +13,12 @@ BEGIN
             WHERE id_empresa = @idEmpresa AND id_distribucion_analitica = @idDistribucion
             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
         );
-        IF TRY_CONVERT(INT, JSON_VALUE(@anterior, '$.id_estado')) = 2
+        IF NULLIF(@anterior,'') IS NULL THROW 51301, 'La distribución analítica no existe.', 1;
+        IF TRY_CONVERT(INT, JSON_VALUE(@anterior, '$.id_estado')) = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Inactivo')
     THROW 51302, 'La distribución analítica ya está inactiva.', 1;
 
 UPDATE dbo.DISTRIBUCION_ANALITICA
-SET id_estado = 2,
+SET id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Inactivo'),
     fecha_modificacion = SYSDATETIME()
 WHERE id_empresa = @idEmpresa
   AND id_distribucion_analitica = @idDistribucion;

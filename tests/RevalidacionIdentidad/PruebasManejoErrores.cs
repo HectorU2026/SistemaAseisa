@@ -30,6 +30,11 @@ internal static class PruebasManejoErrores
             var c=Contexto();await RespuestaErrorApi.Escribir(c,MensajesErrores.Estado(estado));using var json=JsonDocument.Parse(Contenido(c));
             Caso(c.Response.StatusCode==estado&&json.RootElement.GetProperty("status").GetInt32()==estado&&json.RootElement.TryGetProperty("codigo",out _)&&json.RootElement.TryGetProperty("mensaje",out _)&&c.Response.ContentType!.Contains("application/problem+json"),"ProblemDetails y contrato anterior preservan HTTP "+estado);
         }
+        Caso(ErroresSql.Traducir(51502,"RegistrarPagoFactura").Estado==400,"Pago sin clave válida se rechaza sin error interno");
+        Caso(ErroresSql.Traducir(51502,"AsegurarCuentaPorCobrarFactura").Estado==400,"CxC inválida se informa como validación");
+        Caso(ErroresSql.Traducir(51506,"AsegurarCuentaPorCobrarFactura").Estado==409,"CxC inconsistente impide confirmar sin ocultar el conflicto");
+        Caso(ErroresSql.Traducir(51508,"AsegurarCuentaPorCobrarFactura").Estado==503,"Catálogo de CxC ausente se distingue de validación");
+        Caso(ErroresSql.Traducir(51508,"RegistrarPagoCliente").Estado==503,"Catálogo de cobros ausente se distingue de error interno");
         Caso(ErroresSql.Traducir(51303,"ProtegerRolesUsuario").Codigo=="ULTIMO_ADMINISTRADOR"&&ErroresSql.Traducir(51303,"AgregarDistribucionAnalitica").Estado==400,"Número SQL repetido se traduce según procedimiento");
         Caso(ErroresSql.Traducir(208,"procedimiento-inexistente").Estado==500&&ErroresSql.Traducir(51999,"desconocido").Estado==500,"SQL técnico/desconocido no se convierte en validación 400");
         Caso(ErroresSql.Traducir(-2,null).Estado==504&&ErroresSql.Traducir(53,null).Estado==503&&ErroresSql.Traducir(2627,null).Estado==409,"Timeout, indisponibilidad y duplicidad SQL se distinguen");
