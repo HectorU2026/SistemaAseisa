@@ -13,6 +13,8 @@ namespace Abstracciones.Modelos
         public string? Descripcion { get; set; }
         public string TipoProducto { get; set; }
         public decimal? PrecioVenta { get; set; }
+        public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
         public decimal? PorcentajeImpuestoVenta { get; set; }
         public decimal? CostoPromedio { get; set; }
         public decimal? PorcentajeImpuestoCompra { get; set; }

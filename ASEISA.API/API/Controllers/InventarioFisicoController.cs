@@ -96,7 +96,8 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerExistencia")]
-        public async Task<ActionResult<ExistenciaConsulta>> ObtenerExistencia([FromQuery] ExistenciaFiltro filtro)
+        public async Task<ActionResult<ExistenciaConsulta>> ObtenerExistencia(
+            [FromQuery] ExistenciaFiltro filtro, [FromQuery] bool permitirSinExistencia = false)
         {
             var identidad = await ObtenerIdentidadEmpresaActiva();
             if (identidad.Result != null)
@@ -122,6 +123,9 @@ namespace API.Controllers
 
             if (resultado == null)
             {
+                if (permitirSinExistencia)
+                    return NoContent();
+
                 return NotFound("No hay una existencia para ese producto y bodega");
             }
 

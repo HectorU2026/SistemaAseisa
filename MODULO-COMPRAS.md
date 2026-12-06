@@ -377,3 +377,6 @@ Estos pasos de navegador, persistencia, auditoría y concurrencia real permanece
 - Pendiente manual: comprobar en 1920×1080, 1366×768 y móvil el estado más largo y las tres acciones; verificar alineación de botones del detalle. Seleccionar un producto, modificar su costo sugerido y abrir una compra cuyo costo histórico difiera del catálogo: debe conservarse el histórico. No se declara ejecutada una comprobación visual de navegador.
 
 Estos ajustes no agregan cambios SQL pendientes; se mantienen únicamente los ya documentados de entregas anteriores. No se publicaron objetos ni se modificaron bases de datos; sin commit ni push.
+## Actualización: integración de crédito implementada localmente
+
+El bloqueo de recepción/facturación descrito en las iteraciones históricas queda sustituido, para el nuevo flujo de crédito, por la implementación documentada en INTEGRACION-COMPRAS-CONTABILIDAD.md. Incluye recepciones parciales verificables, factura estructurada, CxP y asiento Borrador atómicos; requiere publicar SQL y validar en copia aislada. Contado y reversión/cancelación coordinada de recepciones/facturas siguen fuera de este flujo. No se declara validación integral de COM-007/COM-008 ni se corrigen asociaciones históricas automáticamente.

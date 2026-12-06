@@ -7,9 +7,15 @@ public static class ComprasVista
 {
     public static string Estado(string? texto)=>new string((texto??"").Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray()).Trim().ToUpperInvariant();
     public static string EstadoVisible(string? estado)=>Estado(estado) switch {"SOLICITUD DE COTIZACION"=>"Solicitud de cotización","SOLICITUD ENVIADA"=>"Solicitud enviada","ORDEN DE COMPRA"=>"Orden de compra","CANCELADA"=>"Cancelada","FACTURADA"=>"Facturada",_=>estado??""};
+    public static string CondicionPago(int dias,string? termino)
+    {
+        var plazo=dias+" días";
+        var nombre=termino?.Trim();
+        return string.IsNullOrWhiteSpace(nombre)||Estado(nombre)==Estado(plazo)?plazo:plazo+" · "+nombre;
+    }
     public static string Porcentaje(decimal? valor)=>(valor??0).ToString("0.####",CultureInfo.GetCultureInfo("es-CR"))+" %";
     public static bool Cancelada(CompraResponse c)=>Estado(c.Estado)=="CANCELADA";
-    public static bool Editable(CompraResponse c)=>!Cancelada(c)&&c.ConfirmacionLlegada!=true&&c.IdCuentaPagar==null&&Estado(c.Estado) is "SOLICITUD DE COTIZACION" or "SOLICITUD ENVIADA" or "ORDEN DE COMPRA";
+    public static bool Editable(CompraResponse c)=>!c.TieneRecepciones&&!Cancelada(c)&&c.ConfirmacionLlegada!=true&&c.IdCuentaPagar==null&&Estado(c.Estado) is "SOLICITUD DE COTIZACION" or "SOLICITUD ENVIADA" or "ORDEN DE COMPRA";
     public static bool Transicion(CompraResponse c,string destino)=>Editable(c)&&((Estado(c.Estado)=="SOLICITUD DE COTIZACION"&&Estado(destino) is "SOLICITUD ENVIADA" or "ORDEN DE COMPRA")||(Estado(c.Estado)=="SOLICITUD ENVIADA"&&Estado(destino)=="ORDEN DE COMPRA"));
     public static string Chip(string nombre)=>Estado(nombre) switch{"SOLICITUD ENVIADA"=>"compra-azul","ORDEN DE COMPRA"=>"compra-verde","CANCELADA"=>"compra-rojo",_=>"compra-gris"};
     public static string Moneda(decimal valor,string codigo="CRC")=>(codigo=="CRC"?"₡":codigo=="USD"?"US$":codigo+" ")+valor.ToString("N2",CultureInfo.GetCultureInfo("es-CR"));

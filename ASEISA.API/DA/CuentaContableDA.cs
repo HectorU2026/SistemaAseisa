@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Abstracciones.Interfaces.DA;
 using Abstracciones.Modelos;
 using Dapper;
@@ -82,7 +82,7 @@ public class CuentaContableDA : ICuentaContableDA
                 datos.ConciliacionPagos,
                 datos.Impuestos,
                 datos.Descripcion,
-                datos.CategoriaFlujo
+                datos.CategoriaFlujo,version=datos.Version
             },
             commandType: CommandType.StoredProcedure);
     }

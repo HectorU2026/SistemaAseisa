@@ -1,4 +1,4 @@
-﻿using Abstracciones.Interfaces.DA;
+using Abstracciones.Interfaces.DA;
 using Abstracciones.Modelos;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -92,6 +92,7 @@ namespace DA
                     fecha_pago = pago.FechaPago,
                     monto = pago.Monto,
                     metodo_pago = pago.MetodoPago,
+                    clave_operacion = pago.ClaveOperacion,
                     referencia = pago.Referencia,
                     id_estado = pago.IdEstado
                 }, commandType: System.Data.CommandType.StoredProcedure);

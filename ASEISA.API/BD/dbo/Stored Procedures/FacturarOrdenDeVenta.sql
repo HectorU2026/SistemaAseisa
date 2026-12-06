@@ -1,4 +1,4 @@
-﻿
+
 CREATE   PROCEDURE [dbo].[FacturarOrdenDeVenta]
     @id_cotizacion   INT,
     @id_empresa      INT,
@@ -47,6 +47,10 @@ BEGIN
 
     BEGIN TRY
         BEGIN TRANSACTION;
+        DECLARE @fecha_guardia_contable DATE=CONVERT(DATE,@fecha_factura);
+        EXEC dbo.ValidarPeriodoContable @empresa=@id_empresa,@fecha=@fecha_guardia_contable;
+        SET @fecha_guardia_contable=CONVERT(DATE,SYSDATETIME());
+        EXEC dbo.ValidarPeriodoContable @empresa=@id_empresa,@fecha=@fecha_guardia_contable;
 
         -- Limpiamos la condición para evitar problemas con espacios o mayúsculas
         SET @condicion_limpia = LOWER(LTRIM(RTRIM(ISNULL(@condicion_venta, '')))) COLLATE Latin1_General_CI_AI;

@@ -125,6 +125,7 @@ public class CompraDA : ICompraDA
         {
             compra.Productos = productos;
             if(!resultados.IsConsumed)compra.Historial=(await resultados.ReadAsync<CompraEventoResponse>()).ToList();
+            if(!resultados.IsConsumed){var factura=await resultados.ReadSingleOrDefaultAsync<string>();if(!string.IsNullOrWhiteSpace(factura))compra.Factura=JsonSerializer.Deserialize<FacturaProveedorResponse>(factura,_opcionesJson);}
         }
 
         return compra;

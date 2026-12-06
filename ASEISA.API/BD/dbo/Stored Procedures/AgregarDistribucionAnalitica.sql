@@ -1,4 +1,4 @@
-﻿CREATE PROCEDURE [dbo].[AgregarDistribucionAnalitica]
+CREATE PROCEDURE [dbo].[AgregarDistribucionAnalitica]
     @idEmpresa INT, @idUsuario INT,
     @idProveedor INT, @idProducto INT, @importe DECIMAL(18,2),
     @descripcion NVARCHAR(300) = NULL, @referencia NVARCHAR(100) = NULL, @unidad NVARCHAR(50) = NULL
@@ -6,6 +6,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=0;
     BEGIN TRY
         BEGIN TRANSACTION;
         DECLARE @anterior NVARCHAR(MAX), @nuevo NVARCHAR(MAX);
@@ -32,7 +33,7 @@ BEGIN
 VALUES
 (
     @idEmpresa, @idProveedor, @idProducto, @importe,
-    @descripcion, @referencia, @unidad, SYSDATETIME(), 1, SYSDATETIME()
+    @descripcion, @referencia, @unidad, SYSDATETIME(), (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo'), SYSDATETIME()
 );
         SET @idDistribucion = CONVERT(INT,SCOPE_IDENTITY());
         SELECT @nuevo = (

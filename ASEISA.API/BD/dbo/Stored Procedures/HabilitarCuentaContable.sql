@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.HabilitarCuentaContable
+CREATE   PROCEDURE dbo.HabilitarCuentaContable
     @idEmpresa INT,
     @idUsuario INT,
     @idCuentaContable INT
@@ -6,6 +6,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=1;
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -20,13 +21,13 @@ BEGIN
         IF @estado IS NULL
             THROW 51405, 'La cuenta contable no existe.', 1;
 
-        IF @estado <> 2
+        IF @estado <> (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Inactivo')
             THROW 51411, 'Solo se pueden habilitar cuentas inactivas.', 1;
 
         IF @idPrincipal IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM dbo.CUENTA_CONTABLE WITH (HOLDLOCK)
             WHERE id_empresa = @idEmpresa
-              AND id_cuenta_contable = @idPrincipal AND id_estado = 1
+              AND id_cuenta_contable = @idPrincipal AND id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo')
         )
             THROW 51412, 'Primero habilite la cuenta principal.', 1;
 
@@ -37,7 +38,7 @@ BEGIN
         );
 
         UPDATE dbo.CUENTA_CONTABLE
-        SET id_estado = 1
+        SET id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo')
         WHERE id_empresa = @idEmpresa AND id_cuenta_contable = @idCuentaContable;
 
         SELECT @nuevo = (

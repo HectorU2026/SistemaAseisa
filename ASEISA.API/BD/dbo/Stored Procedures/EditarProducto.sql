@@ -15,7 +15,9 @@ CREATE PROCEDURE EditarProducto
     @tiempo_entrega             INT,
     @id_cuenta_ingreso          INT,
     @id_cuenta_gasto            INT,
-    @id_bodega                  INT
+    @id_bodega                  INT,
+    @id_impuesto_venta INT=NULL,
+    @id_impuesto_compra INT=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -24,6 +26,22 @@ BEGIN
     -- 5 sin existencia; 6 varias existencias; 7 conflicto en destino.
     BEGIN TRY
         BEGIN TRANSACTION;
+        DECLARE @tasa_venta_enviada DECIMAL(8,4)=@porcentaje_impuesto_venta,@tasa_compra_enviada DECIMAL(8,4)=@porcentaje_impuesto_compra;
+        -- Los clientes anteriores sin IDs conservan las asociaciones y tasas históricas.
+        IF @id_impuesto_venta IS NULL SELECT @id_impuesto_venta=id_impuesto_venta FROM dbo.PRODUCTO WHERE id_producto=@id_producto AND id_empresa=@id_empresa;
+        IF @id_impuesto_compra IS NULL SELECT @id_impuesto_compra=id_impuesto_compra FROM dbo.PRODUCTO WHERE id_producto=@id_producto AND id_empresa=@id_empresa;
+
+        IF @id_impuesto_venta IS NOT NULL BEGIN
+        IF NOT EXISTS(SELECT 1 FROM dbo.IMPUESTO WITH(HOLDLOCK) WHERE id_impuesto=@id_impuesto_venta AND id_empresa=@id_empresa AND (activo=1 OR EXISTS(SELECT 1 FROM dbo.PRODUCTO pr WHERE pr.id_producto=@id_producto AND pr.id_empresa=@id_empresa AND pr.id_impuesto_venta=@id_impuesto_venta))) THROW 51502,'Seleccione un impuesto de venta activo de la empresa.',1;
+        SELECT @porcentaje_impuesto_venta=porcentaje FROM dbo.IMPUESTO WHERE id_impuesto=@id_impuesto_venta AND id_empresa=@id_empresa;
+        END;
+        IF @id_impuesto_compra IS NOT NULL BEGIN
+        IF NOT EXISTS(SELECT 1 FROM dbo.IMPUESTO WITH(HOLDLOCK) WHERE id_impuesto=@id_impuesto_compra AND id_empresa=@id_empresa AND (activo=1 OR EXISTS(SELECT 1 FROM dbo.PRODUCTO pr WHERE pr.id_producto=@id_producto AND pr.id_empresa=@id_empresa AND pr.id_impuesto_compra=@id_impuesto_compra))) THROW 51502,'Seleccione un impuesto de compra activo de la empresa.',1;
+        SELECT @porcentaje_impuesto_compra=porcentaje FROM dbo.IMPUESTO WHERE id_impuesto=@id_impuesto_compra AND id_empresa=@id_empresa;
+        END;
+        IF EXISTS(SELECT 1 FROM dbo.PRODUCTO WHERE id_producto=@id_producto AND id_empresa=@id_empresa AND id_impuesto_venta=@id_impuesto_venta AND (porcentaje_impuesto_venta=@tasa_venta_enviada OR NOT EXISTS(SELECT 1 FROM dbo.IMPUESTO WHERE id_impuesto=@id_impuesto_venta AND id_empresa=@id_empresa AND activo=1))) SELECT @porcentaje_impuesto_venta=porcentaje_impuesto_venta FROM dbo.PRODUCTO WHERE id_producto=@id_producto AND id_empresa=@id_empresa;
+        IF EXISTS(SELECT 1 FROM dbo.PRODUCTO WHERE id_producto=@id_producto AND id_empresa=@id_empresa AND id_impuesto_compra=@id_impuesto_compra AND (porcentaje_impuesto_compra=@tasa_compra_enviada OR NOT EXISTS(SELECT 1 FROM dbo.IMPUESTO WHERE id_impuesto=@id_impuesto_compra AND id_empresa=@id_empresa AND activo=1))) SELECT @porcentaje_impuesto_compra=porcentaje_impuesto_compra FROM dbo.PRODUCTO WHERE id_producto=@id_producto AND id_empresa=@id_empresa;
+
 
         DECLARE @id_producto_empresa INT;
 
@@ -145,6 +163,7 @@ BEGIN
             precio_venta = @precio_venta,
             id_estado = @id_estado,
             politica_facturacion = @politica_facturacion,
+            id_impuesto_venta=@id_impuesto_venta,id_impuesto_compra=@id_impuesto_compra,
             porcentaje_impuesto_venta = @porcentaje_impuesto_venta,
             porcentaje_impuesto_compra = @porcentaje_impuesto_compra,
             peso = @peso,

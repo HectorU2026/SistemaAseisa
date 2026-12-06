@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Web.Pages.Contabilidad.Listado_DistribucionAnaliticaModel
 @{
     ViewData["Title"] = "Distribuciones analíticas";
@@ -16,7 +16,7 @@
             <h1>Distribuciones analíticas</h1>
             <p>Consulte y administre las distribuciones de su empresa.</p>
         </div>
-        <a asp-page="./Formulario_DistribucionAnalitica" class="btn btn-contacto-primary">
+        <a asp-page="./Formulario_DistribucionAnalitica" asp-route-volver="@($"{Request.Path}{Request.QueryString}")" class="btn btn-contacto-primary">
             <i class="bi bi-plus-lg"></i> Nueva distribución
         </a>
     </div>
@@ -102,7 +102,7 @@
                                     @if (d.Activo)
                                     {
                                         <div class="d-inline-flex align-items-center gap-1">
-                                            <a asp-page="./Formulario_DistribucionAnalitica"
+                                            <a asp-page="./Formulario_DistribucionAnalitica" asp-route-volver="@($"{Request.Path}{Request.QueryString}")"
                                                asp-route-id="@d.IdDistribucion" class="btn btn-contacto-action"
                                                title="Editar distribución" aria-label="Editar distribución @d.IdDistribucion">
                                                 <i class="bi bi-pencil"></i>

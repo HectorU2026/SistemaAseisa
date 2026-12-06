@@ -170,3 +170,12 @@
 .conta-tabla td {
     vertical-align: middle;
 }
+
+.conta-gestion .conta-contenido{padding:22px 24px}.conta-gestion .conta-contenido h2{font-size:19px;margin-bottom:18px}.conta-gestion .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;white-space:nowrap;transition:background-color 180ms,border-color 180ms}.conta-gestion .btn:focus-visible{outline:3px solid #26374e;outline-offset:3px}.conta-gestion .btn-contacto-outline:hover{background:#fff0ef;border-color:#cf2825}.conta-gestion .table td,.conta-gestion .table th{padding:12px;vertical-align:middle}.conta-gestion .conta-estado{white-space:nowrap;border-radius:999px;background:#eef0f3;padding:6px 12px}.conta-gestion label{margin-bottom:6px;display:block}.conta-gestion .form-control,.conta-gestion .form-select{min-height:42px}.conta-totales{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:24px;padding-top:20px;border-top:1px solid #eee}.conta-lineas{min-width:1180px;table-layout:fixed}.conta-col-cuenta{width:25%}.conta-col-distribucion{width:21%}.conta-col-descripcion{width:22%}.conta-col-importe{width:12%}.conta-col-accion{width:8%}.conta-lineas .form-control,.conta-lineas .form-select{width:100%;font-size:.95rem}.conta-lineas td{overflow-wrap:anywhere}.conta-lineas input[type=number]{min-width:120px;text-align:right}.conta-gestion .validation-summary-valid{display:none}@media(max-width:650px){.conta-gestion .conta-contenido{padding:18px}.conta-totales{justify-content:flex-start}}@media(prefers-reduced-motion:reduce){.conta-gestion .btn{transition:none}}
+.conta-gestion .conta-estado-borrador{background:#fff3cd;color:#705300}
+.conta-gestion .conta-estado-activo{background:#e6f5ec;color:#226440}
+.conta-gestion .conta-estado-cancelado{background:#fde8e7;color:#a62121}
+.conta-auditoria .table{font-size:.9rem;margin-bottom:0}.conta-auditoria th:first-child,.conta-auditoria td:first-child{width:11rem;white-space:nowrap}.conta-auditoria th:nth-child(2){width:14rem}.conta-auditoria td{overflow-wrap:anywhere;line-height:1.5}.conta-auditoria .table-responsive{max-height:24rem;overflow:auto}
+.conta-tarjeta>div{display:flex;flex-direction:column;flex:1;min-width:0;align-self:stretch}.conta-tarjeta .conta-enlace{margin-top:auto;padding-top:16px}
+
+.conta-valor{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.5}.conta-importe{white-space:nowrap;font-variant-numeric:tabular-nums}

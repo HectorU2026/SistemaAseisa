@@ -12,6 +12,8 @@ public class ProductoFormulario
     public string? TipoProducto { get; set; }
     public string? PoliticaFacturacion { get; set; }
     public string? PrecioVenta { get; set; }
+    public int? IdImpuestoVenta {get;set;}
+    public int? IdImpuestoCompra {get;set;}
     public string? PorcentajeImpuestoVenta { get; set; }
     public string? CostoPromedio { get; set; }
     public string? PorcentajeImpuestoCompra { get; set; }
@@ -28,6 +30,7 @@ public class ProductoFormulario
 
 public interface IProductoFormularioPagina
 {
+    IReadOnlyList<ImpuestoContable> Impuestos {get;}
     ProductoFormulario Formulario { get; }
     bool EsEdicion { get; }
     bool PuedeEnviar { get; }
@@ -188,6 +191,7 @@ public static class ProductoEntrada
             TipoProducto = tipo,
             PoliticaFacturacion = politica,
             PrecioVenta = precio,
+            IdImpuestoVenta=formulario.IdImpuestoVenta,IdImpuestoCompra=formulario.IdImpuestoCompra,
             PorcentajeImpuestoVenta = impuestoVenta,
             CostoPromedio = costo,
             PorcentajeImpuestoCompra = impuestoCompra,

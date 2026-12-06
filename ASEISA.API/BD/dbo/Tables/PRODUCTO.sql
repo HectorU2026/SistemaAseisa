@@ -1,4 +1,4 @@
-﻿CREATE TABLE [dbo].[PRODUCTO] (
+CREATE TABLE [dbo].[PRODUCTO] (
     [id_producto]                INT             IDENTITY (1, 1) NOT NULL,
     [id_empresa]                 INT             NOT NULL,
     [codigo]                     VARCHAR (50)    NOT NULL,
@@ -20,6 +20,10 @@
     [tiempo_entrega]             INT             NOT NULL,
     [id_cuenta_ingreso]          INT             NOT NULL,
     [id_cuenta_gasto]            INT             NOT NULL,
+    [id_impuesto_venta] INT NULL,
+    [id_impuesto_compra] INT NULL,
+    CONSTRAINT FK_PRODUCTO_IMPUESTO_VENTA FOREIGN KEY(id_impuesto_venta,id_empresa) REFERENCES dbo.IMPUESTO(id_impuesto,id_empresa),
+    CONSTRAINT FK_PRODUCTO_IMPUESTO_COMPRA FOREIGN KEY(id_impuesto_compra,id_empresa) REFERENCES dbo.IMPUESTO(id_impuesto,id_empresa),
     CONSTRAINT [PK_PRODUCTO] PRIMARY KEY CLUSTERED ([id_producto] ASC),
     CONSTRAINT [CK_PRODUCTO_COSTO_PROMEDIO] CHECK ([costo_promedio] IS NULL OR [costo_promedio]>=(0)),
     CONSTRAINT [CK_PRODUCTO_IMPUESTO_COMPRA] CHECK ([porcentaje_impuesto_compra]>=(0)),

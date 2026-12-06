@@ -1,0 +1,14 @@
+# Publicación controlada de Contabilidad (pendiente de autorización)
+
+1. Verificar instancia, nombre, ID y compatibilidad de la base explícitamente autorizada. No utilizar cadenas de conexión del equipo por omisión. Detenerse si el destino no coincide.
+2. Preparar un respaldo completo restaurable y ensayar su restauración en un entorno aislado. Registrar hora, hash/ubicación del respaldo, versión de aplicaciones y DACPAC. No borrar bases ni asientos como forma de reversión.
+3. Ejecutar únicamente después de autorización las consultas de Contabilidad-VerificacionPrevia.sql. Revisar también períodos no mensuales, configuraciones cruzadas y nombres duplicados de ESTADO; no corregirlos automáticamente.
+4. Generar DACPAC Sql160 temporal para SQL Server 2022; el proyecto mantiene su plataforma original. Revisar hash, DeployReport y Script con ScriptDatabaseOptions=False, BlockOnPossibleDataLoss=True y verificación de plataforma habilitada. No usar AllowIncompatiblePlatform.
+5. Inspeccionar especialmente la reconstrucción de DETALLE_ASIENTO por cambio de PK/IDENTITY, creación de rowversions, restricciones de período, índices y nuevas FKs. Confirmar que se conservan todas las filas. Si el plan bloquea pérdida de datos, preparar una migración manual revisable; no desactivar la protección.
+6. Revisar PostDeploy: sólo incorpora estados por nombre; no configura cuentas o diarios de empresas. No cambia asientos históricos ni asigna moneda o tipo de cambio inventados.
+7. Publicar únicamente con autorización posterior y primero en una base sintética. Desplegar API/Web coordinadas: RegistrarPagoFactura requiere ahora actor verificado; catálogos y producto necesitan nuevos campos/procedimientos. Los programas anteriores no deben escribir usando contratos SQL nuevos sin revisión.
+8. Configurar con identidades de prueba de ese entorno: impuestos, cuentas, distribuciones, diarios, claves contables y períodos. Ejecutar la guía de MODULO-CONTABILIDAD.md.
+9. Verificar conteos previos/posteriores de cabeceras/líneas, balances y tablas comerciales; conciliar importes históricos y comparar esquema instalado con el DACPAC. Registrar advertencias y trazas sin secretos.
+10. Reversión: antes de admitir escrituras se puede volver a la versión anterior de aplicaciones y restaurar el respaldo si se autoriza. Si hubo nuevas escrituras, no restaurar por encima de ellas: detener acceso, respaldar el estado nuevo y diseñar una recuperación que preserve las operaciones. No eliminar las columnas nuevas ni renumerar líneas históricas a ciegas.
+
+Este documento no ejecuta ningún paso. No se ha publicado ni abierto conexión a una base durante la implementación.

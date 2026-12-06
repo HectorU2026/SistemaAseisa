@@ -11,7 +11,7 @@
     <div class="reporte-header">
         <div>
             <h1 class="reporte-title">Libro Mayor</h1>
-            <p class="reporte-subtitle">Consulta el detalle de movimientos por cuenta contable</p>
+            <p class="reporte-subtitle">Consulte el detalle de movimientos por cuenta contable</p>
         </div>
     </div>
 
@@ -91,7 +91,7 @@
                             </div>
                             <div class="col-6 col-md-3">
                                 <p class="text-muted small text-uppercase fw-bold mb-1">Saldo Final</p>
-                                <h5 class="fw-bold mb-0" style="color: #F2382F;">@Model.Reporte.Cuenta.SaldoFinal.ToString("C")</h5>
+                                <h5 class="fw-bold mb-0 text-dark">@Model.Reporte.Cuenta.SaldoFinal.ToString("C")</h5>
                             </div>
                         </div>
                     </div>
@@ -101,6 +101,8 @@
 
         <div class="d-flex justify-content-end mb-3">
             <form method="post" asp-page-handler="ExportarExcel">
+                <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
+                <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
                 <input type="hidden" name="IdCuentaContable" value="@Model.IdCuentaContable" />
                 <input type="hidden" name="FechaInicio" value="@Model.FechaInicio.ToString("yyyy-MM-dd")" />
                 <input type="hidden" name="FechaFin" value="@Model.FechaFin.ToString("yyyy-MM-dd")" />

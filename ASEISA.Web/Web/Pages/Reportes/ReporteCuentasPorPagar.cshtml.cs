@@ -6,6 +6,7 @@ using Web.Servicios;
 
 namespace Web.Pages.Reportes
 {
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles="Administrador,Contador,Auxiliar")]
     public class ReporteCuentasPorPagarModel : PageModel
     {
         private readonly ReportesApiService _apiService;
@@ -64,6 +65,8 @@ namespace Web.Pages.Reportes
             {
                 var filtros = new Dictionary<string, string>
                 {
+                    { "ordenar_por", OrdenarPor ?? "" },
+                    { "ascendente", Ascendente.ToString().ToLowerInvariant() },
                     { "solo_vencidas", SoloVencidas.ToString().ToLower() }
                 };
 

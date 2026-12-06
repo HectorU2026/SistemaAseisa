@@ -1,4 +1,4 @@
-﻿@page "{id:int:min(1)?}"
+@page "{id:int:min(1)?}"
 @model Web.Pages.Contabilidad.Formulario_DistribucionAnaliticaModel
 @{
     ViewData["Title"] = Model.Id.HasValue ? "Editar distribución analítica" : "Registrar distribución analítica";
@@ -14,6 +14,9 @@
         </div>
     </div>
     <form method="post" asp-route-id="@Model.Id">
+<input type="hidden" asp-for="Volver"/>
+<input type="hidden" asp-for="Datos.Version" value="@(Model.Datos.Version is null?null:Convert.ToBase64String(Model.Datos.Version))"/>
+
         <section class="contacto-form-section">
             <div class="contacto-form-heading">
                 <i class="bi bi-diagram-3"></i>
@@ -58,7 +61,7 @@
             </div>
         </section>
         <div class="contacto-form-actions">
-            <a asp-page="./Listado_DistribucionAnalitica" class="btn btn-contacto-outline">Cancelar</a>
+            <a href="@Model.Retorno" class="btn btn-contacto-outline">Cancelar</a>
             <button type="submit" class="btn btn-contacto-primary" disabled="@(!Model.PuedeGuardar)">
                 <i class="bi bi-check-lg"></i> Guardar
             </button>

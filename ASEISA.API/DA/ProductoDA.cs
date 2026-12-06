@@ -17,6 +17,7 @@ namespace DA
             _sqlConnection = _repositorioDapper.ObtenerRepositorio();
         }
 
+        public async Task<IReadOnlyList<ImpuestoContable>> ObtenerImpuestosProducto(int empresa) {using var c=new SqlConnection(_sqlConnection.ConnectionString);return (await c.QueryAsync<ImpuestoContable>("dbo.ObtenerImpuestosProducto",new{empresa},commandType:CommandType.StoredProcedure)).ToList();}
         public async Task<int> RegistrarProducto(Producto producto, int idEmpresa)
         {
             var sql = @"RegistrarProducto";
@@ -33,6 +34,7 @@ namespace DA
                     precio_venta = producto.PrecioVenta,
                     id_estado = producto.IdEstado,
                     politica_facturacion = producto.PoliticaFacturacion,
+                    id_impuesto_venta=producto.IdImpuestoVenta,id_impuesto_compra=producto.IdImpuestoCompra,
                     porcentaje_impuesto_venta = producto.PorcentajeImpuestoVenta,
                     porcentaje_impuesto_compra = producto.PorcentajeImpuestoCompra,
                     peso = producto.Peso,
@@ -63,6 +65,7 @@ namespace DA
                     precio_venta = producto.PrecioVenta,
                     id_estado = producto.IdEstado,
                     politica_facturacion = producto.PoliticaFacturacion,
+                    id_impuesto_venta=producto.IdImpuestoVenta,id_impuesto_compra=producto.IdImpuestoCompra,
                     porcentaje_impuesto_venta = producto.PorcentajeImpuestoVenta,
                     porcentaje_impuesto_compra = producto.PorcentajeImpuestoCompra,
                     peso = producto.Peso,

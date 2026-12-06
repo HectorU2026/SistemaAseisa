@@ -8,6 +8,7 @@ namespace Abstracciones.Interfaces.Flujo
 {
     public interface ICuentasPorPagarFlujo
     {
+        Task<IEnumerable<EstadoCuentaPorPagar>> ObtenerEstados();
         Task<IEnumerable<CuentaPorPagar>> ObtenerCuentasPorPagar(int idEmpresa, string? busqueda, int? idEstado, DateTime? fechaVencimiento);
     }
 }

@@ -1,0 +1,65 @@
+{
+  "Instancia": "JACP-DESKTOP130",
+  "Base": "ASEISA_Contabilidad_Pruebas",
+  "Ejecucion": "REEMPLAZAR-CON-EJECUCION-AUTORIZADA",
+  "Credito": {
+    "Empresa": 0,
+    "Actor": 0,
+    "Orden": 0,
+    "Producto": 0,
+    "Bodega": 0,
+    "Contacto": 0,
+    "Proveedor": 0,
+    "Termino": 0,
+    "Fecha": "2026-12-01",
+    "Numero": "IT-COM-REEMPLAZAR"
+  },
+  "Contado": {
+    "Empresa": 0,
+    "Actor": 0,
+    "Orden": 0,
+    "Producto": 0,
+    "Bodega": 0,
+    "Contacto": 0,
+    "Proveedor": 0,
+    "Termino": 0,
+    "Fecha": "2026-12-01",
+    "Numero": "IT-COM-REEMPLAZAR"
+  },
+  "Cerrado": {
+    "Empresa": 0,
+    "Actor": 0,
+    "Orden": 0,
+    "Producto": 0,
+    "Bodega": 0,
+    "Contacto": 0,
+    "Proveedor": 0,
+    "Termino": 0,
+    "Fecha": "2026-11-01",
+    "Numero": "IT-COM-REEMPLAZAR"
+  },
+  "SinConfiguracion": {
+    "Empresa": 0,
+    "Actor": 0,
+    "Orden": 0,
+    "Producto": 0,
+    "Bodega": 0,
+    "Contacto": 0,
+    "Proveedor": 0,
+    "Termino": 0,
+    "Fecha": "2026-12-01",
+    "Numero": "IT-COM-REEMPLAZAR"
+  },
+  "Concurrente": {
+    "Empresa": 0,
+    "Actor": 0,
+    "Orden": 0,
+    "Producto": 0,
+    "Bodega": 0,
+    "Contacto": 0,
+    "Proveedor": 0,
+    "Termino": 0,
+    "Fecha": "2026-12-01",
+    "Numero": "IT-COM-REEMPLAZAR"
+  }
+}

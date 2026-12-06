@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.ObtenerBalanceGeneralDetalle
+CREATE   PROCEDURE dbo.ObtenerBalanceGeneralDetalle
     @id_empresa        INT,
     @fecha_corte_1     DATE,
     @fecha_corte_2     DATE = NULL,
@@ -15,7 +15,7 @@ BEGIN
                 ELSE ISNULL(SUM(da.haber - da.debe), 0)
             END AS Saldo
         FROM dbo.CUENTA_CONTABLE cc
-        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable
+        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable AND EXISTS (SELECT 1 FROM dbo.ASIENTO_CONTABLE ef JOIN dbo.ESTADO ee ON ee.id_estado=ef.id_estado WHERE ef.id_asiento=da.id_asiento AND ef.id_empresa=@id_empresa AND ee.nombre_estado IN ('Contabilizado','Activo','Emitida'))
         LEFT JOIN dbo.ASIENTO_CONTABLE ac ON da.id_asiento = ac.id_asiento
         WHERE cc.id_empresa = @id_empresa
           AND cc.permite_movimientos = 1
@@ -30,7 +30,7 @@ BEGIN
                 ELSE ISNULL(SUM(da.haber - da.debe), 0)
             END AS Saldo
         FROM dbo.CUENTA_CONTABLE cc
-        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable
+        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable AND EXISTS (SELECT 1 FROM dbo.ASIENTO_CONTABLE ef JOIN dbo.ESTADO ee ON ee.id_estado=ef.id_estado WHERE ef.id_asiento=da.id_asiento AND ef.id_empresa=@id_empresa AND ee.nombre_estado IN ('Contabilizado','Activo','Emitida'))
         LEFT JOIN dbo.ASIENTO_CONTABLE ac ON da.id_asiento = ac.id_asiento
         WHERE cc.id_empresa = @id_empresa
           AND cc.permite_movimientos = 1

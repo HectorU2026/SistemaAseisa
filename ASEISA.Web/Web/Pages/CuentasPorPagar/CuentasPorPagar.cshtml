@@ -27,15 +27,15 @@
     <form method="get" class="cxp-filtros">
         <div class="cxp-search">
             <i class="bi bi-search"></i>
-            <input type="text" name="busqueda" value="@Request.Query["busqueda"]" placeholder="Buscar por proveedor o factura..." />
+            <input type="text" name="busqueda" maxlength="150" value="@Request.Query["busqueda"]" placeholder="Buscar por proveedor o factura..." />
         </div>
         
         <select name="idEstado" class="form-select">
             <option value="">Todos los estados</option>
-            <option value="1" selected="@(Request.Query["idEstado"] == "1")">Pendiente</option>
-            <option value="2" selected="@(Request.Query["idEstado"] == "2")">Pagada</option>
-            <option value="3" selected="@(Request.Query["idEstado"] == "3")">Vencida</option>
-            <option value="4" selected="@(Request.Query["idEstado"] == "4")">Abono</option>
+            @foreach(var estado in Model.Estados)
+            {
+                <option value="@estado.IdEstado" selected="@(Request.Query["idEstado"] == estado.IdEstado.ToString())">@estado.NombreEstado</option>
+            }
         </select>
 
         <input type="date" name="fecha" value="@Request.Query["fecha"]" class="form-control" title="Fecha de Vencimiento" />

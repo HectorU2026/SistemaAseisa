@@ -2,11 +2,14 @@ CREATE PROCEDURE dbo.RegistrarPagoFactura
     @id_factura  INT,
     @id_empresa  INT,
     @monto       DECIMAL(18, 2),
-    @metodo_pago VARCHAR(50)
+    @metodo_pago VARCHAR(50),
+    @id_usuario INT,
+    @clave_operacion UNIQUEIDENTIFIER=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    IF @clave_operacion IS NULL OR @clave_operacion='00000000-0000-0000-0000-000000000000' THROW 51502,'La clave de operación no es válida.',1;
 
     DECLARE @id_estado_factura_emitida INT;
     DECLARE @id_estado_factura_pagada INT;
@@ -32,6 +35,16 @@ BEGIN
 
     BEGIN TRY
         BEGIN TRANSACTION;
+        EXEC dbo.ValidarActorContable @empresa=@id_empresa,@actor=@id_usuario;
+        IF @clave_operacion IS NOT NULL BEGIN
+        DECLARE @lock_cobro INT,@recurso_cobro NVARCHAR(255)=CONCAT('COBRO-',CONVERT(VARCHAR(36),@clave_operacion));
+        EXEC @lock_cobro=sys.sp_getapplock @Resource=@recurso_cobro,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=8000;
+        IF @lock_cobro<0 THROW 51509,'No fue posible bloquear el cobro.',1;
+        IF EXISTS(SELECT 1 FROM dbo.PAGO_CLIENTE WHERE clave_operacion=@clave_operacion) BEGIN
+        IF NOT EXISTS(SELECT 1 FROM dbo.PAGO_CLIENTE p JOIN dbo.CUENTA_POR_COBRAR c ON c.id_cuenta_cobrar=p.id_cuenta_cobrar JOIN dbo.FACTURA f ON f.id_venta=c.id_venta WHERE p.clave_operacion=@clave_operacion AND f.id_empresa=@id_empresa AND f.id_factura=@id_factura AND p.monto=@monto AND p.metodo_pago=TRIM(@metodo_pago) AND p.id_cuenta_bancaria IS NULL)THROW 51506,'La clave ya fue utilizada para otra operación.',1;
+        COMMIT;
+        SELECT 1 Codigo,'Pago ya confirmado' Mensaje,f.id_factura IdFactura,f.numero_factura NumeroFactura,e.nombre_estado Estado,f.saldo_pendiente SaldoPendiente,p.id_pago_cliente IdPagoCliente,f.version_fila VersionFila FROM dbo.PAGO_CLIENTE p JOIN dbo.CUENTA_POR_COBRAR c ON c.id_cuenta_cobrar=p.id_cuenta_cobrar JOIN dbo.FACTURA f ON f.id_venta=c.id_venta JOIN dbo.ESTADO_FACTURA e ON e.id_estado_factura=f.id_estado_factura WHERE p.clave_operacion=@clave_operacion AND f.id_factura=@id_factura AND f.id_empresa=@id_empresa;
+        RETURN;END;END;
 
         SET @metodo = NULLIF(LTRIM(RTRIM(@metodo_pago)), '');
 
@@ -342,7 +355,7 @@ BEGIN
             monto,
             metodo_pago,
             referencia,
-            id_estado
+            id_estado, clave_operacion
         )
         VALUES
         (
@@ -352,7 +365,7 @@ BEGIN
             @monto,
             @metodo,
             NULL,
-            @id_estado_activo
+            @id_estado_activo, @clave_operacion
         );
 
         SET @id_pago_cliente = CONVERT(INT, SCOPE_IDENTITY());
@@ -368,6 +381,9 @@ BEGIN
         SET saldo_pendiente = @saldo_nuevo
         WHERE id_cuenta_cobrar = @id_cuenta_cobrar;
 
+        DECLARE @asiento_cobro INT;
+        EXEC dbo.GenerarAsientoOperacion @empresa=@id_empresa,@actor=@id_usuario,@tipo='CobroVenta',@origen=@id_pago_cliente,@asiento=@asiento_cobro OUTPUT;
+        INSERT dbo.BITACORA(id_empresa,id_usuario,tabla_afectada,registro_id,accion,valor_nuevo)VALUES(@id_empresa,@id_usuario,'PAGO_CLIENTE',CONVERT(VARCHAR(100),@id_pago_cliente),'REGISTRAR_PAGO_FACTURA',CONCAT('Factura ',@id_factura,'; asiento ',@asiento_cobro));
         COMMIT TRANSACTION;
 
         SELECT

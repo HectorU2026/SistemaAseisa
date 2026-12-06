@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
+using ASEISA.Errores;
+using System.Net;
 using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
 using Microsoft.AspNetCore.Authorization;
@@ -7,11 +10,12 @@ using System.Text.Json;
 
 namespace Web.Pages.Ventas
 {
-
     [Authorize(Roles = "Administrador,Vendedor")]
+    [CulturaCotizacion]
     public class EditarModel : PageModel
     {
         private readonly IConfiguracion _configuracion;
+        private readonly IHttpClientFactory _clientes;
 
         [BindProperty]
         public CotizacionRequest Cotizacion { get; set; } = new();
@@ -20,14 +24,14 @@ namespace Web.Pages.Ventas
         public List<ProductoCatalogoItem> Productos { get; set; } = new();
         public string? MensajeError { get; set; }
 
-        public EditarModel(IConfiguracion configuracion)
+        public EditarModel(IConfiguracion configuracion,IHttpClientFactory clientes)
         {
-            _configuracion = configuracion;
+            _configuracion = configuracion;_clientes=clientes;
         }
 
         public async Task<IActionResult> OnGetAsync(int idCotizacion)
         {
-            if (User.FindFirst("Empresa") is null)
+            if (ObtenerIdEmpresa()<=0)
                 return RedirectToPage("/Seguridad/Login");
 
             var cliente = ObtenerClienteConToken();
@@ -51,8 +55,8 @@ namespace Web.Pages.Ventas
                 return RedirectToPage("/Ventas/Ventas");
             }
 
-            // VEN-003: Solo permitir edición si está en estado "Cotización" (IdEstado == 1)
-            if (detallada.IdEstado != 1 && !string.Equals(detallada.NombreEstado, "Cotización", StringComparison.OrdinalIgnoreCase))
+            // El identificador del catálogo puede cambiar: validar el nombre del estado.
+            if (!string.Equals(detallada.NombreEstado, "Cotización", StringComparison.OrdinalIgnoreCase))
             {
                 TempData["Error"] = "Solo se pueden editar cotizaciones que se encuentren en estado 'Cotización'.";
                 return RedirectToPage("/Ventas/Ventas");
@@ -95,48 +99,15 @@ namespace Web.Pages.Ventas
             if (User.FindFirst("Empresa") is null)
                 return RedirectToPage("/Seguridad/Login");
 
-            var detallesValidos = (Cotizacion.Detalles ?? new())
-                .Where(d => d.IdProducto > 0 && d.Cantidad > 0)
-                .ToList();
+            if(!ModelState.IsValid){Response.StatusCode=400;MensajeError="Revise los campos numéricos: utilice números sin separadores de miles y punto decimal.";await CargarCatalogosAsync();return Page();}
+            try{ImportesCotizacion.Calcular(Cotizacion);}catch(System.ComponentModel.DataAnnotations.ValidationException e){Response.StatusCode=400;MensajeError=e.Message;await CargarCatalogosAsync();return Page();}
+            if(Cotizacion.IdCliente<=0||string.IsNullOrWhiteSpace(Cotizacion.NumeroCotizacion)||Cotizacion.IdCotizacion<=0){Response.StatusCode=400;MensajeError="Seleccione el cliente e indique los datos obligatorios de la cotización.";await CargarCatalogosAsync();return Page();}
+            Cotizacion.IdEmpresa=ObtenerIdEmpresa();
 
-            if (Cotizacion.IdCotizacion <= 0
-                || Cotizacion.IdCliente <= 0
-                || string.IsNullOrWhiteSpace(Cotizacion.NumeroCotizacion)
-                || !detallesValidos.Any())
-            {
-                MensajeError = "Complete todos los datos obligatorios y mantenga al menos un producto válido.";
-                await CargarCatalogosAsync();
-                return Page();
-            }
-
-            decimal subtotalBruto = 0m;
-            decimal totalDescuento = 0m;
-            decimal totalImpuesto = 0m;
-
-            foreach (var d in detallesValidos)
-            {
-                d.IdCotizacion = Cotizacion.IdCotizacion;
-                decimal bruto = d.Cantidad * d.PrecioUnitario;
-                decimal desc = bruto * ((d.PorcentajeDescuento ?? 0m) / 100m);
-                decimal neto = bruto - desc;
-                decimal imp = neto * ((d.PorcentajeImpuesto ?? 0m) / 100m);
-
-                d.Subtotal = Math.Round(neto, 2);
-                subtotalBruto += bruto;
-                totalDescuento += desc;
-                totalImpuesto += imp;
-            }
-
-            Cotizacion.IdEmpresa = ObtenerIdEmpresa();
-            Cotizacion.IdEstado = 1;
-            Cotizacion.Moneda = string.IsNullOrWhiteSpace(Cotizacion.Moneda) ? "CRC" : Cotizacion.Moneda;
-            Cotizacion.TipoCambio ??= 1.00m;
-            Cotizacion.Subtotal = Math.Round(subtotalBruto, 2);
-            Cotizacion.Descuento = Math.Round(totalDescuento, 2);
-            Cotizacion.Impuesto = Math.Round(totalImpuesto, 2);
-            Cotizacion.Total = Math.Round(subtotalBruto - totalDescuento + totalImpuesto, 2);
-            Cotizacion.Detalles = detallesValidos;
-
+            Cotizacion.Moneda=string.IsNullOrWhiteSpace(Cotizacion.Moneda)?"CRC":Cotizacion.Moneda;
+            Cotizacion.TipoCambio??=1m;
+            foreach(var d in Cotizacion.Detalles)d.IdCotizacion=Cotizacion.IdCotizacion;
+            try{
             string endpoint = _configuracion.ObtenerMetodo("ApiEndPoints", "EditarCotizacionFlujo");
             var cliente = ObtenerClienteConToken();
             var respuesta = await cliente.PutAsJsonAsync(endpoint, Cotizacion);
@@ -148,12 +119,15 @@ namespace Web.Pages.Ventas
             }
             else
             {
-                var error = await respuesta.Content.ReadAsStringAsync();
-                MensajeError = string.IsNullOrWhiteSpace(error)
-                    ? "Ocurrió un error al actualizar la cotización."
-                    : error.Trim('"');
+                Response.StatusCode=(int)respuesta.StatusCode;
+                MensajeError=await MensajesErrores.Leer(respuesta);
                 await CargarCatalogosAsync();
                 return Page();
+            }
+            }catch(HttpRequestException e){
+                if(e.StatusCode==HttpStatusCode.Unauthorized)return Challenge();if(e.StatusCode==HttpStatusCode.Forbidden)return Forbid();
+                Response.StatusCode=(int)(e.StatusCode??HttpStatusCode.ServiceUnavailable);MensajeError=MensajesErrores.DesdeExcepcion(e,true);
+                try{await CargarCatalogosAsync();}catch(HttpRequestException){}return Page();
             }
         }
 
@@ -194,15 +168,14 @@ namespace Web.Pages.Ventas
 
         private int ObtenerIdEmpresa()
         {
-            var empresaStr = User.FindFirst("IdEmpresa")?.Value
-                             ?? User.FindFirst("Empresa")?.Value;
-            return int.TryParse(empresaStr, out int idEmpresa) && idEmpresa > 0 ? idEmpresa : 1;
+            var empresaStr = User.FindFirst("Empresa")?.Value;
+            return int.TryParse(empresaStr, out int idEmpresa) && idEmpresa > 0 ? idEmpresa : 0;
         }
 
         private HttpClient ObtenerClienteConToken()
         {
             var tokenClaim = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "Token");
-            var cliente = new HttpClient();
+            var cliente = _clientes.CreateClient();
             if (tokenClaim != null)
             {
                 cliente.DefaultRequestHeaders.Authorization =

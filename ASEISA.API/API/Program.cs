@@ -77,6 +77,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.EventsType = typeof(RevalidacionJwtEvents);
     });
 builder.Services.AddAuthorization();
+builder.Services.AddScoped<IContabilidadDA, ContabilidadDA>();
+builder.Services.AddScoped<IContabilidadFlujo, ContabilidadFlujo>();
 builder.Services.AddScoped<IContextoUsuarioDA, ContextoUsuarioDA>();
 builder.Services.AddScoped<IContextoUsuarioFlujo, ContextoUsuarioFlujo>();
 builder.Services.AddScoped<RevalidacionJwtEvents>();

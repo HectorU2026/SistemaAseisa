@@ -1,0 +1,2 @@
+@{var errores=Web.Modelos.ContabilidadVista.Errores(ViewData.ModelState);}
+@if(errores.Length>0){<div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach(var error in errores){<li>@error</li>}</ul></div>}

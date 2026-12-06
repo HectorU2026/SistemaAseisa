@@ -1,4 +1,4 @@
-﻿using Abstracciones.Interfaces.DA;
+using Abstracciones.Interfaces.DA;
 using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using DA;
@@ -60,7 +60,7 @@ namespace Flujo
                 return 0; // Campos incompletos
             }
 
-            if (pago.Monto <= 0)
+            if (pago.Monto <= 0 || pago.Monto>9999999999999999.99m || decimal.Round(pago.Monto.Value,2)!=pago.Monto.Value)
             {
                 return 2; // El pago debe ser mayor a cero
             }

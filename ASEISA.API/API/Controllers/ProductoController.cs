@@ -22,6 +22,8 @@ namespace API.Controllers
             this.usuarioFlujo = usuarioFlujo;
         }
 
+        [HttpGet("impuestos"),Authorize(Roles="Administrador,Contador,Comprador")]
+        public async Task<IActionResult> Impuestos(){if(!int.TryParse(User.FindFirst("Empresa")?.Value,out var empresa)||empresa<=0)return Forbid();return Ok(await productoFlujo.ObtenerImpuestosProducto(empresa));}
         [HttpPost("RegistrarProducto")]
         [Authorize(Roles = "Administrador,Contador,Comprador")]
         public async Task<ActionResult> RegistrarProducto(Producto producto)

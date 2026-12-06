@@ -78,6 +78,11 @@ public class CompraProductoRequest : IValidatableObject
 
 public class CompraResponse
 {
+    public bool TieneRecepciones {get;set;}
+    public bool RecepcionCompleta {get;set;}
+    public bool PuedeFacturar {get;set;}
+    public string? MotivoFacturacion {get;set;}
+    public FacturaProveedorResponse? Factura {get;set;}
     public int IdCompra { get; set; }
     public int IdEmpresa { get; set; }
     public string? NombreComercial { get; set; }
@@ -107,8 +112,9 @@ public class CompraResponse
     public List<CompraEventoResponse> Historial { get; set; } = new();
 }
 
-public class CompraProductoResponse
-{
+public class CompraProductoResponse {
+    public decimal CantidadRecibida {get;set;}
+    public decimal CantidadPendiente {get;set;}
     public int IdProducto { get; set; }
     public string Codigo { get; set; } = string.Empty;
     public string Producto { get; set; } = string.Empty;
@@ -212,8 +218,9 @@ public class ComprasFacturarRequest
 }
 
 
-public class ComprasFacturarResponse
-{
+public class ComprasFacturarResponse {
+    public int IdFacturaProveedor {get;set;}
+    public int IdAsiento {get;set;}
     public int IdCuentaPagar { get; set; }
     public int IdOrdenCompra { get; set; }
     public int IdProveedor { get; set; }
@@ -227,3 +234,10 @@ public class ComprasFacturarResponse
 public class CompraCambioEstadoRequest { public int IdEstado { get; set; } public DateTime? VersionEsperada { get; set; } }
 
 public class CompraEventoResponse { public DateTime Fecha { get; set; } public string Accion { get; set; } = ""; public string Actor { get; set; } = ""; }
+
+public sealed class FacturaProveedorResponse {
+ public int IdFacturaProveedor{get;set;} public string Numero{get;set;}="";public DateTime Fecha{get;set;}public DateTime Vencimiento{get;set;}
+ public int DiasCredito{get;set;}public string? TerminoPago{get;set;}public string Moneda{get;set;}="";public decimal Subtotal{get;set;}public decimal Descuento{get;set;}public decimal IVA{get;set;}public decimal Total{get;set;}
+ public int IdCuentaPagar{get;set;}public decimal SaldoPendiente{get;set;}public string EstadoObligacion{get;set;}="";public int IdAsiento{get;set;}public string NumeroAsiento{get;set;}="";public string EstadoAsiento{get;set;}="";
+ public List<CompraProductoResponse> Productos{get;set;}=new();
+}
