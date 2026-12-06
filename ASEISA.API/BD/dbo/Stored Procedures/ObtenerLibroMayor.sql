@@ -27,14 +27,15 @@ BEGIN
                                ELSE da.haber - da.debe END), 0)  
         FROM dbo.DETALLE_ASIENTO da  
         INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento  
-        INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado AND e.nombre_estado <> 'Borrador'  
+        INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado AND e.nombre_estado IN ('Contabilizado','Activo','Emitida')
         WHERE ac.id_empresa = @id_empresa  
           AND da.id_cuenta_contable = @id_cuenta_contable  
           AND ac.fecha_asiento < @fecha_inicio  
     );  
   
     SELECT  
-        ac.id_asiento                                            AS IdAsiento,  
+        ac.id_asiento                                            AS IdAsiento,
+        da.id_linea                                              AS IdLinea,  
         ac.fecha_asiento                                         AS Fecha,  
         ac.numero_asiento                                        AS Referencia,  
         COALESCE(NULLIF(da.descripcion, ''), ac.descripcion)     AS Descripcion,  
@@ -42,12 +43,12 @@ BEGIN
         da.haber                                                 AS Credito,  
         @saldo_inicial + SUM(CASE WHEN @naturaleza = 'Deudora' THEN da.debe - da.haber  
                                   ELSE da.haber - da.debe END)  
-                         OVER (ORDER BY ac.fecha_asiento, ac.id_asiento  
+                         OVER (ORDER BY ac.fecha_asiento, ac.id_asiento, da.id_linea  
                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS SaldoAcumulado  
     INTO #Mayor  
     FROM dbo.DETALLE_ASIENTO da  
     INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento  
-    INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado AND e.nombre_estado <> 'Borrador'  
+    INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado AND e.nombre_estado IN ('Contabilizado','Activo','Emitida')
     WHERE ac.id_empresa = @id_empresa  
       AND da.id_cuenta_contable = @id_cuenta_contable  
       AND ac.fecha_asiento BETWEEN @fecha_inicio AND @fecha_fin;  
@@ -66,5 +67,5 @@ BEGIN
   
     SELECT Fecha, Referencia, Descripcion, Debito, Credito, SaldoAcumulado  
     FROM #Mayor  
-    ORDER BY Fecha, IdAsiento;  
+    ORDER BY Fecha, IdAsiento, IdLinea;  
 END;

@@ -35,6 +35,14 @@ public static class MensajesErrores
     {
         var baseError=Estado(estado);
         var mensaje=codigo switch {
+            "CATALOGO_COTIZACION_NO_CONFIGURADO"=>"El estado inicial de cotización no está configurado o está duplicado. Contacte a la administración del sistema.",
+            "CONTABILIDAD_51502"=>"Revise los datos: cuentas, líneas, importes y campos obligatorios.",
+            "CONTABILIDAD_51503"=>"El registro fue modificado. Vuelva a consultarlo antes de guardar.",
+            "CONTABILIDAD_51505"=>"No se pueden realizar movimientos sin un período abierto. Revise también si hay borradores pendientes de cierre.",
+            "CONTABILIDAD_51506"=>"Ya existe un registro con ese nombre, prefijo o clave de operación.",
+            "CONTABILIDAD_51507"=>"El estado o la operación asociada impide este cambio. Los asientos de factura requieren el flujo de Facturación.",
+            "CONTABILIDAD_51508"=>"Complete la configuración contable: cuentas, diario y distribución. Los cobros requieren una factura reconocida y datos compatibles de moneda.",
+            "CONTABILIDAD_51509"=>"No fue posible completar el bloqueo contable. Verifique el resultado antes de repetir la operación.",
             "CORREO_DUPLICADO"=>"El correo electrónico ya está registrado.",
             "USUARIO_DUPLICADO"=>"El nombre de usuario generado ya está registrado. Consulte con la administración.",
             "IDENTIFICACION_DUPLICADA"=>"La identificación ya está registrada.",

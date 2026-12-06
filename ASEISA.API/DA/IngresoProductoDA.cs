@@ -37,6 +37,8 @@ namespace DA
                         : ingreso.CotizacionCompra.Trim(),
                     id_cotizacion = ingreso.IdCotizacion,
                     id_distribucion_analitica = ingreso.IdDistribucionAnalitica,
+                    id_orden_compra=ingreso.IdOrdenCompra,
+                    clave_operacion=ingreso.ClaveOperacion,
                     estado = ingreso.Estado
                 },
                 commandType: CommandType.StoredProcedure);

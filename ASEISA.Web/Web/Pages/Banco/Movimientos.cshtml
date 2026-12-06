@@ -105,10 +105,11 @@
                     {
                         foreach (var m in Model.Movimientos)
                         {
-                            bool esIngreso = string.Equals(m.TipoMovimiento, "Ingreso", StringComparison.OrdinalIgnoreCase);
+                            bool esIngreso = string.Equals(m.TipoMovimiento?.Trim(), "Ingreso", StringComparison.OrdinalIgnoreCase);
                             bool esActivo = string.Equals(m.Estado, "Activo", StringComparison.OrdinalIgnoreCase);
-                            string montoClase = esIngreso ? "monto-in" : "monto-out";
-                            string signo = esIngreso ? "+" : "-";
+                            bool esEgreso = string.Equals(m.TipoMovimiento?.Trim(), "Egreso", StringComparison.OrdinalIgnoreCase);
+                            string montoClase = esIngreso ? "monto-in" : esEgreso ? "monto-out" : "text-muted";
+                            string signo = esIngreso ? "+" : esEgreso ? "-" : "";
 
                             <tr>
                                 <td class="fw-semibold text-muted">#@m.IdMovimientoBancario</td>
@@ -126,7 +127,7 @@
                                         @m.Estado
                                     </span>
                                 </td>
-                                <td class="text-end @montoClase">@signo ₡@m.Monto.ToString("N2")</td>
+                                <td class="text-end @montoClase">@signo @Web.Pages.Banco.MonedaBanco.Simbolo(m.Moneda)@m.Monto.ToString("N2")</td>
                             </tr>
                         }
                     }

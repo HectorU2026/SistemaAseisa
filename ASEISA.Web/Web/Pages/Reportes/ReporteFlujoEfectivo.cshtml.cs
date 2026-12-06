@@ -6,6 +6,7 @@ using Web.Servicios;
 
 namespace Web.Pages.Reportes
 {
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles="Administrador,Contador,Auxiliar")]
     public class ReporteFlujoEfectivoModel : PageModel
     {
         private readonly ReportesApiService _apiService;
@@ -86,6 +87,8 @@ namespace Web.Pages.Reportes
             {
                 var filtros = new Dictionary<string, string>
                 {
+                    { "ordenar_por", OrdenarPor ?? "" },
+                    { "ascendente", Ascendente.ToString().ToLowerInvariant() },
                     { "fecha_inicio", inicio.ToString("yyyy-MM-dd") },
                     { "fecha_fin", fin.ToString("yyyy-MM-dd") },
                     { "incluir_pendientes", (!ExcluirPendientes).ToString().ToLower() }

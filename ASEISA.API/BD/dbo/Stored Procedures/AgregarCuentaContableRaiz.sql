@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE [dbo].[AgregarCuentaContableRaiz]
+CREATE   PROCEDURE [dbo].[AgregarCuentaContableRaiz]
     @idEmpresa INT,
     @idUsuario INT,
     @codigo VARCHAR(50),
@@ -14,6 +14,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=1;
 
     SET @codigo = NULLIF(TRIM(@codigo), '');
     SET @nombre = NULLIF(TRIM(@nombre), '');
@@ -24,7 +25,7 @@ BEGIN
        OR @naturaleza NOT IN ('Deudora', 'Acreedora')
         THROW 51401, 'Complete los datos y seleccione una clasificación válida.', 1;
 
-    IF @idEstado IS NULL OR @idEstado NOT IN (1, 2)
+    IF @idEstado IS NULL OR @idEstado NOT IN (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado IN ('Activo','Inactivo'))
         THROW 51402, 'Seleccione un estado válido.', 1;
 
     SET @categoriaFlujo = NULLIF(TRIM(@categoriaFlujo), '');

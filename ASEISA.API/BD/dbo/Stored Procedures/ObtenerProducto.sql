@@ -12,6 +12,7 @@ BEGIN
         p.tipo_producto AS TipoProducto,
         p.politica_facturacion AS PoliticaFacturacion,
         p.precio_venta AS PrecioVenta,
+        p.id_impuesto_venta AS IdImpuestoVenta,p.id_impuesto_compra AS IdImpuestoCompra,
         p.porcentaje_impuesto_venta AS PorcentajeImpuestoVenta,
         p.costo_promedio AS CostoPromedio,
         p.porcentaje_impuesto_compra AS PorcentajeImpuestoCompra,

@@ -32,6 +32,8 @@ namespace Flujo
                 return 0;
             }
 
+            if(!ingreso.IdOrdenCompra.HasValue&&ingreso.ClaveOperacion.HasValue)return 14;
+            if(ingreso.IdOrdenCompra.HasValue&&(ingreso.IdOrdenCompra<=0||ingreso.ClaveOperacion is null||ingreso.ClaveOperacion==Guid.Empty||ingreso.Cantidad<=0||ingreso.Cantidad>99999999999999.9999m||decimal.Round(ingreso.Cantidad.Value,4)!=ingreso.Cantidad||!string.Equals(ingreso.TipoOperacion?.Trim(),"recepcion",StringComparison.OrdinalIgnoreCase)))return 14;
             if (ingreso.Cantidad < 0)
             {
                 return 2;

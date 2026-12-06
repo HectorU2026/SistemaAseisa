@@ -1,4 +1,4 @@
-﻿-- Lista, detalle y selector de cuentas principales.
+-- Lista, detalle y selector de cuentas principales.
 CREATE   PROCEDURE dbo.ConsultarCuentasContables
     @idEmpresa INT,
     @idCuentaContable INT = NULL,
@@ -7,7 +7,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT c.id_cuenta_contable AS IdCuentaContable,
+    SELECT c.version_fila AS Version,c.id_cuenta_contable AS IdCuentaContable,
            c.codigo AS Codigo,
            c.nombre AS Nombre,
            c.tipo_cuenta AS TipoCuenta,
@@ -20,7 +20,7 @@ BEGIN
            p.nombre AS CuentaPrincipal,
            c.conciliacion_pagos AS ConciliacionPagos,
            c.impuestos AS Impuestos,
-           c.descripcion AS Descripcion
+           c.categoria_flujo AS CategoriaFlujo, c.descripcion AS Descripcion
     FROM dbo.CUENTA_CONTABLE c
     INNER JOIN dbo.ESTADO e ON e.id_estado = c.id_estado
     LEFT JOIN dbo.CUENTA_CONTABLE p
@@ -29,6 +29,6 @@ BEGIN
     WHERE c.id_empresa = @idEmpresa
       AND (@idCuentaContable IS NULL
            OR c.id_cuenta_contable = @idCuentaContable)
-      AND (@soloActivas = 0 OR c.id_estado = 1)
+      AND (@soloActivas = 0 OR c.id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo'))
     ORDER BY c.codigo, c.id_cuenta_contable;
 END;

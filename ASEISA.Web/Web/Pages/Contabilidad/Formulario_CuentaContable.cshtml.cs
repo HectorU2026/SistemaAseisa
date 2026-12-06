@@ -12,12 +12,15 @@ namespace Web.Pages.Contabilidad;
 [Authorize(Roles = "Administrador,Contador,Auxiliar")]
 public class Formulario_CuentaContableModel(CuentaContableApiService servicio) : PageModel
 {
+    [BindProperty(SupportsGet=true)] public string? Volver {get;set;}
+    public string Retorno=>Web.Errores.RutasError.Local(Volver) is string local&&local.Split('?','#')[0].Equals("/Contabilidad/Listado_CuentaContable",StringComparison.OrdinalIgnoreCase)?local:"/Contabilidad/Listado_CuentaContable";
     [BindProperty]
     public CuentaDatos Datos { get; set; } = new();
     public int? Id { get; private set; }
     public bool EsRaiz { get; private set; }
     public bool RequierePrincipal { get; private set; }
     public bool PuedeGuardar { get; private set; }
+    public List<Abstracciones.Modelos.OpcionContable> Estados {get;set;}=[];
     public List<SelectListItem> Principales { get; private set; } = new();
 
     public Task<IActionResult> OnGetAsync(int? id, bool raiz, CancellationToken ct) => ProcesarAsync(id, raiz, false, ct);
@@ -33,6 +36,8 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
         if (string.IsNullOrWhiteSpace(token)) return RedirectToPage("/Seguridad/Login");
         try
         {
+            Estados=await servicio.EstadosAsync(token,ct);
+            if(!guardar&&!id.HasValue)Datos.IdEstado=Estados.FirstOrDefault(e=>e.Nombre=="Activo")?.Id;
             var actual = id is int valor ? await servicio.ObtenerDetalleAsync(valor, token, ct) : null;
             RequierePrincipal = actual?.IdCuentaPrincipal is not null;
             if (actual is not null) Datos.Codigo = actual.Codigo;
@@ -45,13 +50,13 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
                     ConciliacionPagos = actual.ConciliacionPagos,
                     IdEstado = actual.IdEstado,
                     Impuestos = actual.Impuestos,
-                    Descripcion = actual.Descripcion
+                    Descripcion = actual.Descripcion, CategoriaFlujo = actual.CategoriaFlujo,Version=actual.Version
                 };
 
             var cuentas = EsRaiz ? new List<CuentaFila>() : await servicio.ObtenerAsync(token, ct);
             Principales = cuentas.Where(c => c.IdCuentaContable != id &&
                 (c.IdCuentaContable == actual?.IdCuentaPrincipal ||
-                (c.IdEstado == 1 && (actual is null ||
+                (c.Estado == "Activo" && (actual is null ||
                     (string.Equals(c.TipoCuenta, actual.TipoCuenta, StringComparison.OrdinalIgnoreCase) &&
                      string.Equals(c.Naturaleza, actual.Naturaleza, StringComparison.OrdinalIgnoreCase))))))
                 .Select(c => new SelectListItem($"{c.Codigo} — {c.Nombre}", c.IdCuentaContable.ToString()))
@@ -62,19 +67,19 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
             if (actual is null)
             {
                 if (string.IsNullOrWhiteSpace(Datos.Codigo))
-                    ModelState.AddModelError("Datos.Codigo", "Escribí el código de la cuenta.");
-                if (Datos.IdEstado is not (1 or 2))
-                    ModelState.AddModelError("Datos.IdEstado", "Seleccioná el estado inicial.");
+                    ModelState.AddModelError("Datos.Codigo", "Escriba el código de la cuenta.");
+                if (!Estados.Any(e=>e.Id==Datos.IdEstado))
+                    ModelState.AddModelError("Datos.IdEstado", "Seleccione el estado inicial.");
             }
             if (!EsRaiz && Datos.IdCuentaPrincipal is null && (actual is null || actual.IdCuentaPrincipal.HasValue))
-                ModelState.AddModelError("Datos.IdCuentaPrincipal", "Seleccioná una cuenta principal.");
+                ModelState.AddModelError("Datos.IdCuentaPrincipal", "Seleccione una cuenta principal.");
 
             if (EsRaiz)
             {
                 if (Datos.TipoCuenta is not ("Activo" or "Pasivo" or "Patrimonio" or "Ingreso" or "Gasto"))
-                    ModelState.AddModelError("Datos.TipoCuenta", "Seleccioná el tipo de cuenta.");
+                    ModelState.AddModelError("Datos.TipoCuenta", "Seleccione el tipo de cuenta.");
                 if (Datos.Naturaleza is not ("Deudora" or "Acreedora"))
-                    ModelState.AddModelError("Datos.Naturaleza", "Seleccioná la naturaleza.");
+                    ModelState.AddModelError("Datos.Naturaleza", "Seleccione la naturaleza.");
             }
             if (!ModelState.IsValid || !PuedeGuardar) return Page();
 
@@ -84,7 +89,7 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
                 Datos.IdCuentaPrincipal,
                 Datos.ConciliacionPagos,
                 Datos.Impuestos,
-                Datos.Descripcion
+                Datos.Descripcion, Datos.CategoriaFlujo, Datos.Version
             };
             object datos = id.HasValue ? datosEditar : new
             {
@@ -94,7 +99,7 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
                 Datos.ConciliacionPagos,
                 Datos.IdEstado,
                 Datos.Impuestos,
-                Datos.Descripcion
+                Datos.Descripcion, Datos.CategoriaFlujo, Datos.Version
             };
 
             var error = EsRaiz
@@ -107,7 +112,7 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
                     Datos.ConciliacionPagos,
                     Datos.IdEstado,
                     Datos.Impuestos,
-                    Datos.Descripcion
+                    Datos.Descripcion, Datos.CategoriaFlujo, Datos.Version
                 }, token, ct)
                 : await servicio.GuardarAsync(id, datos, token, ct);
             if (error is not null)
@@ -118,12 +123,12 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
             if (EsRaiz)
             {
                 TempData["MensajeCuenta"] = "Cuenta raíz creada con éxito.";
-                return RedirectToPage("./Listado_CuentaContable");
+                return LocalRedirect(Retorno);
             }
 
             TempData["MensajeExito"] = id.HasValue ? "Cuenta contable editada con éxito."
                 : "Cuenta contable creada con éxito.";
-            return RedirectToPage("./Index");
+            return LocalRedirect(Retorno);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         { return RedirectToPage("/Seguridad/Login"); }
@@ -132,7 +137,7 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound && id.HasValue)
         { return NotFound(); }
         catch (Exception ex) when (EsErrorDeCarga(ex, ct))
-        { ModelState.AddModelError(string.Empty, "No fue posible completar la solicitud. Intentá nuevamente."); }
+        { ModelState.AddModelError(string.Empty, "No fue posible completar la solicitud. Intente nuevamente."); }
         return Page();
     }
 
@@ -142,16 +147,18 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
         [Required, StringLength(150)] public string? Nombre { get; set; }
         [Range(1, int.MaxValue)] public int? IdCuentaPrincipal { get; set; }
         [Required] public bool? ConciliacionPagos { get; set; }
-        public int? IdEstado { get; set; } = 1;
+        public int? IdEstado { get; set; }
+        public byte[]? Version {get;set;}
         public string? TipoCuenta { get; set; }
         public string? Naturaleza { get; set; }
         public decimal? Impuestos { get; set; }
         [StringLength(500)] public string? Descripcion { get; set; }
+        [StringLength(20)] public string? CategoriaFlujo { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (Impuestos is decimal v && (v < -99999.9999m || v > 99999.9999m || decimal.Round(v, 4) != v))
-                yield return new ValidationResult("Ingresá hasta cinco dígitos enteros y cuatro decimales.",
+                yield return new ValidationResult("Ingrese hasta cinco dígitos enteros y cuatro decimales.",
                     new[] { nameof(Impuestos) });
         }
     }

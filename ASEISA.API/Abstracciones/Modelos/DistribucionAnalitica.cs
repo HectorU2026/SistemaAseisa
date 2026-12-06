@@ -1,9 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Abstracciones.Modelos;
 
 public class DistribucionAnaliticaRequest : IValidatableObject
 {
+    public byte[]? Version {get;set;}
     [Required(ErrorMessage = "Escriba todos los datos requeridos")]
     [Range(1, int.MaxValue)]
     public int? IdProveedor { get; set; }
@@ -30,6 +31,7 @@ public class DistribucionAnaliticaRequest : IValidatableObject
 
 public class DistribucionAnaliticaResponse
 {
+    public byte[]? Version {get;set;}
     public int IdDistribucion { get; set; }
     public int IdProveedor { get; set; }
     public int IdProducto { get; set; }

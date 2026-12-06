@@ -5,6 +5,7 @@ using Web.Servicios;
 
 namespace Web.Pages.Reportes
 {
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles="Administrador,Contador,Auxiliar")]
     public class BalanceGeneralModel : PageModel
     {
         private readonly ReportesApiService _apiService;

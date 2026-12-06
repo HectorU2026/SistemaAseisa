@@ -6,6 +6,7 @@ using Web.Servicios;
 
 namespace Web.Pages.Reportes
 {
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles="Administrador,Contador,Auxiliar")]
     public class ReporteLibroMayorModel : PageModel
     {
         private readonly ReportesApiService _apiService;
@@ -82,6 +83,8 @@ namespace Web.Pages.Reportes
             {
                 var filtros = new Dictionary<string, string>
         {
+                    { "ordenar_por", OrdenarPor ?? "" },
+                    { "ascendente", Ascendente.ToString().ToLowerInvariant() },
             { "id_cuenta_contable", IdCuentaContable.ToString() },
             { "fecha_inicio", FechaInicio.ToString("yyyy-MM-dd") },
             { "fecha_fin", FechaFin.ToString("yyyy-MM-dd") }

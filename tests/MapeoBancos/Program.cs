@@ -1,0 +1,21 @@
+using System.Data;
+using System.Text.Json;
+using Dapper;
+using Abstracciones.Modelos;
+var tabla=new DataTable();
+foreach(var (nombre,tipo) in new (string,Type)[]{("IdMovimientoBancario",typeof(int)),("NumeroCuenta",typeof(string)),("Moneda",typeof(string)),("FechaMovimiento",typeof(DateTime)),("TipoMovimiento",typeof(string)),("Monto",typeof(decimal)),("Descripcion",typeof(string)),("Referencia",typeof(string)),("Estado",typeof(string))})tabla.Columns.Add(nombre,tipo);
+tabla.Rows.Add(7,"CUENTA-SINTETICA","CRC",new DateTime(2026,12,4),"Ingreso",10000m,"Abono sintético","TEST","Activo");
+tabla.Rows.Add(8,"OTRA-SINTETICA","USD",new DateTime(2026,12,5),"Egreso",50m,"Salida sintética","TEST2","Activo");
+using var reader=tabla.CreateDataReader();var parser=reader.GetRowParser<MovimientoBancarioItem>();int n=0;
+void Caso(bool ok,string texto){if(!ok)throw new Exception(texto);Console.WriteLine("OK "+texto);n++;}
+reader.Read();var movimiento=parser(reader);
+Caso(movimiento.IdMovimientoBancario==7,"Dapper recupera ID");
+Caso(movimiento.FechaMovimiento==new DateTime(2026,12,4),"Dapper recupera fecha real");
+Caso(movimiento.NumeroCuenta=="CUENTA-SINTETICA","Dapper recupera cuenta");
+Caso(movimiento.TipoMovimiento=="Ingreso"&&movimiento.Monto==10000m,"Ingreso positivo conserva clasificación y monto");
+Caso(movimiento.Moneda=="CRC","Dapper recupera moneda");
+var json=JsonSerializer.Serialize(movimiento,new JsonSerializerOptions(JsonSerializerDefaults.Web));
+var copia=JsonSerializer.Deserialize<MovimientoBancarioItem>(json,new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+Caso(copia.FechaMovimiento==movimiento.FechaMovimiento&&copia.TipoMovimiento=="Ingreso"&&copia.NumeroCuenta==movimiento.NumeroCuenta,"Contrato HTTP conserva campos sin underscores");
+reader.Read();var salida=parser(reader);Caso(salida.Moneda=="USD"&&salida.TipoMovimiento=="Egreso"&&salida.Monto==50m,"Egreso y USD no se confunden con ingreso CRC");
+Console.WriteLine($"TOTAL={n}; Dapper real con lector sintético; sin SQL ni red.");

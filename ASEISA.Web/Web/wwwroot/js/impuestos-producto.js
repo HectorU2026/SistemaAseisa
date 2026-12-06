@@ -1,0 +1,1 @@
+(function(){'use strict';document.querySelectorAll('[data-impuesto-catalogo]').forEach(s=>s.addEventListener('change',()=>{const tasa=s.selectedOptions[0]?.dataset.tasa;if(tasa!==undefined){const input=s.form.elements.namedItem(s.dataset.impuestoCatalogo);input.value=tasa;input.dispatchEvent(new Event('input',{bubbles:true}));}}));})();

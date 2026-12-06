@@ -16,6 +16,7 @@ namespace Abstracciones.Modelos
     {
         public int IdMovimientoBancario { get; set; }
         public string NumeroCuenta { get; set; }
+        public string Moneda { get; set; } = string.Empty;
         public DateTime FechaMovimiento { get; set; }
         public string TipoMovimiento { get; set; }
         public decimal Monto { get; set; }

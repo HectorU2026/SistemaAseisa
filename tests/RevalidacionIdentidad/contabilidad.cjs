@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const ctx={};vm.runInNewContext(fs.readFileSync('ASEISA.Web/Web/wwwroot/js/contabilidad.js','utf8'),ctx);
+const {balance,centavos}=ctx.ContabilidadCalculo;let n=0;const caso=(nombre,f)=>{f();console.log('OK '+nombre);n++;};
+caso('importe decimal exacto',()=>assert.equal(centavos('1234567890123456.78'),123456789012345678n));
+caso('asiento balanceado con cuenta repetida',()=>{const r=balance([{cuenta:1,debe:'0.10',haber:'0'},{cuenta:1,debe:'0.20',haber:'0'},{cuenta:2,debe:'0',haber:'0.30'}]);assert.equal(r.diferencia,0n);assert.equal(r.debe,30n);});
+caso('descuadre de un centavo visible',()=>assert.equal(balance([{cuenta:1,debe:'1',haber:'0'},{cuenta:2,debe:'0',haber:'0.99'}]).diferencia,1n));
+for(const x of ['-1','texto','1.005','', '1,25'])caso('rechaza importe '+JSON.stringify(x),()=>assert.throws(()=>centavos(x)));
+caso('rechaza ambos lados',()=>assert.throws(()=>balance([{cuenta:1,debe:'1',haber:'1'},{cuenta:2,debe:'1',haber:'0'}])));
+caso('rechaza sin cuenta',()=>assert.throws(()=>balance([{cuenta:0,debe:'1',haber:'0'},{cuenta:2,debe:'0',haber:'1'}])));
+caso('rechaza línea cero',()=>assert.throws(()=>balance([{cuenta:1,debe:'0',haber:'0'},{cuenta:2,debe:'0',haber:'1'}])));
+caso('requiere dos líneas',()=>assert.throws(()=>balance([{cuenta:1,debe:'1',haber:'0'}])));
+caso('respeta límite SQL',()=>assert.throws(()=>balance([{cuenta:1,debe:'9999999999999999.99',haber:'0'},{cuenta:1,debe:'0.01',haber:'0'},{cuenta:2,debe:'0',haber:'10000000000000000'}])));
+console.log('TOTAL='+n+'; pruebas aisladas sin API ni SQL');

@@ -139,6 +139,7 @@ namespace API.Controllers
                 return BadRequest("La distribución analítica no es válida para la empresa");
             }
 
+            if(resultado is 14 or 15 or 16)return Conflict(resultado switch{14=>"La orden no admite esta recepción o no pertenece a su empresa.",15=>"La solicitud de recepción ya se utilizó con otros datos. Vuelva a consultar la orden.",_=>"La cantidad supera el pendiente de recibir o el producto no pertenece a la orden."});
             if (resultado != 1)
             {
                 return StatusCode(StatusCodes.Status500InternalServerError,

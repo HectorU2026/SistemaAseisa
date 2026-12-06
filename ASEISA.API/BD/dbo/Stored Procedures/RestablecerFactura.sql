@@ -1,4 +1,4 @@
-﻿CREATE PROCEDURE dbo.RestablecerFactura
+CREATE PROCEDURE dbo.RestablecerFactura
     @id_factura   INT,
     @id_empresa   INT,
     @id_usuario   INT,
@@ -33,6 +33,12 @@ BEGIN
 
     BEGIN TRY
         BEGIN TRANSACTION;
+        DECLARE @fecha_guardia_contable DATE;
+        SELECT @fecha_guardia_contable=CONVERT(DATE,fecha_emision) FROM dbo.FACTURA WHERE id_factura=@id_factura AND id_empresa=@id_empresa;
+        IF @fecha_guardia_contable IS NOT NULL EXEC dbo.ValidarPeriodoContable @empresa=@id_empresa,@fecha=@fecha_guardia_contable;
+        SELECT @fecha_guardia_contable=fecha_asiento FROM dbo.ASIENTO_CONTABLE WHERE id_empresa=@id_empresa AND tipo_origen='Factura' AND numero_asiento=CONCAT('AST-FAC-',@id_factura);
+        IF @fecha_guardia_contable IS NOT NULL EXEC dbo.ValidarPeriodoContable @empresa=@id_empresa,@fecha=@fecha_guardia_contable;
+
 
         IF @version_fila IS NULL
            OR DATALENGTH(@version_fila) <> 8

@@ -6,6 +6,7 @@ using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Data;
 
 namespace DA
 {
@@ -37,7 +38,7 @@ namespace DA
                     busqueda = string.IsNullOrWhiteSpace(busqueda) ? null : busqueda,
                     id_estado = idEstado,
                     fecha_vencimiento = fechaVencimiento
-                });
+                },commandType:CommandType.StoredProcedure);
 
             return resultado;
         }

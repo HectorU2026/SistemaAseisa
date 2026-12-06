@@ -120,7 +120,7 @@ namespace API.Controllers
         }
 
         [HttpPost("FacturarOrdenCompra")]
-        //[Authorize(Roles = "Administrador,Contador,Comprador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador,Comprador")]
         public async Task<IActionResult> FacturarOrdenCompra([FromBody] ComprasFacturarRequest compra)
         {
             var contexto = ObtenerContextoUsuario();
@@ -173,6 +173,7 @@ namespace API.Controllers
                 if (context.Exception is not SqlException error)
                     return;
 
+                if(error.Number is >=51221 and <=51226){var mensaje=error.Number switch{51221=>"Indique el número y la fecha de la factura del proveedor.",51222=>"Los datos no coinciden con la orden. Vuelva a consultarla.",51223=>"La orden o el número del proveedor ya tiene una factura u obligación.",51224=>"La facturación de contado permanece bloqueada.",51225=>"Complete la recepción verificable de todos los productos antes de facturar.",_=>"La recepción vinculada requiere un proceso de reversión coordinado."};context.Result=new ObjectResult(mensaje){StatusCode=error.Number is 51221 or 51222?400:409};context.ExceptionHandled=true;return;}
                 int? codigoHttp = error.Number switch
                 {
                     51201 => StatusCodes.Status403Forbidden,

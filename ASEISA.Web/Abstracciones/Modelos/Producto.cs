@@ -16,7 +16,9 @@ public class ProductoCatalogoItem
     public string TipoProducto { get; set; } = string.Empty;
     public string PoliticaFacturacion { get; set; } = string.Empty;
     public decimal PrecioVenta { get; set; }
-    public decimal PorcentajeImpuestoVenta { get; set; }
+    public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
+        public decimal PorcentajeImpuestoVenta { get; set; }
     public decimal? CostoPromedio { get; set; }
     public decimal PorcentajeImpuestoCompra { get; set; }
     public string? Descripcion { get; set; }
@@ -74,7 +76,9 @@ public class ProductoDetalle
     public string TipoProducto { get; set; } = string.Empty;
     public string PoliticaFacturacion { get; set; } = string.Empty;
     public decimal PrecioVenta { get; set; }
-    public decimal PorcentajeImpuestoVenta { get; set; }
+    public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
+        public decimal PorcentajeImpuestoVenta { get; set; }
     public decimal? CostoPromedio { get; set; }
     public decimal PorcentajeImpuestoCompra { get; set; }
     public string? Descripcion { get; set; }
@@ -99,7 +103,9 @@ public class ProductoEscritura
     public string? Descripcion { get; set; }
     public string? TipoProducto { get; set; }
     public decimal? PrecioVenta { get; set; }
-    public decimal? PorcentajeImpuestoVenta { get; set; }
+    public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
+        public decimal? PorcentajeImpuestoVenta { get; set; }
     public decimal? CostoPromedio { get; set; }
     public decimal? PorcentajeImpuestoCompra { get; set; }
     public string? PoliticaFacturacion { get; set; }
@@ -156,5 +162,7 @@ public class IngresoProductoRegistro
     public string TipoOperacion { get; set; } = string.Empty;
     public decimal? Cantidad { get; set; }
     public string? CotizacionCompra { get; set; }
+        public int? IdOrdenCompra {get;set;}
+        public Guid? ClaveOperacion {get;set;}
     public string Estado { get; set; } = string.Empty;
 }

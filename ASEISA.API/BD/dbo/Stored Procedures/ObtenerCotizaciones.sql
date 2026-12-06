@@ -23,7 +23,7 @@ BEGIN
     INNER JOIN dbo.CLIENTE cli WITH (NOLOCK) ON cli.id_cliente = c.id_cliente AND cli.id_empresa = c.id_empresa  
     INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK) ON e.id_estado_cotizacion = c.id_estado_cotizacion  
     WHERE c.id_empresa = @id_empresa  
-      AND (@id_estado_cotizacion IS NOT NULL OR c.id_estado_cotizacion NOT IN (@id_cancelada, @id_rechazada))
+      AND (@id_estado_cotizacion IS NOT NULL OR ((@id_cancelada IS NULL OR c.id_estado_cotizacion<>@id_cancelada) AND (@id_rechazada IS NULL OR c.id_estado_cotizacion<>@id_rechazada)))
       AND (@busqueda IS NULL OR c.numero_cotizacion LIKE '%' + @busqueda + '%' OR cli.nombre_razon_social LIKE '%' + @busqueda + '%')  
       AND (@id_estado_cotizacion IS NULL OR c.id_estado_cotizacion = @id_estado_cotizacion);  
   
@@ -47,7 +47,7 @@ BEGIN
     INNER JOIN dbo.CLIENTE cli WITH (NOLOCK) ON cli.id_cliente = c.id_cliente AND cli.id_empresa = c.id_empresa  
     INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK) ON e.id_estado_cotizacion = c.id_estado_cotizacion  
     WHERE c.id_empresa = @id_empresa  
-      AND (@id_estado_cotizacion IS NOT NULL OR c.id_estado_cotizacion NOT IN (@id_cancelada, @id_rechazada))
+      AND (@id_estado_cotizacion IS NOT NULL OR ((@id_cancelada IS NULL OR c.id_estado_cotizacion<>@id_cancelada) AND (@id_rechazada IS NULL OR c.id_estado_cotizacion<>@id_rechazada)))
       AND (@busqueda IS NULL OR c.numero_cotizacion LIKE '%' + @busqueda + '%' OR cli.nombre_razon_social LIKE '%' + @busqueda + '%')  
       AND (@id_estado_cotizacion IS NULL OR c.id_estado_cotizacion = @id_estado_cotizacion)  
     ORDER BY c.fecha_emision DESC, c.id_cotizacion DESC  

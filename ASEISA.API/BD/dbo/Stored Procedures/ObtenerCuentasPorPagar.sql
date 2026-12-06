@@ -18,7 +18,7 @@ BEGIN
         e.nombre_estado     AS Estado
     FROM CUENTA_POR_PAGAR cxp
     INNER JOIN ORDEN_COMPRA oc ON oc.id_orden_compra = cxp.id_orden_compra
-    INNER JOIN PROVEEDOR prov ON prov.id_proveedor = cxp.id_proveedor
+    INNER JOIN PROVEEDOR prov ON prov.id_proveedor = cxp.id_proveedor AND prov.id_empresa=oc.id_empresa
     INNER JOIN ESTADO e ON e.id_estado = cxp.id_estado
     WHERE oc.id_empresa = @id_empresa
 

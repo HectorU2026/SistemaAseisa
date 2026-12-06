@@ -75,6 +75,8 @@
             </form>
 
             <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
+                <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
                 <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
 
                 <button type="submit" class="btn btn-success d-flex align-items-center gap-2">

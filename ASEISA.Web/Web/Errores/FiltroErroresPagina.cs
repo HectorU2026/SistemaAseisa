@@ -26,7 +26,7 @@ public sealed class FiltroErroresPagina:IAsyncPageFilter
             else {
                 var mensaje=estado>=500?MensajesErrores.ParaEscritura(estado.Value):MensajesErrores.Estado(estado.Value).Mensaje;
                 var propiedad=context.HandlerInstance.GetType().GetProperty("MensajeError");
-                if(estado>=500&&propiedad?.CanWrite==true&&propiedad.PropertyType==typeof(string))propiedad.SetValue(context.HandlerInstance,mensaje);
+                if(estado>=500&&propiedad?.CanWrite==true&&propiedad.PropertyType==typeof(string)&&!(estado==503&&Equals(propiedad.GetValue(context.HandlerInstance),MensajesErrores.Codigo("CATALOGO_COTIZACION_NO_CONFIGURADO",503).Mensaje)))propiedad.SetValue(context.HandlerInstance,mensaje);
                 else if(!context.ModelState.Values.Any(v=>v.Errors.Count>0)&&propiedad?.GetValue(context.HandlerInstance) is not string){
                     context.ModelState.AddModelError("",mensaje);context.HttpContext.Items[Aviso]=mensaje;
                 }
@@ -44,7 +44,11 @@ public sealed class FiltroErroresPagina:IAsyncPageFilter
             foreach(var enlazada in modelo.GetType().GetProperties().Where(p=>p.GetCustomAttributes(typeof(BindPropertyAttribute),true).Length>0)){
                 if(enlazada.CanWrite&&enlazada.PropertyType==typeof(string)&&EsClave(enlazada.Name))enlazada.SetValue(modelo,null);
                 else if(enlazada.PropertyType.IsClass&&enlazada.PropertyType!=typeof(string)&&enlazada.GetValue(modelo) is object valor)
-                    foreach(var campo in valor.GetType().GetProperties().Where(p=>p.CanWrite&&p.PropertyType==typeof(string)&&EsClave(p.Name)))campo.SetValue(valor,null);
+                    foreach(var campo in valor.GetType().GetProperties().Where(p=>p.CanWrite&&p.PropertyType==typeof(string)&&EsClave(p.Name))){
+                        // La clave de configuración contable identifica una operación, no una credencial.
+                        if(valor is Abstracciones.Modelos.ConfiguracionContable&&campo.Name=="Clave")continue;
+                        campo.SetValue(valor,null);
+                    }
             }
         }
         // Un error de una petición JSON no se convierte en un formulario HTML.

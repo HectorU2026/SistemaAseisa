@@ -19,6 +19,7 @@ namespace Flujo
             _productoDA = productoDA;
         }
 
+        public Task<IReadOnlyList<ImpuestoContable>> ObtenerImpuestosProducto(int empresa)=>_productoDA.ObtenerImpuestosProducto(empresa);
         public async Task<int> RegistrarProducto(Producto producto, int idEmpresa)
         {
             if (producto == null

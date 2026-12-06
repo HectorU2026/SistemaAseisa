@@ -141,6 +141,8 @@ namespace Abstracciones.Modelos
 
     public class FacturaPagoRequest
     {
+        public Guid? ClaveOperacion {get;set;}
+
         [Required(ErrorMessage = "Por favor, rellene los campos obligatorios")]
         [Range(typeof(decimal), "0.01", "79228162514264337593543950335", ParseLimitsInInvariantCulture = true, ErrorMessage = "Por favor, rellene los campos obligatorios")]
         public decimal? Monto { get; set; }

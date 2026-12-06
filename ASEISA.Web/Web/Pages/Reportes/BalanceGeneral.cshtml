@@ -100,7 +100,7 @@
                         <tfoot>
                             <tr class="bg-light">
                                 <td colspan="2" class="ps-4 fw-bold text-uppercase">Total Activo</td>
-                                <td class="text-end fw-bold fs-5" style="color: #F2382F;">
+                                <td class="text-end fw-bold fs-5 text-dark">
                                     @(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Activo")?.SaldoActual.ToString("C") ?? "₡0.00")
                                 </td>
                                 @if (Model.FechaCorte2.HasValue)

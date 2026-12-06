@@ -123,6 +123,8 @@ public class FacturaCambioEstadoRespuesta
 
 public class FacturaPagoRequest
 {
+        public Guid? ClaveOperacion {get;set;}
+
     public decimal Monto { get; set; }
     public string MetodoPago { get; set; } = string.Empty;
 }

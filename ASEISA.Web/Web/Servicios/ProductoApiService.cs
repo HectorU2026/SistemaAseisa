@@ -9,6 +9,11 @@ namespace Web.Servicios;
 
 public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion)
 {
+    public async Task<List<ImpuestoContable>> ObtenerImpuestosAsync(string token,CancellationToken ct){
+        var url=configuracion.ObtenerValor("ApiEndPoints:UrlBase").TrimEnd('/')+"/Producto/impuestos";
+        using var req=new HttpRequestMessage(HttpMethod.Get,url);req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+        using var res=await cliente.SendAsync(req,ct);res.EnsureSuccessStatusCode();return await res.Content.ReadFromJsonAsync<List<ImpuestoContable>>(cancellationToken:ct)??throw new InvalidOperationException("Catálogo de impuestos inválido.");
+    }
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNameCaseInsensitive = true
@@ -165,14 +170,29 @@ public class ProductoApiService(HttpClient cliente, IConfiguracion configuracion
         int idEmpresa,
         int idProducto,
         int idBodega,
-        CancellationToken ct)
+        CancellationToken ct) =>
+        await ConsultarExistenciaAsync(token, idEmpresa, idProducto, idBodega, ct)
+        ?? throw new InvalidOperationException("La API no devolvió la existencia.");
+
+    public async Task<ExistenciaConsulta?> ConsultarExistenciaAsync(
+        string token,
+        int idEmpresa,
+        int idProducto,
+        int idBodega,
+        CancellationToken ct,
+        bool permitirSinExistencia = false)
     {
         ValidarToken(token);
         var endpoint = configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerExistencia");
         var ruta = $"{endpoint}?idEmpresa={idEmpresa}&idProducto={idProducto}&idBodega={idBodega}";
+        if (permitirSinExistencia)
+            ruta += "&permitirSinExistencia=true";
+
         using var solicitud = Crear(HttpMethod.Get, ruta, token);
         using var respuesta = await cliente.SendAsync(solicitud, ct);
         await LanzarSiErrorAsync(respuesta, "No se pudo consultar la existencia.", ct);
+        if (permitirSinExistencia && respuesta.StatusCode == HttpStatusCode.NoContent)
+            return null;
 
         var existencia = await respuesta.Content.ReadFromJsonAsync<ExistenciaConsulta>(Json, ct);
         if (existencia == null)

@@ -9,6 +9,9 @@ BEGIN
     IF @@TRANCOUNT <> 0 THROW 51200, 'Ejecute sin una transaccion externa.', 1;
     BEGIN TRY
         BEGIN TRANSACTION;
+ DECLARE @bloqueo_recepcion INT;SELECT @bloqueo_recepcion=id_orden_compra FROM dbo.ORDEN_COMPRA WITH(UPDLOCK,HOLDLOCK) WHERE id_orden_compra=@id_compra AND id_empresa=@id_empresa;
+ IF EXISTS(SELECT 1 FROM dbo.INGRESO_PRODUCTO WHERE id_orden_compra=@id_compra AND id_empresa=@id_empresa)
+ THROW 51211,'La compra tiene recepciones vinculadas y no admite cambios desde Compras.',1;
     IF NOT EXISTS (
         SELECT 1 FROM dbo.USUARIO u
         INNER JOIN dbo.ESTADO e ON e.id_estado = u.id_estado

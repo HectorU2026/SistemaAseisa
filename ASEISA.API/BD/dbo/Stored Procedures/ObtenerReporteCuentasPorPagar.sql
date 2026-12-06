@@ -14,7 +14,7 @@ BEGIN
     p.id_proveedor AS IdProveedor,
     p.nombre_razon_social AS Proveedor,
     cpp.id_cuenta_pagar AS IdCuentaPagar,
-    oc.numero_orden AS NumeroFacturaCompra,
+    COALESCE(NULLIF(TRIM(fp.numero_factura), ''), CONCAT(N'Orden ', oc.numero_orden, N' (sin factura documentada)')) AS NumeroFacturaCompra,
     cpp.fecha_emision AS FechaEmision,
     cpp.fecha_vencimiento AS FechaVencimiento,
     cpp.monto_original AS MontoTotal,
@@ -35,6 +35,10 @@ BEGIN
     INNER JOIN dbo.PROVEEDOR p ON p.id_proveedor = cpp.id_proveedor
         AND p.id_proveedor = oc.id_proveedor
         AND p.id_empresa = oc.id_empresa
+    LEFT JOIN dbo.FACTURA_PROVEEDOR fp ON fp.id_cuenta_pagar = cpp.id_cuenta_pagar
+        AND fp.id_orden_compra = oc.id_orden_compra
+        AND fp.id_proveedor = p.id_proveedor
+        AND fp.id_empresa = oc.id_empresa
     WHERE oc.id_empresa = @id_empresa
       AND cpp.saldo_pendiente > 0
       AND (@id_proveedor IS NULL OR cpp.id_proveedor = @id_proveedor)

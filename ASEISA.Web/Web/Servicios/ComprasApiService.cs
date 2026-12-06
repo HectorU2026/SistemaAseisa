@@ -26,6 +26,7 @@ public sealed class ComprasApiService(HttpClient http,IConfiguracion configuraci
     public Task<CompraResponse> Obtener(int id,string token)=>Enviar<CompraResponse>(HttpMethod.Get,"/"+id,token);
     public Task<CompraCatalogosResponse> Catalogos(string token)=>Enviar<CompraCatalogosResponse>(HttpMethod.Get,"/catalogos",token);
     public Task<CompraGuardadaResponse> Guardar(int? id,CompraRequest datos,string token)=>Enviar<CompraGuardadaResponse>(id.HasValue?HttpMethod.Put:HttpMethod.Post,id.HasValue?"/"+id:"",token,datos);
+    public Task<ComprasFacturarResponse> Facturar(ComprasFacturarRequest datos,string token)=>Enviar<ComprasFacturarResponse>(HttpMethod.Post,"/FacturarOrdenCompra",token,datos);
     public Task<int> Anular(int id,string token)=>Enviar<int>(HttpMethod.Put,$"/{id}/anular",token);
     public Task<int> Estado(int id,CompraCambioEstadoRequest datos,string token)=>Enviar<int>(HttpMethod.Put,$"/{id}/estado",token,datos);
 }

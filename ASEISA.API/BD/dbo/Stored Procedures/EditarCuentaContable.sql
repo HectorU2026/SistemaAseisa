@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE [dbo].[EditarCuentaContable]
+CREATE   PROCEDURE [dbo].[EditarCuentaContable]
     @idEmpresa INT,
     @idUsuario INT,
     @idCuentaContable INT,
@@ -7,11 +7,13 @@
     @conciliacionPagos BIT,
     @impuestos DECIMAL(9, 4) = NULL,
     @descripcion VARCHAR(500) = NULL,
-    @categoriaFlujo VARCHAR(20) = NULL
+    @categoriaFlujo VARCHAR(20) = NULL,
+    @version BINARY(8)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=0;
     SET @nombre = NULLIF(TRIM(@nombre), '');
     SET @categoriaFlujo = NULLIF(TRIM(@categoriaFlujo), '');
 
@@ -34,6 +36,7 @@ BEGIN
         FROM dbo.CUENTA_CONTABLE WITH (UPDLOCK, HOLDLOCK)
         WHERE id_empresa = @idEmpresa AND id_cuenta_contable = @idCuentaContable;
 
+        IF @nivel IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.CUENTA_CONTABLE WHERE id_empresa=@idEmpresa AND id_cuenta_contable=@idCuentaContable AND version_fila=@version) THROW 51503,'La cuenta cambió. Vuelva a consultarla.',1;
         IF @nivel IS NULL
             THROW 51405, 'La cuenta contable no existe.', 1;
 
@@ -54,7 +57,7 @@ BEGIN
             SELECT @nivelPrincipal = nivel
             FROM dbo.CUENTA_CONTABLE WITH (HOLDLOCK)
             WHERE id_empresa = @idEmpresa AND id_cuenta_contable = @idCuentaPrincipal
-              AND id_estado = 1 AND tipo_cuenta = @tipo AND naturaleza = @naturaleza;
+              AND id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo') AND tipo_cuenta = @tipo AND naturaleza = @naturaleza;
 
             IF @nivelPrincipal IS NULL
                 THROW 51403, 'Seleccione una cuenta principal activa de la misma empresa, tipo y naturaleza.', 1;

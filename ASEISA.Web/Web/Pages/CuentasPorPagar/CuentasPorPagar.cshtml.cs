@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Abstracciones.Interfaces.Reglas;
 using Abstracciones.Modelos;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,7 @@ using System.Text.Json;
 
 namespace Web.Pages.CuentasPorCobrar
 {
+    [Authorize(Roles="Administrador,Contador,Auxiliar")]
     public class CuentasPorPagarModel : PageModel
     {
         private readonly IConfiguracion _configuracion;
@@ -37,6 +39,7 @@ namespace Web.Pages.CuentasPorCobrar
             var cliente = ObtenerClienteConToken();
             var respuesta = await cliente.GetAsync(url);
 
+            if(!respuesta.IsSuccessStatusCode)throw new HttpRequestException(await ASEISA.Errores.MensajesErrores.Leer(respuesta),null,respuesta.StatusCode);
             if (respuesta.IsSuccessStatusCode)
             {
                 var contenido = await respuesta.Content.ReadAsStringAsync();

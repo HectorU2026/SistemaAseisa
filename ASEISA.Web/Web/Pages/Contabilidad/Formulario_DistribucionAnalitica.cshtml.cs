@@ -19,6 +19,8 @@ public class Formulario_DistribucionAnaliticaModel(DistribucionAnaliticaApiServi
     public List<SelectListItem> Proveedores { get; private set; } = new();
     public List<SelectListItem> Productos { get; private set; } = new();
 
+    [BindProperty(SupportsGet=true)] public string? Volver {get;set;}
+    public string Retorno=>Web.Errores.RutasError.Local(Volver) is string local&&local.Split('?','#')[0].Equals("/Contabilidad/Listado_DistribucionAnalitica",StringComparison.OrdinalIgnoreCase)?local:"/Contabilidad/Listado_DistribucionAnalitica";
     [BindProperty]
     public Campos Datos { get; set; } = new();
 
@@ -32,6 +34,7 @@ public class Formulario_DistribucionAnaliticaModel(DistribucionAnaliticaApiServi
         public int? IdProducto { get; set; }
         [Required(ErrorMessage = "Ingrese el importe.")]
         public string? Importe { get; set; }
+        public byte[]? Version {get;set;}
         [StringLength(300)] public string? Descripcion { get; set; }
         [StringLength(100)] public string? Referencia { get; set; }
         [StringLength(50)] public string? Unidad { get; set; }
@@ -58,12 +61,13 @@ public class Formulario_DistribucionAnaliticaModel(DistribucionAnaliticaApiServi
                 if (!actual.Activo)
                 {
                     TempData["MensajeError"] = "No se puede editar una distribución inactiva.";
-                    return RedirectToPage("./Listado_DistribucionAnalitica");
+                    return LocalRedirect(Retorno);
                 }
 
                 if (!guardar)
                     Datos = new Campos
                     {
+                        Version=actual.Version,
                         IdProveedor = actual.IdProveedor,
                         IdProducto = actual.IdProducto,
                         Importe = actual.Importe.ToString("0.00", CultureInfo.InvariantCulture),
@@ -94,7 +98,7 @@ public class Formulario_DistribucionAnaliticaModel(DistribucionAnaliticaApiServi
             if (!ModelState.IsValid) return Page();
             var error = await servicio.GuardarAsync(id, new DistribucionAnaliticaRequest(
                 Datos.IdProveedor!.Value, Datos.IdProducto!.Value, importe,
-                Limpiar(Datos.Descripcion), Limpiar(Datos.Referencia), Limpiar(Datos.Unidad)),
+                Limpiar(Datos.Descripcion), Limpiar(Datos.Referencia), Limpiar(Datos.Unidad)){Version=Datos.Version},
                 token, cancelacion);
             if (error is not null)
             {
@@ -104,7 +108,7 @@ public class Formulario_DistribucionAnaliticaModel(DistribucionAnaliticaApiServi
             TempData["MensajeExito"] = id.HasValue
                 ? "Distribución analítica editada con éxito"
                 : "Distribución analítica creada con éxito";
-            return RedirectToPage("./Listado_DistribucionAnalitica");
+            return LocalRedirect(Retorno);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -121,7 +125,7 @@ public class Formulario_DistribucionAnaliticaModel(DistribucionAnaliticaApiServi
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
             TempData["MensajeError"] = "La distribución ya no está disponible para edición.";
-            return RedirectToPage("./Listado_DistribucionAnalitica");
+            return LocalRedirect(Retorno);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
                                    || ex is OperationCanceledException && !cancelacion.IsCancellationRequested)

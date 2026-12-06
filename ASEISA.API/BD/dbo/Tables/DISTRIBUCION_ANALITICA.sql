@@ -1,4 +1,4 @@
-﻿CREATE TABLE [dbo].[DISTRIBUCION_ANALITICA] (
+CREATE TABLE [dbo].[DISTRIBUCION_ANALITICA] (
     [id_distribucion_analitica] INT             IDENTITY (1, 1) NOT NULL,
     [id_empresa]                INT             NOT NULL,
     [id_proveedor]              INT             NOT NULL,
@@ -11,6 +11,7 @@
     [unidad]                    VARCHAR (100)   NULL,
     [fecha_creacion]            DATETIME2 (7)   DEFAULT (sysdatetime()) NOT NULL,
     [fecha_modificacion]        DATETIME2 (7)   NULL,
+    [version_fila] ROWVERSION NOT NULL,
     CONSTRAINT [PK_DISTRIBUCION_ANALITICA] PRIMARY KEY CLUSTERED ([id_distribucion_analitica] ASC),
     CONSTRAINT [FK_DISTRIBUCION_ANALITICA_EMPRESA] FOREIGN KEY ([id_empresa]) REFERENCES [dbo].[EMPRESA] ([id_empresa]),
     CONSTRAINT [FK_DISTRIBUCION_ANALITICA_ESTADO] FOREIGN KEY ([id_estado]) REFERENCES [dbo].[ESTADO] ([id_estado]),

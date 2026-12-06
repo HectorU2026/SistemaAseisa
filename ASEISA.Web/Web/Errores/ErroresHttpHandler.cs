@@ -32,7 +32,12 @@ public sealed class ErroresHttpHandler:DelegatingHandler
             logger.LogWarning(new EventId(1011,"RespuestaApiNoExitosa"),"Dependencia devolvió estado {Estado}; método {Metodo}; referencia API {Referencia}; referencia Web {ReferenciaWeb}.",(int)respuesta.StatusCode,solicitud.Method.Method,referencia,contexto?.HttpContext?.TraceIdentifier);
         }
         // Los cuerpos 4xx se conservan para consumidores que interpretan códigos de negocio.
-        if((int)respuesta.StatusCode>=500){var estado=respuesta.StatusCode;respuesta.Dispose();throw new HttpRequestException(MensajesErrores.Estado((int)estado).Codigo,null,estado);}
+        if((int)respuesta.StatusCode>=500){
+            var estado=respuesta.StatusCode;var codigo=MensajesErrores.Estado((int)estado).Codigo;
+            // Solo conservar códigos funcionales explícitamente conocidos; nunca propagar texto técnico.
+            if(estado==HttpStatusCode.ServiceUnavailable){try{using var json=System.Text.Json.JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync(ct));if(json.RootElement.ValueKind==System.Text.Json.JsonValueKind.Object&&json.RootElement.TryGetProperty("codigo",out var valor)&&valor.ValueKind==System.Text.Json.JsonValueKind.String&&valor.GetString()=="CATALOGO_COTIZACION_NO_CONFIGURADO")codigo="CATALOGO_COTIZACION_NO_CONFIGURADO";}catch(System.Text.Json.JsonException){}}
+            respuesta.Dispose();throw new HttpRequestException(codigo,null,estado);
+        }
         return respuesta;
     }
 }

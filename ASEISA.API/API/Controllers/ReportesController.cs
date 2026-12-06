@@ -3,6 +3,7 @@ using Abstracciones.Modelos;
 using Flujo;
 using Flujo.Helpers;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Data.SqlClient;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
@@ -26,6 +27,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerFlujoEfectivo")]
+        [Authorize(Roles="Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerFlujoEfectivo([FromQuery] FlujoEfectivoRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -44,6 +46,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerBalanceGeneral")]
+        [Authorize(Roles="Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerBalanceGeneral([FromQuery] BalanceGeneralFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -60,6 +63,7 @@ namespace API.Controllers
 
 
         [HttpGet("ObtenerLibroMayor")]
+        [Authorize(Roles="Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerLibroMayor([FromQuery] LibroMayorRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -75,6 +79,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerReporteCuentaPorPagar")]
+        [Authorize(Roles="Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerReporteCuentaPorPagar([FromQuery] ReporteCuentaPorPagarRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -91,6 +96,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarExcel")]
+        [Authorize]
         public async Task<IActionResult> ExportarExcel(
         [FromQuery] string reporte,
         [FromQuery] Dictionary<string, string> filtros)
@@ -123,6 +129,7 @@ namespace API.Controllers
                 }
                 else
                 {
+                    if(!User.IsInRole("Administrador")&&!User.IsInRole("Contador")&&!User.IsInRole("Auxiliar"))return Forbid();
                     excelBytes = await _reportesFlujo.ExportarExcelAsync(reporte, idEmpresa, filtros);
                     nombreArchivo = $"{reporte}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                 }
@@ -133,10 +140,7 @@ namespace API.Controllers
             {
                 return BadRequest(ex.Message);
             }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error al generar el archivo Excel: {ex.Message}");
-            }
+            // Los errores técnicos se traducen y registran mediante el manejo centralizado.
         }
 
 
