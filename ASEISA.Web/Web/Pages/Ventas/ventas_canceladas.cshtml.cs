@@ -1,11 +1,13 @@
 using Abstracciones.Interfaces.Reglas;
-using Microsoft.AspNetCore.Mvc;
 using Abstracciones.Modelos;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Text.Json;
 
 namespace Web.Pages.Ventas
 {
+    [Authorize(Roles = "Administrador,Vendedor")]
     public class ventas_canceladasModel : PageModel
     {
         private readonly IConfiguracion _configuracion;

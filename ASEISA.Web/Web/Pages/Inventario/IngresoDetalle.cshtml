@@ -1,0 +1,205 @@
+@page "{id:int}"
+@model Web.Pages.Inventario.IngresoDetalleModel
+
+@{
+    ViewData["Title"] = "Detalle de ingreso";
+    var detalle = Model.Detalle;
+}
+
+<link rel="stylesheet" href="~/css/contactos.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/inventario-listado.css" asp-append-version="true" />
+
+<div class="contactos-page inventario-listado">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb">
+                <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+                <a asp-page="/Inventario/Ingresos">Historial de ingresos</a>
+                <span>/ Detalle</span>
+            </div>
+            <h1>Detalle de ingreso</h1>
+            <p>Consulte el movimiento y confirme los documentos en borrador.</p>
+        </div>
+        <a class="btn btn-contacto-outline" asp-page="/Inventario/Ingresos">Volver al historial</a>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeExito))
+    {
+        <div class="alert alert-success" role="status">
+            <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeExito
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+            @Model.MensajeError
+        </div>
+    }
+
+    @if (detalle != null)
+    {
+        <section class="contactos-panel">
+            <div class="contactos-panel-header">
+                <div>
+                    <h2>Movimiento @detalle.IdIngresoProducto</h2>
+                    <p>Registrado por @(string.IsNullOrWhiteSpace(detalle.NombreUsuario) ? "—" : detalle.NombreUsuario)</p>
+                </div>
+                <div class="inventario-header-acciones">
+                    <span class="@Model.ClaseEstado(detalle.Estado)">
+                        <span class="estado-punto" aria-hidden="true"></span>
+                        @detalle.Estado
+                    </span>
+                    @if (Model.EsBorrador)
+                    {
+                        <button type="button"
+                                class="btn btn-contacto-primary"
+                                data-bs-toggle="modal"
+                                data-bs-target="#modalConfirmarIngreso">
+                            Confirmar ingreso
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="px-4 pb-4">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Identificador</span>
+                        <strong>@detalle.IdIngresoProducto</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Producto</span>
+                        <strong>@detalle.NombreProducto</strong>
+                        <div class="inventario-producto-codigo">@detalle.CodigoProducto</div>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Bodega</span>
+                        <strong>@detalle.CodigoBodega - @detalle.NombreBodega</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Tipo de operación</span>
+                        <strong>@Model.PresentarTipo(detalle.TipoOperacion)</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Cantidad</span>
+                        <strong>@Model.PresentarCantidad(detalle.Cantidad)</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Contacto</span>
+                        <strong>@detalle.NombreContacto</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Usuario</span>
+                        <strong>@(string.IsNullOrWhiteSpace(detalle.NombreUsuario) ? "—" : detalle.NombreUsuario)</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Fecha de entrega</span>
+                        <strong>@detalle.FechaEntrega.ToString("dd/MM/yyyy")</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block mb-1">Fecha de creación</span>
+                        <strong>@detalle.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</strong>
+                    </div>
+                </div>
+
+                @if (Model.SinExistencia)
+                {
+                    <div class="alert alert-warning mt-3 mb-0" role="status">
+                        No hay una existencia para ese producto y bodega
+                    </div>
+                }
+                else
+                {
+                    <div class="inventario-existencia-cantidades">
+                        <div class="inventario-cantidad">
+                            <span>Cantidad disponible</span>
+                            <strong>@(detalle.CantidadDisponible is decimal disponible ? Model.PresentarCantidad(disponible) : "—")</strong>
+                        </div>
+                        <div class="inventario-cantidad reservada">
+                            <span>Cantidad reservada</span>
+                            <strong>@(detalle.CantidadReservada is decimal reservada ? Model.PresentarCantidad(reservada) : "—")</strong>
+                        </div>
+                    </div>
+                }
+
+                @if (Model.MuestraDatosAdicionales)
+                {
+                    <div class="row g-3 mt-1">
+                        @if (!string.IsNullOrWhiteSpace(detalle.CotizacionCompra))
+                        {
+                            <div class="col-md-4">
+                                <span class="form-label d-block mb-1">Cotización de compra</span>
+                                <strong>@detalle.CotizacionCompra</strong>
+                            </div>
+                        }
+                        @if (detalle.IdCotizacion is > 0)
+                        {
+                            <div class="col-md-4">
+                                <span class="form-label d-block mb-1">Cotización</span>
+                                <strong>@detalle.IdCotizacion</strong>
+                            </div>
+                        }
+                        @if (detalle.IdDistribucionAnalitica is > 0)
+                        {
+                            <div class="col-md-4">
+                                <span class="form-label d-block mb-1">Distribución analítica</span>
+                                <strong>@detalle.IdDistribucionAnalitica</strong>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@if (detalle != null && Model.EsBorrador)
+{
+    <div class="modal fade"
+         id="modalConfirmarIngreso"
+         tabindex="-1"
+         aria-labelledby="modalConfirmarIngresoTitulo"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content contacto-modal">
+                <div class="modal-body text-center">
+                    <div class="contacto-modal-icono">
+                        <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+                    </div>
+                    <h3 id="modalConfirmarIngresoTitulo">Confirmar ingreso</h3>
+                    <p class="contacto-modal-descripcion">@Model.MensajeConfirmacion()</p>
+                    <form method="post" asp-page="/Inventario/IngresoDetalle" asp-route-id="@Model.Id" data-confirmar-ingreso>
+                        <div class="contacto-modal-acciones">
+                            <button type="button" class="btn btn-contacto-outline" data-bs-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="btn btn-contacto-primary">
+                                Confirmar ingreso
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var formulario = document.querySelector("[data-confirmar-ingreso]");
+            if (!formulario) return;
+            var enviando = false;
+            formulario.addEventListener("submit", function (evento) {
+                if (enviando) {
+                    evento.preventDefault();
+                    return;
+                }
+                enviando = true;
+                var boton = formulario.querySelector("[type=submit]");
+                if (boton) setTimeout(function () { boton.disabled = true; }, 0);
+            });
+        })();
+    </script>
+}

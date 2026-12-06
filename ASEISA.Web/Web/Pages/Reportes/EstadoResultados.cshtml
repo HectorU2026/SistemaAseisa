@@ -1,0 +1,280 @@
+﻿@page
+@model Web.Pages.Reportes.EstadoResultadosModel
+@{
+    ViewData["Title"] = "Estado de Resultados";
+    var res = Model.Reporte.Resumen;
+    var secciones = new[] { "Ingresos", "Costos", "Gastos" };
+    bool esUtilidad = res.ResultadoNetoActual > 0;
+    bool esPerdida = res.ResultadoNetoActual < 0;
+}
+
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+
+<div class="container mt-4 mb-5 reporte-container">
+
+    <!-- ENCABEZADO -->
+    <div class="reporte-header">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a href="/Reportes/Index" class="text-muted text-decoration-none small fw-semibold">
+                    <i class="bi bi-arrow-left me-1"></i> Centro de Reportes
+                </a>
+            </div>
+            <h1 class="reporte-title">Estado de Resultados</h1>
+            <p class="reporte-subtitle">Análisis de ingresos, costos, gastos y utilidad o pérdida neta del período</p>
+        </div>
+        <div class="reporte-meta">
+            <div><strong>Período Principal:</strong> @Model.FechaInicio1.ToString("dd/MM/yyyy") al @Model.FechaFin1.ToString("dd/MM/yyyy")</div>
+            @if (res.EsComparativo && Model.FechaInicio2.HasValue && Model.FechaFin2.HasValue)
+            {
+                <div><strong>Período Comparativo:</strong> @Model.FechaInicio2.Value.ToString("dd/MM/yyyy") al @Model.FechaFin2.Value.ToString("dd/MM/yyyy")</div>
+            }
+            <div><strong>Generado:</strong> @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
+        </div>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.MensajeError))
+    {
+        <div class="alert alert-warning shadow-sm" role="alert">
+            <i class="bi bi-exclamation-circle-fill me-2"></i> @Model.MensajeError
+        </div>
+    }
+
+    <!-- FILTROS DE PERÍODO Y COMPARACIÓN -->
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;">
+        <div class="card-body p-4">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted text-uppercase">Inicio Período</label>
+                    <input type="date" name="FechaInicio1" value="@Model.FechaInicio1.ToString("yyyy-MM-dd")" class="form-control" required />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted text-uppercase">Fin Período</label>
+                    <input type="date" name="FechaFin1" value="@Model.FechaFin1.ToString("yyyy-MM-dd")" class="form-control" required />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted text-uppercase">Inicio Comparativo</label>
+                    <input type="date" name="FechaInicio2" value="@(Model.FechaInicio2?.ToString("yyyy-MM-dd"))" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted text-uppercase">Fin Comparativo</label>
+                    <input type="date" name="FechaFin2" value="@(Model.FechaFin2?.ToString("yyyy-MM-dd"))" class="form-control" />
+                </div>
+                <div class="col-md-4 d-flex align-items-center justify-content-md-end gap-2 flex-wrap">
+                    <div class="form-check form-switch me-2">
+                        <input class="form-check-input" type="checkbox" name="IncluirSinMovimiento" value="true" id="chkSinMov"
+                               @(Model.IncluirSinMovimiento ? "checked" : "") />
+                        <label class="form-check-label small fw-semibold text-secondary" for="chkSinMov">Incluir sin mov.</label>
+                    </div>
+                    <button type="submit" class="btn text-white fw-semibold px-3" style="background-color: #F2382F;">
+                        <i class="bi bi-funnel me-1"></i> Generar
+                    </button>
+                    <a href="/Reportes/EstadoResultados" class="btn-sort">Limpiar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TARJETAS KPI -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div class="kpi-icon success"><i class="bi bi-graph-up-arrow"></i></div>
+                <div>
+                    <p class="kpi-label">Total Ingresos</p>
+                    <h4 class="kpi-value">@res.TotalIngresosActual.ToString("C")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div class="kpi-icon brand"><i class="bi bi-box-seam"></i></div>
+                <div>
+                    <p class="kpi-label">Total Costos</p>
+                    <h4 class="kpi-value">@res.TotalCostosActual.ToString("C")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div class="kpi-icon danger"><i class="bi bi-receipt"></i></div>
+                <div>
+                    <p class="kpi-label">Total Gastos</p>
+                    <h4 class="kpi-value">@res.TotalGastosActual.ToString("C")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div class="kpi-icon @(esPerdida ? "danger" : "success")">
+                    <i class="bi @(esPerdida ? "bi-graph-down-arrow" : "bi-trophy")"></i>
+                </div>
+                <div>
+                    <p class="kpi-label">Resultado (@res.TipoResultadoActual)</p>
+                    <h4 class="kpi-value" style="color: @(esPerdida ? "#a64d42" : (esUtilidad ? "#16804b" : "#202535"));">
+                        @res.ResultadoNetoActual.ToString("C")
+                    </h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AVISO DE PERÍODO SIN MOVIMIENTO -->
+    @if (!res.TieneMovimientos)
+    {
+        <div class="alert alert-info d-flex align-items-center gap-2 shadow-sm mb-4" style="border-radius: 12px;">
+            <i class="bi bi-info-circle-fill fs-5"></i>
+            <span>@(res.Mensaje ?? "No existen movimientos contabilizados para el período seleccionado.")</span>
+        </div>
+    }
+
+    <!-- BARRA DE ACCIONES Y EXPORTACIÓN -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-muted mb-0 text-uppercase">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Desglose por Clasificación Contable
+        </h6>
+
+        <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+            <input type="hidden" name="FechaInicio1" value="@Model.FechaInicio1.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="FechaFin1" value="@Model.FechaFin1.ToString("yyyy-MM-dd")" />
+            @if (Model.FechaInicio2.HasValue)
+            {
+                <input type="hidden" name="FechaInicio2" value="@Model.FechaInicio2.Value.ToString("yyyy-MM-dd")" />
+            }
+            @if (Model.FechaFin2.HasValue)
+            {
+                <input type="hidden" name="FechaFin2" value="@Model.FechaFin2.Value.ToString("yyyy-MM-dd")" />
+            }
+            <input type="hidden" name="IncluirSinMovimiento" value="@Model.IncluirSinMovimiento.ToString().ToLower()" />
+
+            <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-excel text-white fs-5"></i>
+                <span class="fw-semibold">Exportar a Excel</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- SECCIONES: INGRESOS, COSTOS, GASTOS -->
+    @foreach (var seccion in secciones)
+    {
+        var cuentasSeccion = Model.Reporte.Detalle
+            .Where(d => d.Clasificacion.Equals(seccion, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        decimal subtotalActual = seccion == "Ingresos" ? res.TotalIngresosActual
+                               : seccion == "Costos" ? res.TotalCostosActual
+                               : res.TotalGastosActual;
+
+        decimal subtotalAnterior = seccion == "Ingresos" ? res.TotalIngresosAnterior
+                                 : seccion == "Costos" ? res.TotalCostosAnterior
+                                 : res.TotalGastosAnterior;
+
+        decimal variacionSeccion = subtotalActual - subtotalAnterior;
+
+        <div class="proveedor-card">
+            <div class="proveedor-header">
+                <h5 class="proveedor-title">
+                    <i class="bi @(seccion == "Ingresos" ? "bi-plus-circle text-success" : "bi-dash-circle text-danger")"></i>
+                    @seccion
+                </h5>
+                <span class="proveedor-total @(seccion == "Ingresos" ? "no-debt" : "has-debt")">
+                    Total @seccion: @subtotalActual.ToString("C")
+                </span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-reporte">
+                    <thead>
+                        <tr>
+                            <th style="width: 15%;">Código</th>
+                            <th>Cuenta Contable</th>
+                            <th class="text-end">Período Actual</th>
+                            @if (res.EsComparativo)
+                            {
+                                <th class="text-end">Período Anterior</th>
+                                <th class="text-end">Variación</th>
+                                <th class="text-end">% Var.</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (cuentasSeccion.Any())
+                        {
+                            foreach (var item in cuentasSeccion)
+                            {
+                                <tr>
+                                    <td class="fw-semibold text-dark">@item.CodigoCuenta</td>
+                                    <td>@item.NombreCuenta</td>
+                                    <td class="text-end fw-semibold">@item.MontoActual.ToString("C")</td>
+                                    @if (res.EsComparativo)
+                                    {
+                                        <td class="text-end text-muted">@item.MontoAnterior.ToString("C")</td>
+                                        <td class="text-end fw-semibold @(item.Variacion >= 0 ? "text-success" : "text-danger")">
+                                            @item.Variacion.ToString("C")
+                                        </td>
+                                        <td class="text-end text-muted">@item.PorcentajeVariacion.ToString("N2")%</td>
+                                    }
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="@(res.EsComparativo ? 6 : 3)" class="text-center text-muted py-3 small">
+                                    Sin movimientos registrados en @seccion.ToLower() para este período (0.00).
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr style="background: #fafbfc;">
+                            <th colspan="2" class="ps-4 text-dark">TOTAL @seccion.ToUpper()</th>
+                            <th class="text-end text-dark">@subtotalActual.ToString("C")</th>
+                            @if (res.EsComparativo)
+                            {
+                                <th class="text-end text-muted">@subtotalAnterior.ToString("C")</th>
+                                <th class="text-end @(variacionSeccion >= 0 ? "text-success" : "text-danger")">@variacionSeccion.ToString("C")</th>
+                                <th></th>
+                            }
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- RESULTADO NETO DEL EJERCICIO (UTILIDAD O PÉRDIDA) -->
+    <div class="card border-0 shadow-sm mt-4" style="border-radius: 16px; border-left: 6px solid @(esPerdida ? "#F2382F" : "#16804b") !important;">
+        <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <span class="badge-status @(esPerdida ? "vencida" : "por-vencer") mb-2"
+                      style="@(esUtilidad ? "background:#eaf8ef; color:#16804b;" : "")">
+                    @res.TipoResultadoActual.ToUpper() DEL PERÍODO
+                </span>
+                <h4 class="fw-bold text-dark mb-1">Resultado Neto (Ingresos - Costos - Gastos)</h4>
+                @if (res.EsComparativo)
+                {
+                    <p class="text-muted small mb-0">
+                        Período comparativo: <strong>@res.ResultadoNetoAnterior.ToString("C") (@res.TipoResultadoAnterior)</strong> ·
+                        Variación: <strong class="@(res.VariacionNeta >= 0 ? "text-success" : "text-danger")">@res.VariacionNeta.ToString("C") (@res.PorcentajeVariacionNeta.ToString("N2")%)</strong>
+                    </p>
+                }
+            </div>
+            <div class="text-end">
+                <div class="small text-muted text-uppercase fw-bold">Monto Neto</div>
+                <div class="display-6 fw-bold" style="color: @(esPerdida ? "#a64d42" : (esUtilidad ? "#16804b" : "#202535"));">
+                    @res.ResultadoNetoActual.ToString("C")
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>

@@ -1,0 +1,120 @@
+using Abstracciones.Modelos;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Web.Helpers;
+using Web.Servicios;
+
+namespace Web.Pages.Reportes
+{
+    public class ReporteCuentasPorCobrarModel : PageModel
+    {
+        private readonly ReportesApiService _apiService;
+
+        public ReporteCuentaPorCobrarResponse Reporte { get; set; } = new();
+        public List<(int IdCliente, string NombreCliente)> ListaClientes { get; set; } = new();
+
+        [BindProperty(SupportsGet = true)]
+        public int? IdCliente { get; set; }
+
+        [BindProperty(SupportsGet = true)]
+        public bool SoloVencidas { get; set; } = false;
+
+        [BindProperty(SupportsGet = true)]
+        public DateTime FechaCorte { get; set; } = DateTime.Today;
+
+        [BindProperty(SupportsGet = true)]
+        public string? OrdenarPor { get; set; }
+
+        [BindProperty(SupportsGet = true)]
+        public bool Ascendente { get; set; } = true;
+
+        [TempData]
+        public string? MensajeError { get; set; }
+
+        public ReporteCuentasPorCobrarModel(ReportesApiService apiService)
+        {
+            _apiService = apiService;
+        }
+
+        public async Task<IActionResult> OnGetAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                // Cargar listado completo de clientes con saldo para poblar el selector
+                var reporteCompleto = await _apiService.ObtenerCuentasPorCobrarAsync(
+                    null, false, FechaCorte, token, HttpContext.RequestAborted);
+
+                ListaClientes = reporteCompleto.Clientes
+                    .Select(c => (c.IdCliente, c.NombreCliente))
+                    .Distinct()
+                    .OrderBy(c => c.NombreCliente)
+                    .ToList();
+
+                // Cargar el reporte aplicando los filtros seleccionados
+                if (IdCliente.HasValue || SoloVencidas)
+                {
+                    Reporte = await _apiService.ObtenerCuentasPorCobrarAsync(
+                        IdCliente, SoloVencidas, FechaCorte, token, HttpContext.RequestAborted);
+                }
+                else
+                {
+                    Reporte = reporteCompleto;
+                }
+
+                if (!string.IsNullOrEmpty(OrdenarPor))
+                    Reporte.Clientes = OrdenarReportes.Ordenar(Reporte.Clientes, OrdenarPor, Ascendente);
+                else
+                    Reporte.Clientes = OrdenarReportes.Ordenar(Reporte.Clientes, "NombreCliente", true);
+
+                return Page();
+            }
+            catch (Exception ex) when (ReportesApiService.EsErrorDeCarga(ex, HttpContext.RequestAborted))
+            {
+                MensajeError = "No se pudo cargar el reporte de Cuentas por Cobrar. Intente nuevamente.";
+                Reporte.Resumen.FechaCorte = FechaCorte;
+                return Page();
+            }
+        }
+
+        public async Task<IActionResult> OnPostExportarExcelAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                var filtros = new Dictionary<string, string>
+                {
+                    { "solo_vencidas", SoloVencidas.ToString().ToLower() },
+                    { "fecha_corte", FechaCorte.ToString("yyyy-MM-dd") }
+                };
+
+                if (IdCliente.HasValue && IdCliente.Value > 0)
+                    filtros.Add("id_cliente", IdCliente.Value.ToString());
+
+                var archivo = await _apiService.ExportarExcelAsync(
+                    "cuentasporcobrar", filtros, token, HttpContext.RequestAborted);
+
+                if (archivo == null)
+                    return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+
+                return File(archivo.Value.Contenido,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    archivo.Value.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Ocurrió un error al generar el archivo Excel.";
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+            }
+        }
+    }
+}
