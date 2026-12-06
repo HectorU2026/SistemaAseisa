@@ -39,6 +39,13 @@ namespace API.Controllers
         }
 
         [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [HttpGet("estados")]
+        public async Task<ActionResult<IEnumerable<EstadoCuentaPorPagar>>> Estados()
+        {
+            if(User.IsInRole("Superadministrador")||!int.TryParse(User.FindFirstValue("Empresa"),out var empresa)||empresa<=0||!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||actor<=0)return Forbid();
+            return Ok(await _cuentasPorPagarFlujo.ObtenerEstados());
+        }
+
         [HttpGet("ObtenerCuentasPorPagar")]
         public async Task<ActionResult<IEnumerable<CuentaPorPagar>>> ObtenerCuentasPorPagar(
             string? busqueda = null,

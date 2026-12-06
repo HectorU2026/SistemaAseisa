@@ -1,3 +1,6 @@
+﻿#if ASEISA
+extern alias Recepcion;
+#endif
 #if SEGURIDAD
 using Abstracciones.DA;
 using Abstracciones.Flujo;
@@ -196,7 +199,8 @@ pruebas+=await PruebasManejoErrores.Ejecutar();
 pruebas+=await PruebasNavegacionLogin.Ejecutar();
 pruebas+=await PruebasFlujoLogin.Ejecutar();
 pruebas+=await PruebasCompras.Ejecutar();
-pruebas+=await PruebasRecepcionCompra.Ejecutar();
+pruebas+=await Recepcion::PruebasRecepcionCompra.Ejecutar();
+pruebas+=PruebasContratosMerge.Ejecutar();
 pruebas+=await PruebasContabilidad.Ejecutar();
 pruebas+=await PruebasCierreContabilidad.Ejecutar();
 pruebas+=await PruebasImportesVentas.Ejecutar();

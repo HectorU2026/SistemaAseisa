@@ -20,6 +20,8 @@ namespace DA
             _repositorioDapper = repositorioDapper;
             _sqlConnection = _repositorioDapper.ObtenerRepositorio();
         }
+        public Task<IEnumerable<EstadoCuentaPorPagar>> ObtenerEstados() => _sqlConnection.QueryAsync<EstadoCuentaPorPagar>("dbo.ObtenerEstadosCuentasPorPagar",commandType:CommandType.StoredProcedure);
+
         public async Task<IEnumerable<CuentaPorPagar>> ObtenerCuentasPorPagar()
         {
             var sql = @"ObtenerCuentasPorPagas";
