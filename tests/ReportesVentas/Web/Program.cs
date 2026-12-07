@@ -19,6 +19,8 @@ if(raiz==null)throw new InvalidOperationException("No se encontró la raíz de l
 var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing",WebRootPath=Path.Combine(raiz.FullName,"ASEISA.Web/Web/wwwroot")});
 builder.Configuration.Sources.Clear();builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["ApiEndPoints:UrlBase"]="http://api-ficticia.invalid/api"});
 builder.WebHost.UseUrls("http://127.0.0.1:0");builder.Logging.ClearProviders();
+builder.Services.AddScoped(_=>new BitacoraOperacionesApiService(new HttpClient(transporte),builder.Configuration));
+builder.Services.AddScoped(_=>new PanelPrincipalApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddScoped(_=>new ReportesApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddAuthentication("Prueba").AddScheme<AuthenticationSchemeOptions,Autenticacion>("Prueba",_=>{}).AddCookie();
 builder.Services.AddAuthorization();builder.Services.AddRazorPages().AddApplicationPart(typeof(AnalisisVentasModel).Assembly);
@@ -147,6 +149,34 @@ Check(centroAuxiliar.Contains("/Reportes/Existencias")&&!centroAuxiliar.Contains
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");
 transporte.Error=HttpStatusCode.Forbidden;Check((await cliente.GetAsync(ruta)).StatusCode==HttpStatusCode.Forbidden,"API revoca permiso: Web no presenta datos");
 transporte.Error=HttpStatusCode.ServiceUnavailable;Check((await cliente.GetAsync(ruta)).StatusCode==HttpStatusCode.ServiceUnavailable,"API indisponible no se presenta como reporte vacío");
+// Panel y centro: páginas reales, API simulada, ninguna conexión SQL.
+transporte.Error=null;
+cliente.DefaultRequestHeaders.Remove("X-Rol");
+Check((await cliente.GetAsync("/")).StatusCode==HttpStatusCode.Found,"Panel anónimo conserva redirección a login");
+foreach(var rol in new[]{"Administrador","Contador","Auxiliar","Comprador","Vendedor","Cliente"}){
+ cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol",rol);var home=await cliente.GetStringAsync("/");var visible=WebUtility.HtmlDecode(home);
+ Check(home.Contains("panel-principal.js")&&home.Contains("panelEstado"),"Panel tiene carga diferida: "+rol);
+ Check(home.Contains("id=\"ventasMes\"")==(rol is "Administrador" or "Contador"),"Web oculta finanzas sin permiso: "+rol);
+ Check(home.Contains("aria-label=\"Acceder a Usuarios\"")==(rol=="Administrador"),"Usuarios enlazado sólo para administrador: "+rol);
+ Check(!visible.Contains("Pendiente de integración")&&!visible.Contains("Plataforma en desarrollo")&&!visible.Contains("Entorno de desarrollo"),"no muestra mensajes obsoletos ni entorno falso: "+rol);
+ using var cfg=await cliente.GetAsync("/Configuracion");var html=WebUtility.HtmlDecode(await cfg.Content.ReadAsStringAsync());var configuracion=rol is "Administrador" or "Contador" or "Auxiliar";
+ Check(cfg.StatusCode==(configuracion?HttpStatusCode.OK:HttpStatusCode.Forbidden),"protección URL de configuración: "+rol);
+ if(configuracion){Check(html.Contains("Ámbito de plataforma")&&!html.Contains("href=\"/Plataforma/Empresa"),"empresa reservada a plataforma: "+rol);Check(html.Contains("/Contabilidad/Catalogos/impuestos")&&html.Contains("/Contabilidad/Catalogos/periodos"),"rutas reales de catálogos: "+rol);Check(html.Contains("/TerminoPago/Listado_TerminoPago")== (rol=="Administrador"),"términos conserva permiso actual: "+rol);Check(html.Contains("/Contabilidad/Catalogos/configuracion")== (rol is "Administrador" or "Contador"),"parámetros conserva permiso actual: "+rol);}
+}
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
+using(var r=await cliente.GetAsync("/?handler=Datos")){var d=await r.Content.ReadFromJsonAsync<PanelPrincipalResponse>();Check(r.IsSuccessStatusCode&&d!.Empresa=="Empresa simulada","handler consulta servicio real y JSON tipado");Check(r.Headers.CacheControl?.NoStore==true,"datos del panel no se almacenan en caché");}
+foreach(var estado in new[]{HttpStatusCode.Unauthorized,HttpStatusCode.Forbidden,HttpStatusCode.ServiceUnavailable}){transporte.Error=estado;Check((await cliente.GetAsync("/?handler=Datos")).StatusCode==estado,"panel propaga "+estado+" sin HTML ni redirección");}transporte.Error=null;
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Superadministrador");Check((await cliente.GetAsync("/")).Headers.Location?.OriginalString=="/Plataforma","superadministrador conserva panel de plataforma");Check((await cliente.GetAsync("/?handler=Datos")).StatusCode==HttpStatusCode.Forbidden,"superadministrador no usa datos empresariales");
+// Segunda fase: navegación, bitácora y visibilidad de gráficos en páginas reales.
+foreach(var rol in new[]{"Administrador","Contador","Auxiliar","Comprador","Vendedor","Cliente"}){
+ cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol",rol);using var r=await cliente.GetAsync("/Sistema/Bitacora?Desde=2026-12-01&Hasta=2026-12-07&IdUsuario=17&Modulo=Contabilidad&Operacion=Registro&Busqueda=COM&Orden=referencia&Descendente=false");var texto=WebUtility.HtmlDecode(await r.Content.ReadAsStringAsync());var autorizado=rol is "Administrador" or "Contador";
+ Check(r.StatusCode==(autorizado?HttpStatusCode.OK:HttpStatusCode.Forbidden),"Bitácora Web protege URL: "+rol);
+ if(autorizado){Check(texto.Contains("COM-14")&&texto.Contains("Usuario sintético")&&texto.Contains("Pagina=2"),"bitácora real con referencia, usuario y paginación: "+rol);Check(transporte.Ultima!.Query.Contains("IdUsuario=17")&&transporte.Ultima.Query.Contains("Orden=referencia"),"contrato completo de filtros: "+rol);Check(!texto.Contains("Eliminar")&&!texto.Contains("Guardar"),"bitácora sólo lectura: "+rol);}
+ var home=await cliente.GetStringAsync("/");Check(home.Contains("Ver más")==autorizado,"Ver más sólo con acceso a bitácora: "+rol);Check(home.Contains("id=\"inventarioPanel\"")==(rol is "Administrador" or "Contador" or "Auxiliar"),"dona de inventario según permisos REP005: "+rol);Check(!home.Contains("dashboard-environment"),"sin chip de entorno en contenido: "+rol);
+}
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
+var invalida=WebUtility.HtmlDecode(await cliente.GetStringAsync("/Sistema/Bitacora?Desde=2026-12-10&Hasta=2026-12-01&Busqueda=Conservar"));Check(invalida.Contains("fecha inicial no puede superar")&&invalida.Contains("Conservar")&&!invalida.Contains("COM-14"),"fechas inválidas conservan formulario sin presentar resultados de otro rango");
+foreach(var estado in new[]{HttpStatusCode.Forbidden,HttpStatusCode.ServiceUnavailable}){transporte.Error=estado;Check((await cliente.GetAsync("/Sistema/Bitacora")).StatusCode==estado,"bitácora propaga fallo: "+estado);}transporte.Error=null;
 await app.StopAsync();Console.WriteLine("TOTAL="+total);
 
 public sealed class ApiSimulada:HttpMessageHandler
@@ -154,6 +184,8 @@ public sealed class ApiSimulada:HttpMessageHandler
  public int ConsultasExistencias;public bool ExistenciasVacias;public int ConsultasCompras;public bool ComprasVacias;public int ConsultasCliente;public bool VacioCliente;public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
   if(request.Headers.Authorization?.Parameter!="token-ficticio")throw new Exception("token no enviado");
+  if(request.RequestUri!.AbsolutePath=="/api/BitacoraOperaciones"&&!Error.HasValue){Ultima=request.RequestUri;return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(new BitacoraResponse{Empresa="Empresa simulada",Usuarios=[new(){IdUsuario=17,Nombre="Usuario sintético"}],Modulos=["Contabilidad"],Operaciones=["Registro"],TotalRegistros=21,Filas=[new(){Fecha=new(2026,12,7,10,0,0),Usuario="Usuario sintético",Modulo="Contabilidad",Operacion="Registro",Descripcion="Registro en Contabilidad",Referencia="COM-14"}]})});}
+  if(request.RequestUri!.AbsolutePath=="/api/PanelPrincipal"&&!Error.HasValue)return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(new PanelPrincipalResponse{Empresa="Empresa simulada",MesActual=new(2026,12,1),Permisos=new(){Finanzas=true,Productos=true,ActividadInventario=true},VentasMes=[new(){Moneda="CRC",Total=33900,Documentos=1},new(){Moneda="USD",Total=100,Documentos=1}],ComprasMes=[new(){Moneda="CRC",Total=113000,Documentos=1}],FacturasPendientes=2,ProductosActivos=7,FacturacionMes=new(){Pagadas=3,Pendientes=2},EstadoInventario=new(){ConExistencias=4,SinExistencias=2,NoInventariables=1},ComprasSemestre=Enumerable.Range(7,6).Select(m=>new MesVentaPanel{Moneda="CRC",Mes=new(2026,m,1),Total=m==12?113000:m==11?56000:0,Documentos=m>=11?1:0}).ToList(),VentasSemestre=(from moneda in new[]{"CRC","USD"} from mes in Enumerable.Range(7,6) select new MesVentaPanel{Moneda=moneda,Mes=new(2026,mes,1),Total=mes==12?(moneda=="CRC"?33900:100):0,Documentos=mes==12?1:0}).ToList(),Actividad=[new(){Modulo="Compras",Accion="Factura registrada",Referencia="OC-0000000014",Fecha=new(2026,12,7,10,0,0)}]})});
   if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value));
   if(request.RequestUri!.AbsolutePath.StartsWith("/api/Reportes/Existencias")){
    var existenciasDatos=new ExistenciasResponse{Empresa="Empresa Prueba",Catalogos=new(){Productos=[new(){IdProducto=1,Codigo="PROD-000000000001",Nombre="Bien de prueba"}],Bodegas=[new(){IdBodega=2,Nombre="Bodega principal"}],Tipos=["bienes","servicios","combo"]}};

@@ -780,3 +780,134 @@ No se modificaron bases, configuraciones permanentes, API, permisos ni procesos 
 REP-001 a REP-005 utilizan fondo sólido verde para «Exportar a Excel» y rojo ASEISA para «Exportar a PDF», con texto/iconos claros, separación y peso de letra consistentes. La barra admite ajuste a otra fila en espacios estrechos. Los otros reportes ya tenían Excel sólido; en Ad-Hoc se cambia «Exportar Reporte» por «Exportar a Excel». No cambian rutas, handlers, filtros, permisos ni archivos exportados.
 
 Archivos: Pages/Reportes/AnalisisVentas.cshtml, VentasVendedor.cshtml, VentasCliente.cshtml, AnalisisCompras.cshtml, Existencias.cshtml y ReporteAdHoc.cshtml; wwwroot/css/Reportes.css; MODULO-REPORTES.md (dentro de ASEISA.Web/Web salvo este documento). Validación: 117 pruebas Razor aprobadas y compilación Web Release correcta, cero advertencias/errores. Logs: %TEMP%/ASEISA-Reportes-Botones-Web.log y ASEISA-Reportes-Botones-build.log. Sin cambios SQL, datos, commits o push.
+
+## Integración del panel principal y Configuración general — 7 de diciembre de 2026
+
+Se integró el panel empresarial reutilizando los criterios de REP-001 y REP-004. No se modificaron los cálculos, procedimientos ni exportaciones de los reportes, ni se implementó SES-008.
+
+### Navegación y configuración
+
+- Se retiró el enlace independiente de Compras del menú lateral; continúa en Operaciones.
+- Configuración general centraliza los accesos existentes. Usuarios lleva a /Usuarios/Index únicamente para Administrador.
+- El centro incorpora términos y métodos de pago para Administrador; impuestos, diarios, períodos, cuentas y distribuciones para Administrador/Contador/Auxiliar; parámetros para Administrador/Contador. Los destinos mantienen sus validaciones y autorizaciones propias.
+- Datos de la empresa se informa como ámbito exclusivo de plataforma: no se habilitó un enlace empresarial ni un CRUD nuevo. La superadministración conserva su navegación.
+- Se retiraron el contador estático y los mensajes de integración del panel. La etiqueta de desarrollo sólo se renderiza en Development. Las tarjetas restringidas no se presentan como funcionalidades futuras.
+
+### Consulta y criterios
+
+GET /api/PanelPrincipal y GET /?handler=Datos usan identidades revalidadas. La API resuelve empresa desde el actor y permisos desde sus roles; no acepta empresa ni banderas de acceso del navegador. No hay caché entre solicitudes ni cambios en conexiones/configuración. Web usa el servicio HTTP y los errores centralizados; una consulta fallida elimina los valores anteriores y permite reintentar.
+
+- Ventas del mes: una fila por FACTURA, estados nombrados Emitida/Pagada, fecha de emisión dentro del mes calendario. Incluye impuestos en el total del documento; no suma cotizaciones, órdenes, líneas ni pagos como ventas adicionales.
+- Compras del mes: FACTURA_PROVEEDOR vinculada a ORDEN_COMPRA de la misma empresa y proveedor, orden no cancelada, fecha de emisión de la orden dentro del mes, siguiendo REP-004. No representa la fecha del pago ni de recepción. La unicidad existente por orden evita multiplicación.
+- Los importes se separan por moneda histórica del documento. SIN DOCUMENTAR conserva la cantidad de documentos y un total nulo; no toma la moneda actual de la empresa ni mezcla sus importes.
+- Pendientes: facturas Emitidas/Pagadas con saldo pendiente mayor que cero, de cualquier antigüedad. Productos: estado nombrado Activo.
+- Gráfico SVG sin nuevas dependencias: seis meses calendario incluido el actual, ceros explícitos entre meses sin operaciones, escala independiente y desglose accesible por moneda. Sin ventas, se informa ausencia de datos. El mes se determina con la fecha local del servidor API, como los filtros actuales.
+- Actividad: últimos diez eventos persistidos en BITACORA de la empresa, restringidos mediante listas de tablas/acciones. Devuelve sólo módulo, acción predefinida, referencia numérica y fecha. No devuelve valores anteriores/nuevos, JSON, actor, correos, tokens ni descripciones libres. Si una operación histórica no tiene evento compatible no se fabrica actividad.
+- Se usan permisos conservadores: indicadores financieros y actividad financiera sólo Administrador/Contador; productos para los roles existentes del endpoint de consulta de productos; actividad de inventario sólo Administrador/Contador/Comprador. Se acumulan roles sin ampliar los permisos de módulos ni establecer una política SES-008.
+
+### Archivos de esta integración
+
+| Área | Archivos creados o modificados |
+|---|---|
+| Contratos | Compartido/PanelPrincipal.cs; Compartido/Errores/ErroresSql.cs; Abstracciones.csproj de API y Web |
+| API | API/Controllers/PanelPrincipalController.cs; API/Program.cs |
+| Capas | Abstracciones/Interfaces/DA/IPanelPrincipalDA.cs; Abstracciones/Interfaces/Flujo/IPanelPrincipalFlujo.cs; DA/PanelPrincipalDA.cs; Flujo/PanelPrincipalFlujo.cs (en ASEISA.API) |
+| SQL | ASEISA.API/BD/dbo/Stored Procedures/ObtenerPanelPrincipal.sql; ASEISA.API/BD/BD.sqlproj; scripts/Panel-Actualizar.sql |
+| Web | Pages/Index.cshtml y .cshtml.cs; Pages/Shared/_Layout.cshtml; Pages/Configuracion/Index.cshtml y .cshtml.cs; Modelos/CentroConfiguracion.cs; Servicios/PanelPrincipalApiService.cs; Program.cs (en ASEISA.Web/Web) |
+| Presentación | ASEISA.Web/Web/wwwroot/js/panel-principal.js; ASEISA.Web/Web/wwwroot/css/dashboard-inicio.css |
+| Pruebas | tests/ReportesVentas/API/PruebasPanelPrincipal.cs y Program.cs; tests/ReportesVentas/Web/Program.cs; tests/PanelPrincipal/panel.cjs; tests/RevalidacionIdentidad/ASEISA/RevalidacionIdentidad.ASEISA.csproj; tests/Ejecutar-Regresiones.ps1 |
+| Documentación | MODULO-REPORTES.md |
+
+### Validación realizada
+
+- API y Web Release: compilación correcta, cero errores; permanecen advertencias previas del repositorio (89 API y 48 Web en la compilación inicial). Ninguna advertencia nueva atribuida al panel.
+- SSDT: reconstrucción Sql160 correcta y DACPAC generado en %TEMP%/ASEISA-Panel-Sql160/BD.dacpac. No se cambió permanentemente el proveedor del proyecto ni se publicó el artefacto.
+- Suite aislada completa: 18 suites, 1.508 comprobaciones aprobadas, cero fallidas. Incluye 44 comprobaciones nuevas de API, 50 de Web y 23 de JavaScript/contratos SQL. Los resultados están en %TEMP%/ASEISA-Panel-Cierre/resultados.json.
+- Pruebas HTTP con controladores y páginas Razor reales, DA/API simuladas: empresa no manipulable, permisos por rol/multirrol, ausencia de datos, contratos por moneda, 401/403/503, no caché y navegación de plataforma. No constituyen integración SQL real.
+- JavaScript con DOM simulado: carga, gráficos, información vacía, fallo y reintento, eliminación de datos anteriores y renderizado seguro como texto. Los contratos SQL se revisan estáticamente; no prueban la ejecución del procedimiento.
+- Revisión visual en Chrome de escritorio y móvil (390 px), con respuestas sintéticas locales: panel y centro sin desbordamiento horizontal. Capturas en %TEMP%/ASEISA-Panel-Visual. No se usaron datos ni credenciales reales.
+- Comprobador del esquema: 38 enlaces, fuente SQL única, destinos protegidos. No se ejecutaron pruebas SQL con escrituras ni se alteraron bases.
+
+### Sincronización y pruebas manuales pendientes
+
+1. Revisar scripts/Panel-Actualizar.sql: sólo contiene CREATE OR ALTER de dbo.ObtenerPanelPrincipal; confirma instancia JACP-DESKTOP130, ASEISA_BD, ID 5; @aprobar permanece en 0. No incluye tablas, catálogos ni modificaciones de datos. Puede sincronizar exclusivamente ese procedimiento mediante comparación de esquemas en lugar del script; no es necesario publicar todo el DACPAC.
+2. Aplicar personalmente el mecanismo revisado en el entorno autorizado. El script es transaccional e idempotente. No se ejecutó durante esta implementación.
+3. Reiniciar API y Web con las compilaciones nuevas. No basta con recargar el navegador si sigue ejecutándose un proceso anterior.
+4. Comparar ventas del mes con REP-001 para Emitida/Pagada y el mismo rango, y compras con REP-004 por fecha de emisión de orden, considerando sólo filas con factura y excluyendo canceladas; verificar cada moneda por separado. Confirmar documentos sin moneda sin consolidación ficticia.
+5. Contrastar pendientes con facturas vigentes con saldo (incluyendo antiguas) y productos con el catálogo Activo de la empresa.
+6. Comprobar seis meses y ceros, empresa sin movimientos, meses previos/diciembre-enero y más de una moneda. Confirmar que una segunda empresa no vea datos ni eventos de la primera.
+7. Probar Administrador, Contador, Auxiliar, Comprador, Vendedor, Cliente y multirrol; revisar permisos existentes de cada destino. Verificar que Superadministrador siga en Plataforma.
+8. Detener temporalmente la API sólo en el entorno de pruebas: el panel debe informar indisponibilidad y limpiar indicadores, sin bloquear enlaces a módulos ni mostrar valores previos. Reanudar y pulsar Reintentar. Probar también sesión revocada y acceso denegado.
+9. Verificar navegación de Usuarios y todos los accesos del centro, presentación móvil, teclado y etiqueta de entorno en Development frente a Production.
+
+Limitación: la coincidencia cuantitativa con las bases y auditorías reales está pendiente de estas pruebas; no se consultó ni modificó ASEISA_BD. No hay cambios estructurales ni cambios en procesos comerciales, autenticación o sesiones. No se realizó commit ni push.
+
+## Panel y bitácora empresarial: segunda fase — 7 de diciembre de 2026
+
+Esta sección sustituye las reglas de presentación y actividad de la primera fase donde difieran. No modifica las reglas de REP-001 a REP-005 ni implementa SES-008.
+
+### Cambios y decisiones
+
+- Una sola entrada Usuarios y accesos, en Sistema, hacia /Usuarios/Index para Administrador. Se elimina Administración del menú y el duplicado de Usuarios en General; se conserva Configuración general. Cada destino aparece una sola vez en el menú; las tarjetas siguen siendo accesos del panel, no un segundo menú lateral.
+- Nueva Bitácora de operaciones en Sistema y ruta /Sistema/Bitacora, sólo Administrador/Contador. Plataforma mantiene su bitácora independiente. No hay acciones de escritura ni endpoints POST/PUT/DELETE empresariales nuevos.
+- El resaltado selecciona como máximo un enlace, normaliza /Index y /, contempla subrutas y actualiza anclas. Las categorías conservan sus identificadores. Tras la primera consulta asíncrona, una ancla inicial se vuelve a alinear para evitar desplazamientos incorrectos al crecer los gráficos; los reintentos posteriores no provocan saltos.
+- Se retira el chip del contenido. La única indicación del entorno queda en el pie del menú mediante Environment Development.
+- Actividad: hasta cinco eventos, diseño compacto, referencias comerciales verificadas y enlace Ver más sólo para quienes pueden abrir la bitácora. Administrador recibe los eventos admitidos de su empresa; Contador sólo los financieros/contables, como la consulta completa; Comprador puede ver actividad de inventario autorizada sin acceso directo a la bitácora. Auxiliar puede consultar la dona de REP-005, sin recibir actividad operativa ni acceso a la bitácora. Se conserva el resto de visibilidad existente sin extender permisos.
+- Los gráficos reutilizan SVG locales: no había una librería gráfica establecida. No se incorpora Chart.js, CDN ni dependencia adicional. Incluyen leyendas, cantidades/porcentajes, ayudas nativas SVG y desglose textual accesible. El gráfico comercial permite seleccionar moneda para no acumular gráficos verticalmente.
+
+### Fuentes y reglas de los gráficos
+
+- Se mantienen los cuatro indicadores de la primera fase, su grano, aislamiento y criterios de importes. Ventas: una fila por factura Emitida/Pagada. Compras: una fila por factura de proveedor y orden no cancelada, fecha de emisión de la orden, igual a REP-004. Ahora se consulta también el semestre de compras.
+- Líneas: seis meses calendario incluido el actual; unión de monedas de ventas y compras, con ceros para meses o una serie sin operaciones dentro de la misma moneda. Escala compartida entre ambas series de una moneda, nunca entre monedas. Documentos sin moneda histórica no se convierten ni consolidan. Las ayudas y el detalle indican mes y año.
+- Facturación: documentos vigentes Emitida/Pagada emitidos en el mes consultado. Categorías excluyentes por saldo: Pagadas (sin saldo), Pendientes de cobro (saldo positivo). Un saldo negativo se presenta excepcionalmente como Por revisar; esa categoría no se muestra cuando es cero. No se confunde la cantidad mensual con el indicador de pendientes de cualquier antigüedad. Se muestran cantidades, no importes de monedas mezcladas.
+- Inventario: alcance del catálogo completo de REP-005, no sólo productos activos. Cada producto cuenta una vez: inventariable con saldo disponible positivo en alguna bodega propia; inventariable sin saldos positivos; no inventariable. No se restan reservas otra vez ni se compensan saldos de bodegas para alterar el criterio de REP-005. El indicador Productos activos continúa usando el estado Activo; ambos alcances se explican en pantalla.
+- Se pospone la comparación monetaria CxC/CxP: esas tablas no almacenan moneda propia y CxC se relaciona con venta, no con factura; una venta puede tener varias facturas. No se infiere una relación histórica única ni se utiliza la moneda actual de la empresa. No se modificaron estructuras ni procesos para forzar ese gráfico opcional.
+
+### Seguridad y alcance de la bitácora
+
+Recorrido: Razor → BitacoraOperacionesApiService → GET /api/BitacoraOperaciones → Flujo → DA → dbo.ObtenerBitacoraOperaciones. El endpoint utiliza la revalidación vigente, resuelve la empresa desde el actor y decide en servidor si el alcance es exclusivamente financiero. Los parámetros del navegador no pueden cambiar empresa ni ese alcance.
+
+La vista dbo.VW_BitacoraEmpresarialSegura es compartida por la bitácora y los últimos eventos. Requiere empresa explícita, usuario empresarial de esa misma empresa y ausencia de ámbito objetivo de plataforma. Excluye actores de plataforma, registros sin empresa, tablas/acciones no reconocidas y lecturas/consultas. Si el actor cambió de empresa o no puede comprobarse su atribución actual, el evento se excluye conservadoramente. No se inventan actores ni eventos.
+
+Se proyectan exclusivamente fecha, nombre de cuenta actual del responsable, módulo, operación con etiqueta predefinida, descripción segura y referencia comercial cuando existe una relación verificable dentro de la empresa. Nunca se leen ni se devuelven valor_anterior/valor_nuevo, JSON de auditoría, credenciales, tokens, correos, SQL o descripciones libres. Los identificadores internos de eventos no salen de la consulta pública. El identificador del usuario sólo se usa en el catálogo autorizado del filtro. No se presenta el nombre de cuenta actual como una instantánea histórica.
+
+Se reconocieron también los eventos reales de registro/edición de usuarios, cobro de factura, facturación a crédito de compras, apertura/cierre de períodos y corrección/reversión contable. Las recepciones auditadas bajo ORDEN_COMPRA se clasifican como Inventario. Las referencias se enlazan a facturas, órdenes, cotizaciones, ventas y números de asientos con condición de empresa; no se extraen referencias desde JSON privado.
+
+Filtros por período, usuario, módulo, operación y búsqueda; ordenamiento permitido por fecha, usuario, módulo, operación o referencia; paginación estable con desempate interno por evento. Catálogos y filas usan el mismo alcance autorizado. La consulta no genera auditorías adicionales. Errores y fallos de transporte mantienen los mecanismos centralizados; no se presentan como ausencia de datos.
+
+Limitaciones: la vista es una proyección segura de eventos admitidos, no un visor exhaustivo de toda BITACORA. No crea eventos para operaciones que antes no se auditaban. Puede haber dos eventos legítimos de distintas entidades para una operación comercial; se conservan los registros originales. El seguimiento histórico de nombres de usuarios y la política definitiva de permisos quedan fuera del alcance. Con volúmenes altos será necesario medir el plan real antes de proponer índices; no se añadieron índices sin evidencia.
+
+### Archivos de la segunda fase
+
+| Área | Archivos nuevos o modificados |
+|---|---|
+| Contratos | Compartido/BitacoraOperaciones.cs; Compartido/PanelPrincipal.cs; Compartido/Errores/ErroresSql.cs; Abstracciones.csproj de API y Web |
+| API | API/Controllers/BitacoraOperacionesController.cs; API/Program.cs (ASEISA.API) |
+| Flujo y DA | Abstracciones/Interfaces/DA/IBitacoraOperacionesDA.cs; Abstracciones/Interfaces/Flujo/IBitacoraOperacionesFlujo.cs; DA/BitacoraOperacionesDA.cs; Flujo/BitacoraOperacionesFlujo.cs; DA/PanelPrincipalDA.cs; Flujo/PanelPrincipalFlujo.cs (ASEISA.API) |
+| SQL | BD/dbo/Views/VW_BitacoraEmpresarialSegura.sql; BD/dbo/Stored Procedures/ObtenerBitacoraOperaciones.sql; BD/dbo/Stored Procedures/ObtenerPanelPrincipal.sql; BD/BD.sqlproj (ASEISA.API); scripts/Panel-Actualizar.sql |
+| Web | Pages/Sistema/Bitacora.cshtml y .cshtml.cs; Servicios/BitacoraOperacionesApiService.cs; Pages/Shared/_Layout.cshtml; Pages/Index.cshtml; Program.cs; wwwroot/js/aseisa-layout.js; wwwroot/js/panel-principal.js; wwwroot/css/dashboard-inicio.css (ASEISA.Web/Web) |
+| Pruebas | tests/ReportesVentas/API/PruebasBitacoraOperaciones.cs, PruebasPanelPrincipal.cs y Program.cs; tests/ReportesVentas/Web/Program.cs; tests/PanelPrincipal/fase2.cjs y panel.cjs; tests/Ejecutar-Regresiones.ps1 |
+| Documentación | MODULO-REPORTES.md |
+
+### Validaciones y publicación manual
+
+- API y Web Release: cero errores; se mantienen las advertencias previas del repositorio (89 API y 48 Web en las compilaciones iniciales). Los proyectos se recompilaron también durante las suites.
+- SSDT Sql160: compilación del modelo completa, DACPAC actualizado en %TEMP%/ASEISA-Panel2-Sql160/BD.dacpac, sin cambio permanente del proveedor del proyecto. Se comprobó la presencia de los tres objetos en el modelo.
+- Ejecución final: 19 suites, 1.621 comprobaciones aprobadas y cero fallidas. Resultados y logs: %TEMP%/ASEISA-Panel2-Entrega/resultados.json. Incluye Seguridad, identidad, regresiones de los reportes anteriores, controles HTTP de la bitácora, Web real con API simulada y pruebas JavaScript/contratos SQL. No son integraciones con SQL real.
+- Pruebas nuevas: roles autorizados/no autorizados, empresa/alcance no manipulables, filtros y ModelState, fechas inválidas, paginación, 401/403/503, denegación de métodos de escritura, cinco actividades, contratos sin campos sensibles, monedas, ceros, donas, ausencia de datos, limpieza ante fallos, reintentos y anclas tras carga asíncrona.
+- Navegador Chrome con API sintética local: panel y bitácora en escritorio y 390 px; sin desbordamiento horizontal del documento. Se comprobó una sola selección activa y navegación real a #operaciones con desplazamiento a la categoría; se verificaron títulos informativos SVG. Capturas en %TEMP%/ASEISA-Panel2-Visual. Se cerró el servidor visual al finalizar.
+- Script preparado: cero errores de ScriptDom 160; las definiciones canónicas fueron además compiladas por SSDT. Comprobador SQL: 38 enlaces, fuente autoritativa única, destinos protegidos.
+- Pendiente: ejecución de los procedimientos y conciliación cuantitativa contra datos reales, cobertura de los eventos existentes, planes/rendimiento con volumen y pruebas funcionales entre empresas. No se declara validación integral.
+
+El primer recorrido completo encontró una DLL ocupada por el servidor de revisión visual local. Se cerró ese servidor y se repitió la ejecución; no se alteró ninguna política de Windows ni se modificaron pruebas para ocultar el bloqueo de archivos.
+
+1. Revisar scripts/Panel-Actualizar.sql: ahora incluye tres objetos, en orden de dependencia: vista segura, ObtenerBitacoraOperaciones y ObtenerPanelPrincipal. Sigue con @aprobar=0, destino JACP-DESKTOP130 / ASEISA_BD / ID 5, transacción e idempotencia CREATE OR ALTER. No modifica tablas, catálogos ni datos. No se ejecutó. Puede sincronizar únicamente esos tres objetos mediante Schema Compare como alternativa, sin republicar todo el DACPAC.
+2. Revisar/aplicar personalmente el mecanismo elegido en el entorno autorizado y reiniciar API y Web con las versiones nuevas. Se conservaron los primeros cinco conjuntos de resultados del panel y se añadieron los nuevos al final, evitando alterar innecesariamente el orden del contrato anterior; la segunda fase requiere igualmente sus tres objetos y aplicaciones actualizadas.
+3. Contrastar los cuatro indicadores y las seis mensualidades contra REP-001 y REP-004 con los mismos estados y fechas de cada reporte. Probar cambio de año, meses en cero, compras sin ventas, ventas sin compras, monedas distintas y documentos sin moneda.
+4. Comprobar la dona de facturas con documentos saldados, abonos parciales, pendientes, borradores y anuladas. No contar dos veces una factura; comprobar que se usa el mes de emisión y no el del último pago.
+5. Comparar la dona de inventario con el resumen de REP-005, incluyendo productos en varias bodegas, sin registro, servicios y combinaciones no inventariables. Revisar que productos inactivos puedan pertenecer al catálogo completo aunque no al KPI Activos.
+6. Probar bitácora como Administrador y Contador, filtros individuales/combinados, búsqueda, ordenamiento, paginación, fechas inválidas y período sin resultados. Verificar referencias y usuario actual sin abrir valores privados de la auditoría.
+7. Con una segunda empresa y usuarios autorizados de prueba, verificar aislamiento de filas y catálogos. Confirmar 401 sin sesión, 403 para otros roles/plataforma y denegación de POST/PUT/DELETE. Manipular parámetros de empresa/alcance no debe ampliar resultados.
+8. Verificar hasta cinco eventos, Ver más según perfil, anclas desde otra página y después de la carga asíncrona, una sola opción activa, móvil/teclado y pie de desarrollo únicamente en Development. Simular indisponibilidad sólo en el entorno de pruebas: limpiar indicadores, informar error y permitir reintentar sin reutilizar valores previos.
+
+No se consultó ni modificó ASEISA_BD durante esta fase; no se publicaron los objetos, no se ejecutaron escrituras en ninguna base, no se realizó commit ni push. La validación integral con SQL real queda pendiente de la sincronización y pruebas manuales autorizadas.

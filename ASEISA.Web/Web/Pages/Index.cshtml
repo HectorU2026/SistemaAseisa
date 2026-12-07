@@ -4,35 +4,7 @@
 @{
     ViewData["Title"] = "Panel principal";
 
-    // INDICADORES GENERALES
-    var indicadores = new[]
-    {
-        new
-        {
-            Titulo = "Ventas del mes",
-            Icono = "bi-graph-up-arrow",
-            Descripcion = "Ingresos comerciales"
-        },
-        new
-        {
-            Titulo = "Compras del mes",
-            Icono = "bi-cart-check",
-            Descripcion = "Operaciones de compra"
-        },
-        new
-        {
-            Titulo = "Facturas pendientes",
-            Icono = "bi-receipt-cutoff",
-            Descripcion = "Documentos pendientes"
-        },
-        new
-        {
-            Titulo = "Productos activos",
-            Icono = "bi-box-seam",
-            Descripcion = "Productos registrados"
-        }
-    };
-
+    var permisos = Abstracciones.Modelos.PermisosPanel.Desde(User);
     // MÓDULOS DEL SISTEMA
     // Ruta: página Razor a la que dirige la tarjeta.
     // Disponible: indica si el módulo está habilitado.
@@ -58,14 +30,14 @@
                 (
                     "bi-cart3",
                     "Ventas",
-                    "Cotizaciones y ventas",
+                    "Cotizaciones y órdenes de venta",
                     "/Ventas/Ventas",
                     true
                 ),
                 (
                     "bi-receipt",
                     "Facturación",
-                    "Comprobantes y notas",
+                    "Facturas, estados y saldos",
                     "/Facturacion/Listado",
                     true
                 ),
@@ -94,7 +66,7 @@
                 (
                     "bi-truck",
                     "Compras",
-                    "Órdenes y proveedores",
+                    "Órdenes, recepción y facturas de proveedor",
                     "/Compras/Listado",
                     User.Claims.Any(c=>c.Type==System.Security.Claims.ClaimTypes.Role&&c.Value!="Cliente")
                 ),
@@ -139,7 +111,7 @@
                 (
                     "bi-journal-text",
                     "Contabilidad",
-                    "Distribuciones analíticas",
+                    "Asientos, cuentas, diarios, impuestos y períodos",
                     "/Contabilidad/Index_Contabilidad",
                     true
                 ),
@@ -162,30 +134,28 @@
                     "bi-person-gear",
                     "Usuarios",
                     "Accesos y roles",
-                    "/Usuarios/Listado",
-                    false
+                    "/Usuarios/Index",
+                    User.IsInRole("Administrador")
                 ),
                 (
                     "bi-gear",
-                    "Configuración",
-                    "Parámetros generales",
+                    "Configuración general",
+                    "Catálogos empresariales y parámetros contables",
                     "/Configuracion/Index",
-                    false
+                    Web.Modelos.CentroConfiguracion.Visible(User)
                 )
             }
         )
     };
 
-    int totalModulos = grupos.Sum(g => g.Modulos.Length);
-    int modulosDisponibles = grupos.Sum(
-        g => g.Modulos.Count(m => m.Disponible));
+
 }
 
 <link rel="stylesheet"
       href="~/css/dashboard-inicio.css"
       asp-append-version="true" />
 
-<div class="dashboard-home">
+<div class="dashboard-home" id="panelPrincipal" data-url="@Url.Page("/Index", "Datos")">
 
     <!-- ENCABEZADO PRINCIPAL -->
     <header class="dashboard-header">
@@ -203,126 +173,37 @@
             </p>
         </div>
 
-        <span class="dashboard-environment">
-            <i class="bi bi-circle-fill"></i>
-            Entorno de desarrollo
-        </span>
+
 
     </header>
 
-    <!-- INDICADORES GENERALES -->
-    <section class="dashboard-kpis"
-             aria-label="Indicadores generales">
-
-        @foreach (var indicador in indicadores)
-        {
-            <article class="dashboard-kpi">
-
-                <div class="kpi-top">
-                    <span>@indicador.Titulo</span>
-
-                    <div class="kpi-icon">
-                        <i class="bi @indicador.Icono"></i>
-                    </div>
-                </div>
-
-                <strong class="kpi-value">—</strong>
-
-                <div class="kpi-description">
-                    @indicador.Descripcion
-                </div>
-
-                <small>
-                    <i class="bi bi-clock-history"></i>
-                    Pendiente de integración
-                </small>
-
-            </article>
+    <section aria-label="Información actual de la empresa" class="panel-datos">
+        <p id="panelContexto" class="text-muted">Consultando los datos de su empresa…</p>
+        <div id="panelEstado" role="status" aria-live="polite">Cargando indicadores…</div>
+        <button type="button" id="panelReintentar" class="btn btn-outline-secondary" hidden>Reintentar</button>
+        <noscript>Active JavaScript para consultar los indicadores. Puede acceder a los módulos disponibles más abajo.</noscript>
+        <section class="dashboard-kpis" aria-label="Indicadores generales">
+        @if(permisos.Finanzas){
+            <article class="dashboard-kpi"><div class="kpi-top"><span>Ventas del mes</span><i class="bi bi-graph-up-arrow kpi-icon"></i></div><div id="ventasMes" class="panel-importes">—</div><p class="kpi-description">Facturas Emitidas o Pagadas del mes.</p></article>
+            <article class="dashboard-kpi"><div class="kpi-top"><span>Compras del mes</span><i class="bi bi-cart-check kpi-icon"></i></div><div id="comprasMes" class="panel-importes">—</div><p class="kpi-description">Órdenes emitidas este mes con factura vinculada; excluye canceladas.</p></article>
+            <article class="dashboard-kpi"><div class="kpi-top"><span>Facturas pendientes</span><i class="bi bi-receipt-cutoff kpi-icon"></i></div><strong id="facturasPendientes" class="kpi-value">—</strong><p class="kpi-description">Facturas Emitidas o Pagadas con saldo pendiente, sin límite de antigüedad.</p></article>
         }
-
-    </section>
-
-    <!-- PANELES ANALÍTICOS -->
-    <section class="dashboard-analytics"
-             aria-label="Resumen de operaciones">
-
-        <!-- RESUMEN DE VENTAS -->
-        <article class="dashboard-panel">
-
-            <div class="panel-heading">
-
-                <div>
-                    <h2>Resumen de ventas</h2>
-
-                    <p>
-                        Comportamiento de las ventas
-                        durante los últimos meses.
-                    </p>
-                </div>
-
-                <span class="panel-tag">
-                    Próximamente
-                </span>
-
-            </div>
-
-            <div class="panel-empty">
-
-                <div class="empty-icon">
-                    <i class="bi bi-graph-up"></i>
-                </div>
-
-                <strong>
-                    Visualización de ventas
-                </strong>
-
-                <p>
-                    Aquí se mostrarán los gráficos
-                    e indicadores de ventas cuando
-                    estén disponibles los datos
-                    del módulo comercial.
-                </p>
-
-            </div>
-
-        </article>
-
-        <!-- ACTIVIDAD RECIENTE -->
-        <article class="dashboard-panel">
-
-            <div class="panel-heading">
-
-                <div>
-                    <h2>Actividad reciente</h2>
-
-                    <p>
-                        Últimos movimientos registrados
-                        en el sistema.
-                    </p>
-                </div>
-
-            </div>
-
-            <div class="panel-empty">
-
-                <div class="empty-icon">
-                    <i class="bi bi-clock-history"></i>
-                </div>
-
-                <strong>
-                    Sin actividad disponible
-                </strong>
-
-                <p>
-                    Los movimientos recientes aparecerán
-                    aquí cuando se integre la consulta
-                    de la bitácora del sistema.
-                </p>
-
-            </div>
-
-        </article>
-
+        @if(permisos.Productos){
+            <article class="dashboard-kpi"><div class="kpi-top"><span>Productos activos</span><i class="bi bi-box-seam kpi-icon"></i></div><strong id="productosActivos" class="kpi-value">—</strong><p class="kpi-description">Productos activos de su empresa.</p></article>
+        }
+        </section>
+        <div class="panel-tablero">
+        @if(permisos.Finanzas){
+            <article class="dashboard-panel panel-comercial"><div class="panel-heading"><div><h2>Comportamiento comercial</h2><p>Ventas y compras facturadas · Últimos seis meses. Importes separados por moneda.</p></div></div><div id="ventasSemestre">Cargando gráfico…</div><p class="panel-criterio">Ventas: emisión de factura. Compras: emisión de la orden con factura vinculada, como REP-004.</p></article>
+        }
+        @if(permisos.Finanzas || permisos.ActividadInventario){
+            <aside class="dashboard-panel panel-recientes"><div class="panel-heading"><div><h2>Actividad reciente</h2><p>Hasta cinco operaciones autorizadas.</p></div>@if(permisos.Bitacora){<a asp-page="/Sistema/Bitacora" class="panel-ver-mas">Ver más <i class="bi bi-arrow-up-right"></i></a>}</div><div id="actividadPanel">Cargando actividad…</div></aside>
+        }
+        <div class="panel-donas">
+        @if(permisos.Finanzas){<article class="dashboard-panel"><div class="panel-heading"><div><h2>Estado de facturación</h2><p id="periodoFacturacion">Facturas vigentes emitidas este mes.</p></div></div><div id="facturacionPanel">Cargando gráfico…</div><p class="panel-criterio">Pagadas: sin saldo. Pendientes: saldo mayor que cero. Excluye borradores y anuladas.</p></article>}
+        @if(permisos.Inventario){<article class="dashboard-panel"><div class="panel-heading"><div><h2>Estado del inventario</h2><p>Catálogo completo · Disponibilidad actual, como REP-005.</p></div></div><div id="inventarioPanel">Cargando gráfico…</div><p class="panel-criterio">Cada producto se cuenta una sola vez. Con existencias: saldo disponible positivo en alguna bodega de su empresa.</p></article>}
+        </div>
+        </div>
     </section>
 
     <!-- MÓDULOS DEL SISTEMA -->
@@ -342,15 +223,14 @@
                 </p>
             </div>
 
-            <span class="modules-count">
-                @totalModulos módulos
-            </span>
+
 
         </div>
 
         <!-- GRUPOS DE MÓDULOS -->
         @foreach (var grupo in grupos)
         {
+            if(grupo.Id=="administracion" && !grupo.Modulos.Any(m=>m.Disponible)){continue;}
             <div class="module-group"
                  id="@grupo.Id">
 
@@ -363,6 +243,7 @@
 
                     @foreach (var modulo in grupo.Modulos)
                     {
+                        if(!modulo.Disponible){continue;}
                         bool disponible = modulo.Disponible;
 
                         string? ruta = disponible
@@ -423,25 +304,7 @@
 
     </section>
 
-    <!-- AVISO DE DESARROLLO -->
-    <div class="dashboard-development-note">
-
-        <i class="bi bi-info-circle"></i>
-
-        <div>
-            <strong>
-                Plataforma en desarrollo
-            </strong>
-
-            <p>
-                Actualmente hay @modulosDisponibles
-                de @totalModulos módulos habilitados.
-                Los indicadores, gráficos y módulos
-                restantes se integrarán progresivamente
-                con los servicios de ASEISA.API.
-            </p>
-        </div>
-
-    </div>
-
 </div>
+@section Scripts {
+    <script src="~/js/panel-principal.js" asp-append-version="true"></script>
+}

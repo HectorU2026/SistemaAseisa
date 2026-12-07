@@ -1,0 +1,27 @@
+@page
+@model Web.Pages.Sistema.BitacoraModel
+@{ViewData["Title"]="Bitácora de operaciones";}
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+<div class="container-fluid reporte-container mt-4 mb-5">
+ <header class="reporte-header"><div><h1 class="reporte-title"><i class="bi bi-journal-text" aria-hidden="true"></i> Bitácora de operaciones</h1><p class="reporte-subtitle">@Model.Datos.Empresa · Consulta de operaciones auditadas en su ámbito autorizado.</p></div><a asp-page="/Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver al panel</a></header>
+ <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+ <form method="get" class="card border-0 rounded-4 shadow-sm p-4 mb-4"><div class="row g-3">
+  <div class="col-sm-6 col-lg-3"><label asp-for="Filtro.Desde" class="form-label">Desde</label><input name="Desde" asp-for="Filtro.Desde" type="date" class="form-control" /></div>
+  <div class="col-sm-6 col-lg-3"><label asp-for="Filtro.Hasta" class="form-label">Hasta</label><input name="Hasta" asp-for="Filtro.Hasta" type="date" class="form-control" /></div>
+  <div class="col-sm-6 col-lg-3"><label asp-for="Filtro.IdUsuario" class="form-label">Usuario responsable</label><select name="IdUsuario" asp-for="Filtro.IdUsuario" class="form-select"><option value="">Todos los usuarios</option>@foreach(var u in Model.Datos.Usuarios){<option value="@u.IdUsuario">@u.Nombre</option>}</select></div>
+  <div class="col-sm-6 col-lg-3"><label asp-for="Filtro.Modulo" class="form-label">Módulo</label><select name="Modulo" asp-for="Filtro.Modulo" class="form-select"><option value="">Todos los módulos</option>@foreach(var m in Model.Datos.Modulos){<option>@m</option>}</select></div>
+  <div class="col-sm-6 col-lg-3"><label asp-for="Filtro.Operacion" class="form-label">Operación</label><select name="Operacion" asp-for="Filtro.Operacion" class="form-select"><option value="">Todas las operaciones</option>@foreach(var o in Model.Datos.Operaciones){<option>@o</option>}</select></div>
+  <div class="col-sm-6 col-lg-3"><label asp-for="Filtro.Busqueda" class="form-label">Búsqueda</label><input name="Busqueda" asp-for="Filtro.Busqueda" maxlength="150" class="form-control" placeholder="Usuario, operación o referencia" /></div>
+  <div class="col-sm-6 col-lg-2"><label asp-for="Filtro.Orden" class="form-label">Ordenar por</label><select name="Orden" asp-for="Filtro.Orden" class="form-select"><option value="fecha">Fecha</option><option value="usuario">Usuario</option><option value="modulo">Módulo</option><option value="operacion">Operación</option><option value="referencia">Referencia</option></select></div>
+  <div class="col-sm-6 col-lg-2"><label asp-for="Filtro.Descendente" class="form-label">Dirección</label><select name="Descendente" asp-for="Filtro.Descendente" class="form-select"><option value="true">Descendente</option><option value="false">Ascendente</option></select></div>
+  <div class="col-sm-6 col-lg-2"><label asp-for="Filtro.TamanoPagina" class="form-label">Filas por página</label><select name="TamanoPagina" asp-for="Filtro.TamanoPagina" class="form-select"><option>20</option><option>50</option><option>100</option></select></div>
+  <div class="col-12 d-flex gap-2 flex-wrap"><button class="btn btn-danger" type="submit"><i class="bi bi-search"></i> Filtrar</button><a asp-page="/Sistema/Bitacora" class="btn btn-outline-secondary">Restablecer</a></div>
+ </div></form>
+ <p class="text-muted small">Se muestran únicamente eventos con empresa y usuario empresarial verificables. El usuario se identifica por su nombre de cuenta actual; las descripciones son seguras y no incluyen el contenido privado de la auditoría. Las referencias se muestran sólo cuando pueden verificarse.</p>
+ @if(ModelState.IsValid){
+ @if(Model.Datos.Filas.Count==0){<div class="alert alert-info">No existen operaciones para los filtros seleccionados.</div>}else{
+ <div class="card border-0 rounded-4 shadow-sm p-3"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Módulo</th><th>Operación</th><th>Descripción</th><th>Referencia</th></tr></thead><tbody>
+ @foreach(var f in Model.Datos.Filas){<tr><td class="text-nowrap">@f.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@f.Usuario</td><td>@f.Modulo</td><td>@f.Operacion</td><td>@f.Descripcion</td><td class="text-nowrap">@(f.Referencia??"No documentada")</td></tr>}
+ </tbody></table></div><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><span>@Model.Datos.TotalRegistros registros · Página @Model.Filtro.Pagina de @Model.Paginas</span><nav aria-label="Paginación de bitácora" class="d-flex gap-2">@if(Model.Filtro.Pagina>1){<a class="btn btn-outline-secondary" href="@Model.UrlPagina(Model.Filtro.Pagina-1)">Anterior</a>}@if(Model.Filtro.Pagina<Model.Paginas){<a class="btn btn-outline-secondary" href="@Model.UrlPagina(Model.Filtro.Pagina+1)">Siguiente</a>}</nav></div></div>
+ }}
+</div>
