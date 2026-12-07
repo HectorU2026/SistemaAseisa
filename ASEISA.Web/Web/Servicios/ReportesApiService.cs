@@ -80,6 +80,35 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         return await respuesta.Content.ReadFromJsonAsync<FlujoEfectivoResponse>(_jsonOptions, cancelacion) ?? new();
     }
 
+
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarFlujoEfectivoPdfAsync(
+        DateTime fechaInicio, DateTime fechaFin, bool incluirPendientes, string token, CancellationToken cancelacion)
+    {
+        string ruta = $"Reportes/ExportarFlujoEfectivoPdf?FechaInicio={fechaInicio:yyyy-MM-dd}" +
+                      $"&FechaFin={fechaFin:yyyy-MM-dd}&IncluirPendientes={incluirPendientes.ToString().ToLower()}";
+
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                    ? "No hay movimientos de efectivo en el período seleccionado."
+                    : error.Trim('"'));
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(cancelacion);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"FlujoEfectivo_{fechaInicio:yyyyMMdd}_{fechaFin:yyyyMMdd}.pdf";
+
+        return (contenido, nombreArchivo);
+    }
+
     public async Task<ReporteCuentaPorPagarResponse> ObtenerCuentasPorPagarAsync(
         bool soloVencidas, string token, CancellationToken cancelacion)
     {
@@ -296,6 +325,43 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         respuesta.EnsureSuccessStatusCode();
 
         return await respuesta.Content.ReadFromJsonAsync<ReporteCuentaPorCobrarResponse>(_jsonOptions, ct) ?? new();
+    }
+
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarCuentasPorCobrarPdfAsync(
+        int? idCliente,
+        bool soloVencidas,
+        DateTime? fechaCorte,
+        string token,
+        CancellationToken ct = default)
+    {
+        var parametros = new Dictionary<string, string?>
+        {
+            ["SoloVencidas"] = soloVencidas.ToString().ToLower(),
+            ["IdCliente"] = idCliente.HasValue && idCliente.Value > 0 ? idCliente.Value.ToString() : null,
+            ["FechaCorte"] = fechaCorte?.ToString("yyyy-MM-dd")
+        };
+
+        var ruta = $"Reportes/ExportarCuentasPorCobrarPdf?{ConstruirQueryString(parametros)}";
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, ct);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                    ? "No existen cuentas por cobrar para exportar con los filtros seleccionados."
+                    : error.Trim('"'));
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"CuentasPorCobrar_{(fechaCorte ?? DateTime.Today):yyyyMMdd}.pdf";
+
+        return (contenido, nombreArchivo);
     }
 
     public async Task<(byte[] Contenido, string NombreArchivo)?> ExportarExcelAsync(

@@ -49,6 +49,38 @@ namespace API.Controllers
             }
         }
 
+
+        [HttpGet("ExportarFlujoEfectivoPdf")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        public async Task<IActionResult> ExportarFlujoEfectivoPdf([FromQuery] FlujoEfectivoRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerFlujoEfectivo(contexto.Value.IdEmpresa, request);
+                if (resultado == null || resultado.Resumen.SinMovimientos)
+                {
+                    return BadRequest(resultado?.Resumen.Mensaje ?? "No hay movimientos de efectivo en el período seleccionado para exportar.");
+                }
+
+                var pdfBytes = ExportadorFlujoEfectivo.Pdf(resultado, request);
+                var nombreArchivo = $"FlujoEfectivo_{request.FechaInicio:yyyyMMdd}_{request.FechaFin:yyyyMMdd}_{DateTime.Now:HHmm}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
         [HttpGet("ObtenerBalanceGeneral")]
         [Authorize(Roles = "Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerBalanceGeneral([FromQuery] BalanceGeneralFiltro filtro)
@@ -316,6 +348,38 @@ namespace API.Controllers
             {
                 var resultado = await _reportesFlujo.ObtenerReporteCuentaPorCobrar(contexto.Value.IdEmpresa, request);
                 return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+        [HttpGet("ExportarCuentasPorCobrarPdf")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        public async Task<IActionResult> ExportarCuentasPorCobrarPdf([FromQuery] ReporteCuentaPorCobrarRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerReporteCuentaPorCobrar(contexto.Value.IdEmpresa, request);
+                if (resultado == null || resultado.Clientes == null || !resultado.Clientes.Any())
+                {
+                    return BadRequest(resultado?.Resumen.Mensaje ?? "No existen cuentas por cobrar para exportar con los filtros seleccionados.");
+                }
+
+                var pdfBytes = ExportadorCuentasPorCobrar.Pdf(resultado, request);
+                var fechaArchivo = (request.FechaCorte ?? resultado.Resumen.FechaCorte).ToString("yyyyMMdd");
+                var nombreArchivo = $"CuentasPorCobrar_{fechaArchivo}_{DateTime.Now:HHmm}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
             }
             catch (ValidationException ex)
             {

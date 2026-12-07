@@ -102,19 +102,35 @@
                 <a href="/Reportes/ReporteCuentasPorCobrar" class="btn-sort btn-sm mb-1">Limpiar Filtros</a>
             </form>
 
-            <form method="post" asp-page-handler="ExportarExcel" class="m-0">
-                @if (Model.IdCliente.HasValue)
-                {
-                    <input type="hidden" name="IdCliente" value="@Model.IdCliente.Value" />
-                }
-                <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
-                <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                    @if (Model.IdCliente.HasValue)
+                    {
+                        <input type="hidden" name="IdCliente" value="@Model.IdCliente.Value" />
+                    }
+                    <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
 
-                <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
-                    <i class="bi bi-file-earmark-excel text-white fs-5"></i>
-                    <span class="fw-semibold">Exportar a Excel</span>
-                </button>
-            </form>
+                    <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
+                        <i class="bi bi-file-earmark-excel text-white fs-5"></i>
+                        <span class="fw-semibold">Exportar a Excel</span>
+                    </button>
+                </form>
+
+                <form method="post" asp-page-handler="ExportarPdf" class="m-0">
+                    @if (Model.IdCliente.HasValue)
+                    {
+                        <input type="hidden" name="IdCliente" value="@Model.IdCliente.Value" />
+                    }
+                    <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
+
+                    <button type="submit" class="btn btn-danger d-flex align-items-center gap-2">
+                        <i class="bi bi-file-earmark-pdf text-white fs-5"></i>
+                        <span class="fw-semibold">Exportar a PDF</span>
+                    </button>
+                </form>
+            </div>
 
         </div>
     </div>
