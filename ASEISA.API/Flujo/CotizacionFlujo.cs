@@ -77,7 +77,7 @@ namespace Flujo
             {
                 return new BadRequestObjectResult(new
                 {
-                    Mensaje = "No hay suficiente inventario para avanzar la cotización.",
+                    Mensaje = "No hay existencias suficientes en la bodega de la empresa para crear la orden de venta. Solicite verificar la disponibilidad de los productos antes de intentar nuevamente.",
                     Faltantes = faltantes
                 });
             }
@@ -85,9 +85,9 @@ namespace Flujo
             var resultado = await _cotizacionDA.AvanzarCotizacionAOrdenDeVenta(idCotizacion);
 
             if (resultado == 0)
-                return new BadRequestObjectResult("No avanzo la cotizacion");
+                return new BadRequestObjectResult("No fue posible crear la orden de venta. Verifique que la cotización continúe enviada y que existan unidades disponibles en la bodega de la empresa.");
 
-            return new OkObjectResult("Se actualizo a Orden de Venta");
+            return new OkObjectResult("Cotización convertida a orden de venta.");
         }
 
         public async Task<ActionResult> Facturar(int idCotizacion, int idUsuario, FacturarRequest request)
@@ -336,6 +336,8 @@ namespace Flujo
                 IdCotizacion = cotizacion.IdCotizacion,
                 IdEmpresa = cotizacion.IdEmpresa,
                 IdCliente = cotizacion.IdCliente,
+                IdVendedorResponsable=cotizacion.IdVendedorResponsable,
+                CambiarVendedor=cotizacion.CambiarVendedor,
                 NumeroCotizacion = Limpiar(cotizacion.NumeroCotizacion) ?? string.Empty,
                 FechaEmision = cotizacion.FechaEmision,
                 FechaVencimiento = cotizacion.FechaVencimiento,

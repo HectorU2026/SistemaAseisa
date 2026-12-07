@@ -50,7 +50,8 @@ namespace DA
                     total = cotizacion.Total,
                     id_estado = estados[0],
                     id_usuario = idUsuario,
-                    detalles_json = detallesJson
+                    detalles_json = detallesJson,
+                    id_vendedor_responsable=cotizacion.IdVendedorResponsable
                 }, commandType: System.Data.CommandType.StoredProcedure);
         }
 
@@ -219,6 +220,7 @@ namespace DA
                 @"EditarCotizacion", new
                 {
                     id_cotizacion = cotizacion.IdCotizacion,
+                    cambiar_vendedor=cotizacion.CambiarVendedor,
                     id_empresa = idEmpresa,
                     id_cliente = cotizacion.IdCliente,
                     fecha_vencimiento = cotizacion.FechaVencimiento,
@@ -229,7 +231,8 @@ namespace DA
                     descuento = cotizacion.Descuento,
                     total = cotizacion.Total,
                     id_usuario = idUsuario,
-                    detalles_json = detallesJson
+                    detalles_json = detallesJson,
+                    id_vendedor_responsable=cotizacion.IdVendedorResponsable
                 }, commandType: System.Data.CommandType.StoredProcedure);
         }
 

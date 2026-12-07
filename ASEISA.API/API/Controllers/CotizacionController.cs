@@ -46,6 +46,10 @@ namespace API.Controllers
 
             var (idEmpresa, idUsuario) = contexto.Value;
             cotizacion.IdEmpresa = idEmpresa;
+            if(!User.IsInRole("Administrador")){
+                if(cotizacion.IdVendedorResponsable.HasValue&&cotizacion.IdVendedorResponsable!=idUsuario)return Forbid();
+                cotizacion.IdVendedorResponsable=idUsuario;
+            }else if(!cotizacion.IdVendedorResponsable.HasValue)return BadRequest("Seleccione al responsable comercial, incluida su propia cuenta si realiza la gestión.");
 
             try
             {
@@ -256,6 +260,11 @@ namespace API.Controllers
 
             try
             {
+                if(!User.IsInRole("Administrador")&&cotizacion.CambiarVendedor&&cotizacion.IdVendedorResponsable.HasValue&&cotizacion.IdVendedorResponsable!=idUsuario){
+                    var actual=await _cotizacionFlujo.ObtenerCotizacionPorId(cotizacion.IdCotizacion);
+                    if(actual==null)return NotFound("Cotización no encontrada.");
+                    if(actual.IdEmpresa!=idEmpresa||actual.IdVendedorResponsable!=cotizacion.IdVendedorResponsable)return Forbid();
+                }
                 var result = await _cotizacionFlujo.EditarCotizacionFlujo(idEmpresa, idUsuario, cotizacion);
                 return Ok(result);
             }

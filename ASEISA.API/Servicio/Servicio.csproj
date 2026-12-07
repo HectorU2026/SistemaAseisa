@@ -19,4 +19,5 @@
   </ItemGroup>
 
   <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
+<ItemGroup><EmbeddedResource Include="../../ASEISA.Web/Web/wwwroot/img/logo-aseisa.png" LogicalName="ASEISA.Reportes.Logo.png" /></ItemGroup>
 </Project>

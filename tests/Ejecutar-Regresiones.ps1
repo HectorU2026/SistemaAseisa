@@ -22,9 +22,11 @@ try{
   @('ASEISA','tests/RevalidacionIdentidad/ASEISA/RevalidacionIdentidad.ASEISA.csproj'),
   @('Seguridad','tests/RevalidacionIdentidad/Seguridad/RevalidacionIdentidad.Seguridad.csproj'),
   @('Dapper','tests/MapeoBancos/MapeoBancos.csproj'),
-  @('FiltrosCxP','tests/FiltrosCuentasPorPagar/FiltrosCuentasPorPagar.csproj')
+  @('FiltrosCxP','tests/FiltrosCuentasPorPagar/FiltrosCuentasPorPagar.csproj'),
+  @('REP001-API','tests/ReportesVentas/API/ReportesVentas.API.csproj'),
+  @('REP001-Web','tests/ReportesVentas/Web/ReportesVentas.Web.csproj')
  )){Ejecutar $suite[0] 'dotnet' @('run','--project',$suite[1],'-c','Release','--no-restore')}
- foreach($ruta in @('tests/RevalidacionIdentidad/contabilidad.cjs','tests/RevalidacionIdentidad/compras.cjs','tests/RevalidacionIdentidad/aseisa-mensajes.cjs','tests/RevalidacionIdentidad/registro-campos.cjs','tests/MapeoBancos/moneda.cjs')){Ejecutar ([IO.Path]::GetFileNameWithoutExtension($ruta)+'-JS') 'node' @($ruta)}
+ foreach($ruta in @('tests/RevalidacionIdentidad/contabilidad.cjs','tests/RevalidacionIdentidad/compras.cjs','tests/RevalidacionIdentidad/aseisa-mensajes.cjs','tests/RevalidacionIdentidad/registro-campos.cjs','tests/MapeoBancos/moneda.cjs','tests/ReportesVentas/sql-contratos.cjs','tests/ReportesVentas/rep002-contratos.cjs','tests/ReportesVentas/rep003-contratos.cjs','tests/ReportesVentas/rep004-contratos.cjs')){Ejecutar ([IO.Path]::GetFileNameWithoutExtension($ruta)+'-JS') 'node' @($ruta)}
  & (Join-Path $raiz 'scripts/Comprobar-EsquemaSql.ps1') *> (Join-Path $Salida 'EsquemaSql.log')
  $resultados | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Salida 'resultados.json') -Encoding utf8
  Write-Output 'Integraciones SQL: no ejecutadas. Requieren copia dedicada y fixtures autorizadas; nunca se sustituyen por ASEISA_BD o Aseisa_Pruebas.'

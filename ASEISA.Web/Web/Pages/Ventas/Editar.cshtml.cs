@@ -23,6 +23,8 @@ namespace Web.Pages.Ventas
         public List<ContactoResponse> Clientes { get; set; } = new();
         public List<ProductoCatalogoItem> Productos { get; set; } = new();
         public string? MensajeError { get; set; }
+        public List<ResponsableVentaItem> Responsables {get;set;}=new();
+        public string? NombreResponsableActual {get;set;}
 
         public EditarModel(IConfiguracion configuracion,IHttpClientFactory clientes)
         {
@@ -62,11 +64,13 @@ namespace Web.Pages.Ventas
                 return RedirectToPage("/Ventas/Ventas");
             }
 
+            NombreResponsableActual=detallada.NombreVendedorResponsable;
             Cotizacion = new CotizacionRequest
             {
                 IdCotizacion = detallada.IdCotizacion,
                 IdEmpresa = detallada.IdEmpresa,
                 IdCliente = detallada.IdCliente,
+                IdVendedorResponsable=detallada.IdVendedorResponsable,
                 NumeroCotizacion = detallada.NumeroCotizacion,
                 FechaEmision = detallada.FechaEmision,
                 FechaVencimiento = detallada.FechaVencimiento,
@@ -140,6 +144,7 @@ namespace Web.Pages.Ventas
             string endpointContactos = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerContactos");
             string endpointProductos = $"{_configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerProductos")}?IdEmpresa={idEmpresa}&Pagina=1&TamanoPagina=500";
 
+            Responsables=await Web.Servicios.CatalogoResponsablesVenta.Cargar(cliente,_configuracion,HttpContext.RequestAborted);
             var tareaContactos = cliente.GetAsync(endpointContactos);
             var tareaProductos = cliente.GetAsync(endpointProductos);
 
