@@ -33,7 +33,7 @@ internal static class PruebasFlujoLogin
         var transporte=new ApiFalsa();builder.Services.AddSingleton(transporte);
         builder.Services.AddTransient<ErroresHttpHandler>();
         builder.Services.ConfigureHttpClientDefaults(c=>c.AddHttpMessageHandler<ErroresHttpHandler>().ConfigurePrimaryHttpMessageHandler(()=>transporte));
-        builder.Services.AddHttpClient();builder.Services.AddHttpClient("SesionSeguridad");builder.Services.AddHttpClient<PlataformaApiService>();builder.Services.AddHttpClient<ComprasApiService>();builder.Services.AddHttpClient<FacturaApiService>();builder.Services.AddHttpClient<TerminoPagoApiService>();
+        builder.Configuration["ApiEndPoints:UrlBase"]="https://api.example.invalid/api";builder.Services.AddHttpClient<ContabilidadApiService>();builder.Services.AddHttpClient();builder.Services.AddHttpClient("SesionSeguridad");builder.Services.AddHttpClient<PlataformaApiService>();builder.Services.AddHttpClient<ComprasApiService>();builder.Services.AddHttpClient<ProductoApiService>();builder.Services.AddHttpClient<FacturaApiService>();builder.Services.AddHttpClient<TerminoPagoApiService>();
         builder.Services.AddScoped<SesionCookieEvents>();builder.Services.AddScoped<EventosCookieErrores>();builder.Services.AddScoped<RenderizadorErrores>();
         builder.Services.AddAuthentication("Cookies").AddCookie(o=>{o.LoginPath="/Seguridad/Login";o.EventsType=typeof(EventosCookieErrores);});
         builder.Services.AddRazorPages(o=>{o.Conventions.AuthorizeFolder("/");foreach(var p in new[]{"/Seguridad/Login","/Seguridad/Logout","/Error"})o.Conventions.AllowAnonymousToPage(p);}).AddMvcOptions(o=>o.Filters.Add<FiltroErroresPagina>());
@@ -130,10 +130,56 @@ internal static class PruebasFlujoLogin
         var errorLocal=await Enviar("/PruebaErrorLocal");Caso(errorLocal.Estado==500&&!errorLocal.Html.Contains("detalle-ficticio"),"Fallo local independiente no se oculta detrás de un 403 registrado");
         transporte.ClientesVacios=true;ventas=await Enviar("/Ventas/Ventas");
         Caso(ventas.Estado==200,"Ventas tolera nombre de cliente ausente sin excepción Razor");transporte.ClientesVacios=false;
+        var detalleContable=await Enviar("/Contabilidad/Detalle_Asiento/7");
+        Caso(detalleContable.Estado==200&&detalleContable.Html.Contains("Corregir asiento contabilizado")&&!detalleContable.Html.Contains(">Revertir asiento</button>"),"Compra contabilizada ofrece corrección, no reversión aislada");
+        transporte.AsientoRevertido=true;detalleContable=await Enviar("/Contabilidad/Detalle_Asiento/7");
+        Caso(detalleContable.Estado==200&&detalleContable.Html.Contains("ya fue revertido")&&!detalleContable.Html.Contains("Corregir asiento contabilizado"),"Asiento revertido muestra vínculo y oculta acciones");
+        var correccionDenegada=await Enviar("/Contabilidad/Detalle_Asiento/7?corregir=true");
+        Caso(correccionDenegada.Estado==409,"URL de corrección de asiento revertido no habilita formulario");
+        transporte.AsientoRevertido=false;
+        var revisarCorreccion=await Enviar("/Contabilidad/Detalle_Asiento/7?corregir=true");
+        Caso(revisarCorreccion.Estado==200&&revisarCorreccion.Html.Contains("Confirmar corrección contable")&&revisarCorreccion.Html.Contains("Datos.Lineas[0].Cuenta")&&revisarCorreccion.Html.Contains("name=\"ClaveOperacion\""),"Corrección muestra líneas editables y clave estable antes de confirmar");
+        var csrfCorreccion=WebUtility.HtmlDecode(Regex.Match(revisarCorreccion.Html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+        var claveCorreccion=Regex.Match(revisarCorreccion.Html,"name=\"ClaveOperacion\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        var camposCorreccion=new Dictionary<string,string>{{"__RequestVerificationToken",csrfCorreccion},{"ClaveOperacion",claveCorreccion},{"Datos.Version",Convert.ToBase64String(new byte[8])},{"Datos.Fecha","2026-12-05"},{"Datos.Diario","1"},{"Datos.Lineas[0].Cuenta","1"},{"Datos.Lineas[0].Debe","100000"},{"Datos.Lineas[0].Haber","0"},{"Datos.Lineas[1].Cuenta","2"},{"Datos.Lineas[1].Debe","13000"},{"Datos.Lineas[1].Haber","0"},{"Datos.Lineas[2].Cuenta","3"},{"Datos.Lineas[2].Debe","0"},{"Datos.Lineas[2].Haber","113000"}};
+        var correccionPost=await Enviar("/Contabilidad/Detalle_Asiento/7?handler=Correccion&corregir=true","POST",camposCorreccion);
+        Caso(correccionPost.Estado==302&&correccionPost.Destino.Contains("/9")&&transporte.CorreccionesContables==1,"Confirmación correctiva atraviesa Razor, antiforgery, contrato HTTP y PRG");
+        var borrador=await Enviar("/Contabilidad/Detalle_Asiento/15");
+        Dictionary<string,string> EstadoCampos(Respuesta r,string accion="cancelar")=>new(){{"__RequestVerificationToken",WebUtility.HtmlDecode(Regex.Match(r.Html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value)},{"ClaveOperacion",Regex.Match(r.Html,"name=\"ClaveOperacion\"[^>]*value=\"([^\"]+)\"").Groups[1].Value},{"version",Convert.ToBase64String(new byte[8])},{"accion",accion}};
+        var cambioCampos=EstadoCampos(borrador);var cambiar=await Enviar("/Contabilidad/Detalle_Asiento/15?handler=Estado","POST",cambioCampos);
+        Caso(cambiar.Estado==302&&cambiar.Destino.Contains("/16")&&transporte.EstadosContables==1,"CON-009 envía solo acción, versión y clave; recibe sustituto por PRG; HTTP="+cambiar.Estado+"; errores="+string.Join(" | ",Regex.Matches(cambiar.Html,@"<li>([^<]*)</li>").Select(m=>m.Groups[1].Value)));
+        transporte.FalloEstadoContable=HttpStatusCode.Conflict;borrador=await Enviar("/Contabilidad/Detalle_Asiento/15");
+        cambiar=await Enviar("/Contabilidad/Detalle_Asiento/15?handler=Estado","POST",EstadoCampos(borrador));
+        Caso(cambiar.Estado==409&&cambiar.Html.Contains("Vuelva a consultarlo")&&!Regex.Matches(cambiar.Html,@"<li>([^<]*)</li>").Any(m=>m.Groups[1].Value.Contains("Seleccione el diario contable"))&&!cambiar.Html.Contains("Datos.Diario input-validation-error"),"Estado con conflicto no presenta validaciones ajenas del editor; HTTP="+cambiar.Estado+"; errores="+string.Join(" | ",Regex.Matches(cambiar.Html,@"<li>([^<]*)</li>").Select(m=>m.Groups[1].Value)));
+        transporte.FalloEstadoContable=HttpStatusCode.OK;
+        foreach(var tipo in new[]{"contabilizar","revertir"}){borrador=await Enviar("/Contabilidad/Detalle_Asiento/15");var datosEstado=EstadoCampos(borrador,tipo);if(tipo=="revertir")datosEstado["fecha"]="2026-12-05";cambiar=await Enviar("/Contabilidad/Detalle_Asiento/15?handler=Estado","POST",datosEstado);Caso(cambiar.Estado==302,"Acción "+tipo+" no valida campos ausentes del editor");}
+        borrador=await Enviar("/Contabilidad/Detalle_Asiento/15");var antesEstados=transporte.EstadosContables;
+        var sinVersion=EstadoCampos(borrador);sinVersion.Remove("version");cambiar=await Enviar("/Contabilidad/Detalle_Asiento/15?handler=Estado","POST",sinVersion);
+        Caso(cambiar.Estado==400&&transporte.EstadosContables==antesEstados&&cambiar.Html.Contains("versión vigente"),"Estado sin versión no alcanza la API");
+        var claveInvalida=EstadoCampos(borrador);claveInvalida["ClaveOperacion"]="no-es-guid";cambiar=await Enviar("/Contabilidad/Detalle_Asiento/15?handler=Estado","POST",claveInvalida);
+        Caso(cambiar.Estado==400&&transporte.EstadosContables==antesEstados,"Estado con clave malformada no alcanza la API");
+        var sinFecha=EstadoCampos(borrador,"revertir");cambiar=await Enviar("/Contabilidad/Detalle_Asiento/15?handler=Estado","POST",sinFecha);
+        Caso(cambiar.Estado==400&&transporte.EstadosContables==antesEstados,"Reversión sin fecha no alcanza la API");
+        transporte.FalloEstadoContable=HttpStatusCode.ServiceUnavailable;cambiar=await Enviar("/Contabilidad/Detalle_Asiento/15?handler=Estado","POST",EstadoCampos(borrador));
+        Caso(cambiar.Estado==503&&!Regex.Matches(cambiar.Html,@"<li>([^<]*)</li>").Any(m=>m.Groups[1].Value.Contains("Seleccione el diario contable")),"Falla técnica de estado conserva 503 sin errores del editor");
+        transporte.FalloEstadoContable=HttpStatusCode.OK;
+        var editarAsiento=await Enviar("/Contabilidad/Detalle_Asiento/15?editar=true");
+        var edicionSinDiario=new Dictionary<string,string>{{"__RequestVerificationToken",WebUtility.HtmlDecode(Regex.Match(editarAsiento.Html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value)},{"Datos.Version",Convert.ToBase64String(new byte[8])},{"Datos.Fecha","2026-12-05"},{"Datos.Lineas[0].Cuenta","1"},{"Datos.Lineas[0].Debe","5000"},{"Datos.Lineas[0].Haber","0"},{"Datos.Lineas[1].Cuenta","3"},{"Datos.Lineas[1].Debe","0"},{"Datos.Lineas[1].Haber","5000"}};
+        var edicionContable=await Enviar("/Contabilidad/Detalle_Asiento/15?editar=true","POST",edicionSinDiario);
+        Caso(transporte.AsientosEditados==0&&Regex.Matches(edicionContable.Html,@"<li>([^<]*)</li>").Any(m=>m.Groups[1].Value.Contains("Seleccione el diario contable")),"El editor real sigue exigiendo diario y no escribe si falta");
+        var resumenBanco=await Enviar("/Banco/Bancos");
+        Caso(resumenBanco.Estado==200&&resumenBanco.Html.Contains("04/12/2026")&&resumenBanco.Html.Contains("CUENTA-FICTICIA")&&!resumenBanco.Html.Contains("01/01/0001"),"Bancos presenta fecha y cuenta desde el contrato HTTP");
+        Caso(Regex.IsMatch(resumenBanco.Html,@"class=""text-end monto-in"">\+ ₡")&&resumenBanco.Html.Contains("Ingreso"),"Bancos presenta cobro como ingreso positivo");
+        var historialBanco=await Enviar("/Banco/Movimientos");
+        Caso(historialBanco.Estado==200&&historialBanco.Html.Contains("04/12/2026")&&historialBanco.Html.Contains("#7")&&Regex.IsMatch(historialBanco.Html,@"class=""text-end monto-in"">\+ ₡"),"Listado completo mantiene fecha, ID y signo del ingreso");
+        Caso(historialBanco.Html.Contains("monto-out")&&historialBanco.Html.Contains("Egreso")&&Regex.IsMatch(historialBanco.Html,@"class=""text-end monto-out"">- \$"),"Listado distingue egreso USD de ingreso CRC");
+        var altaBanco=await Enviar("/Banco/AgregarCuentaBancaria");
+        Caso(altaBanco.Estado==200&&altaBanco.Html.Contains("data-simbolo-moneda>₡")&&!altaBanco.Html.Contains("bi-currency-dollar"),"Alta bancaria inicia con símbolo CRC sin icono dólar fijo");
+        Caso(Web.Pages.Banco.MonedaBanco.Simbolo("USD")=="$"&&Web.Pages.Banco.MonedaBanco.Simbolo(" crc ")=="₡"&&Web.Pages.Banco.MonedaBanco.Simbolo(null)=="","Presentación monetaria conserva código sin inventar moneda");
         var formularioPago=await Enviar("/Banco/RegistrarPago");
         Caso(formularioPago.Estado==200&&formularioPago.Html.Contains("FAC-PRUEBA")&&formularioPago.Html.Contains("CUENTA-FICTICIA"),"Registrar Pago carga ambos catálogos y renderiza formulario real");
         string TokenPago(Respuesta r)=>WebUtility.HtmlDecode(Regex.Match(r.Html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
-        var camposPago=new Dictionary<string,string>{{"__RequestVerificationToken",TokenPago(formularioPago)},{"Pago.IdCuentaCobrar","1"},{"Pago.IdCuentaBancaria","1"},{"Pago.FechaPago","2026-11-29T12:00"},{"Pago.Monto","10"},{"Pago.MetodoPago","Transferencia"}};
+        var camposPago=new Dictionary<string,string>{{"__RequestVerificationToken",TokenPago(formularioPago)},{"Pago.ClaveOperacion",Regex.Match(formularioPago.Html,"name=\"Pago.ClaveOperacion\"[^>]*value=\"([^\"]+)\"").Groups[1].Value},{"Pago.IdCuentaCobrar","1"},{"Pago.IdCuentaBancaria","1"},{"Pago.FechaPago","2026-11-29T12:00"},{"Pago.Monto","10"},{"Pago.MetodoPago","Transferencia"}};
         var pago=await Enviar("/Banco/RegistrarPago","POST",camposPago);
         Caso(pago.Estado==302&&pago.Destino=="/Banco/Bancos"&&transporte.Pagos==1,"Pago válido ejecuta una llamada simulada y PRG");
         var banco=await Enviar(pago.Destino);Caso(banco.Estado==200&&banco.Html.Contains("CUENTA-FICTICIA"),"PRG de pago regresa al listado bancario");
@@ -154,10 +200,110 @@ internal static class PruebasFlujoLogin
         var detalleCompra=await Enviar("/Compras/Detalle/1");Caso(detalleCompra.Estado==200&&detalleCompra.Html.Contains("Historial")&&detalleCompra.Html.Contains("Confirmar orden"),"Compras detalle muestra acciones e historial sin emitir factura paralela");
         var edicionCompra=await Enviar("/Compras/Editar/1");Caso(edicionCompra.Estado==200&&edicionCompra.Html.Contains("20000")==false&&edicionCompra.Html.Contains("value=\"10000.00\""),"Compras edición carga líneas históricas con precio unitario");
         camposCompra["__RequestVerificationToken"]=Antiforgery(edicionCompra);camposCompra["Formulario.Productos[0].Cantidad"]="2";camposCompra["Formulario.VersionEsperada"]="2026-12-01T00:00:00";var editada=await Enviar("/Compras/Editar/1","POST",camposCompra);Caso(editada.Estado==302&&transporte.ComprasEditadas==1,"Compras edición hace PRG con versión de concurrencia");
-        edicionCompra=await Enviar("/Compras/Editar/1");camposCompra["__RequestVerificationToken"]=Antiforgery(edicionCompra);transporte.ConflictoCompra=true;editada=await Enviar("/Compras/Editar/1","POST",camposCompra);Caso(editada.Estado==409&&editada.Html.Contains("fue modificada")&&transporte.ComprasEditadas==1,"Compras conserva datos ante conflicto concurrente");transporte.ConflictoCompra=false;
+        edicionCompra=await Enviar("/Compras/Editar/1");camposCompra["__RequestVerificationToken"]=Antiforgery(edicionCompra);transporte.ConflictoCompra=true;camposCompra["Formulario.Productos[0].Cantidad"]="3";editada=await Enviar("/Compras/Editar/1","POST",camposCompra);Caso(editada.Estado==409&&editada.Html.Contains("fue modificada")&&editada.Html.Contains("name=\"Formulario.Productos[0].Cantidad\" value=\"3\"")&&editada.Html.Contains("data-formulario-compra")&&transporte.ComprasEditadas==1,"Compras conserva datos ante conflicto concurrente");transporte.ConflictoCompra=false;
         compras=await Enviar("/Compras/Listado");var anulada=await Enviar("/Compras/Listado?handler=Anular","POST",new(){{"__RequestVerificationToken",Antiforgery(compras)},{"id","1"}});Caso(anulada.Estado==302&&transporte.CompraCancelada,"Compras anulación POST conserva PRG");detalleCompra=await Enviar("/Compras/Detalle/1");Caso(detalleCompra.Estado==200&&detalleCompra.Html.Contains("La compra está cancelada")&&!detalleCompra.Html.Contains("Confirmar orden"),"Compra cancelada sólo ofrece consulta");
         transporte.FalloCatalogo=true;crearCompra=await Enviar("/Compras/Crear");Caso(crearCompra.Estado==503&&!crearCompra.Html.Contains("Compra registrada exitosamente"),"Compras catálogo caído no muestra listado vacío ni éxito");transporte.FalloCatalogo=false;
         cookies.Clear();transporte.Cliente=true;await Login();var consultasAntes=transporte.ComprasConsultadas;compras=await Enviar("/Compras/Listado");Caso(compras.Estado==403&&transporte.ComprasConsultadas==consultasAntes,"Cliente sin rol empresarial no accede ni por URL directa");transporte.Cliente=false;
+        cookies.Clear();await Login();
+        transporte.CompraCancelada=false;transporte.CompraParcial=true;var compraRecepcion=await Enviar("/Compras/Detalle/1");
+        Caso(compraRecepcion.Estado==200&&compraRecepcion.Html.Contains("Recibir producto")&&compraRecepcion.Html.Contains("idOrdenCompra=1")&&!compraRecepcion.Html.Contains("handler=Facturar"),"Recepción parcial ofrece Inventario sin facturar ni editar: "+compraRecepcion.Estado+" link="+compraRecepcion.Html.Contains("Recibir producto")+" orden="+compraRecepcion.Html.Contains("idOrdenCompra=1")+" form="+compraRecepcion.Html.Contains("handler=Facturar"));
+        var ingresoReal=await Enviar("/Inventario/IngresoProducto?idOrdenCompra=1&idProducto=1");
+        Caso(ingresoReal.Estado==200&&ingresoReal.Html.Contains("name=\"IdOrdenCompra\" value=\"1\"")&&ingresoReal.Html.Contains("ClaveOperacion"),"Navegación carga la página real de recepción con vínculo y clave");
+        var claveRecepcion=WebUtility.HtmlDecode(Regex.Match(ingresoReal.Html,"name=\"ClaveOperacion\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+        var recepcionCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(ingresoReal)},{"IdOrdenCompra","1"},{"ClaveOperacion",claveRecepcion},{"IdProducto","1"},{"IdBodega","1"},{"IdContacto","1"},{"FechaEntrega","2026-12-01"},{"TipoOperacion","recepcion"},{"CantidadTexto","4"},{"Estado","Listo"}};
+        transporte.RutaExistenciaNoEncontrada = true;
+        var rutaIncorrecta = await Enviar("/Inventario/IngresoProducto", "POST", recepcionCampos);
+        Caso(rutaIncorrecta.Estado == 404 && transporte.RecepcionesEnviadas == 0,
+            "Un 404 real de la consulta detiene la recepción");
+        transporte.RutaExistenciaNoEncontrada = false;
+        var recepcionRevisada=await Enviar("/Inventario/IngresoProducto","POST",recepcionCampos);
+        Caso(recepcionRevisada.Estado == 200 && transporte.RecepcionesEnviadas == 0
+            && recepcionRevisada.Html.Contains("Confirmo registrar esta operación en Listo")
+            && recepcionRevisada.Html.Contains(claveRecepcion),
+            "Sin existencia, la revisión conserva la clave y permite confirmar sin escribir");
+        recepcionCampos["__RequestVerificationToken"]=Antiforgery(recepcionRevisada);recepcionCampos["Confirmar"]="true";recepcionCampos["RevisionLista"]="true";recepcionCampos["RevisionProducto"]="1";recepcionCampos["RevisionBodega"]="1";recepcionCampos["RevisionTipo"]="recepcion";recepcionCampos["RevisionCantidad"]="4";recepcionCampos["RevisionEstado"]="Listo";
+        var recepcionGuardada=await Enviar("/Inventario/IngresoProducto","POST",recepcionCampos);
+        Caso(recepcionGuardada.Estado==302&&recepcionGuardada.Destino=="/Compras/Detalle/1"&&transporte.RecepcionesEnviadas==1,"Recepción real conserva clave/contexto en HTTP y regresa a la compra");
+        transporte.CompraParcial=false;transporte.CompraListaFacturar=true;compraRecepcion=await Enviar("/Compras/Detalle/1");
+        Caso(compraRecepcion.Estado==200&&compraRecepcion.Html.Contains("handler=Facturar")&&compraRecepcion.Html.Contains("Recibido (Listo)"),"Recepción completa habilita formulario según servidor");
+        var facturaCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(compraRecepcion)},{"Factura.Numero",""},{"Factura.Fecha","2026-12-01"},{"IdEmpresa","999"},{"Total","0.01"}};
+        var compraFacturada=await Enviar("/Compras/Detalle/1?handler=Facturar","POST",facturaCampos);
+        Caso(compraFacturada.Estado==400&&compraFacturada.Html.Contains("Ingrese el número")&&transporte.FacturasCompraGuardadas==0,"Factura incompleta conserva fecha y no invoca API");
+        facturaCampos["__RequestVerificationToken"]=Antiforgery(compraFacturada);facturaCampos["Factura.Numero"]="PROV-TEST";transporte.FacturaFallo=true;
+        compraFacturada=await Enviar("/Compras/Detalle/1?handler=Facturar","POST",facturaCampos);
+        Caso(compraFacturada.Estado==409&&compraFacturada.Html.Contains("período")&&compraFacturada.Html.Contains("value=\"PROV-TEST\"")&&transporte.FacturasCompraGuardadas==0,"Período rechazado conserva formulario y número");
+        transporte.FacturaFallo=false;facturaCampos["__RequestVerificationToken"]=Antiforgery(compraFacturada);
+        compraFacturada=await Enviar("/Compras/Detalle/1?handler=Facturar","POST",facturaCampos);
+        Caso(compraFacturada.Estado==302&&transporte.FacturasCompraGuardadas==1,"Factura a crédito hace PRG sin enviar empresa ni importes del navegador");
+        compraRecepcion=await Enviar(compraFacturada.Destino);Caso(compraRecepcion.Estado==200&&compraRecepcion.Html.Contains("PROV-TEST")&&compraRecepcion.Html.Contains("Obligación en Cuentas por Pagar #20")&&compraRecepcion.Html.Contains("Asiento automático #30"),"Consulta distingue documento, obligación y asiento");
+        transporte.FacturaRegistrada=false;transporte.CompraListaFacturar=false;transporte.CompraContado=true;compraRecepcion=await Enviar("/Compras/Detalle/1");
+        Caso(compraRecepcion.Estado==200&&compraRecepcion.Html.Contains("contado está bloqueada")&&!compraRecepcion.Html.Contains("handler=Facturar"),"Contado no ofrece facturación en la interfaz");
+        facturaCampos["__RequestVerificationToken"]=Antiforgery(compraRecepcion);compraFacturada=await Enviar("/Compras/Detalle/1?handler=Facturar","POST",facturaCampos);
+        Caso(compraFacturada.Estado==409&&transporte.FacturasCompraGuardadas==1,"POST directo de contado conserva rechazo del servidor");transporte.CompraContado=false;
+        transporte.Multirrol=false;transporte.Comprador=true;cookies.Clear();await Login();transporte.CompraListaFacturar=true;
+        var contabilidadComprador=await Enviar("/Contabilidad/Catalogos/diarios");Caso(contabilidadComprador.Estado==403,"Comprador no recibe acceso general a Contabilidad");
+        compraRecepcion=await Enviar("/Compras/Detalle/1");facturaCampos["__RequestVerificationToken"]=Antiforgery(compraRecepcion);compraFacturada=await Enviar("/Compras/Detalle/1?handler=Facturar","POST",facturaCampos);
+        Caso(compraFacturada.Estado==302&&transporte.FacturasCompraGuardadas==2,"Comprador factura por el flujo comercial sin administrar asientos");
+        compraRecepcion=await Enviar(compraFacturada.Destino);Caso(!compraRecepcion.Html.Contains("Consultar asiento contable")&&!compraRecepcion.Html.Contains("Abrir Cuentas por Pagar")&&compraRecepcion.Html.Contains("Obligación en Cuentas por Pagar"),"Comprador consulta vínculos sin obtener permisos financieros generales");
+        transporte.Comprador=false;transporte.CompraListaFacturar=false;transporte.FacturaRegistrada=false;cookies.Clear();await Login();
+        var cotizar=await Enviar("/Ventas/Crear");Caso(cotizar.Estado==200&&cotizar.Html.Contains("Guardar Cotización"),"Formulario real de nueva cotización disponible");
+        var cotizacionCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(cotizar)},{"Cotizacion.IdCliente","1"},{"Cotizacion.IdEmpresa","999"},{"Cotizacion.IdEstado","99"},{"Cotizacion.Total","0.01"},{"Cotizacion.NumeroCotizacion","COT-20261201-2031"},{"Cotizacion.FechaEmision","2026-12-01"},{"Cotizacion.FechaVencimiento","2026-12-16"},{"Cotizacion.Moneda","CRC"},{"Cotizacion.TipoCambio","1"},{"Cotizacion.Detalles[0].IdProducto","1"},{"Cotizacion.Detalles[0].Cantidad","1"},{"Cotizacion.Detalles[0].PrecioUnitario","30000"},{"Cotizacion.Detalles[0].PorcentajeImpuesto","13"}};
+        transporte.CatalogoCotizacionAusente=true;var cotizada=await Enviar("/Ventas/Crear","POST",cotizacionCampos);
+        Caso(cotizada.Estado==503&&cotizada.Html.Contains("estado inicial de cotización no está configurado")&&cotizada.Html.Contains("value=\"COT-20261201-2031\"")&&transporte.CotizacionesGuardadas==0,"Catálogo ausente: HTTP "+cotizada.Estado+" causa="+cotizada.Html.Contains("estado inicial de cotización no está configurado")+" numero="+cotizada.Html.Contains("COT-20261201-2031"));
+        using(var lineasConservadas=JsonDocument.Parse(Regex.Match(cotizada.Html,"<script type=\"application/json\" id=\"cotizacion-detalles\">([\\s\\S]*?)</script>").Groups[1].Value)){
+            var linea=lineasConservadas.RootElement[0];Caso(linea.GetProperty("idProducto").GetInt32()==1&&linea.GetProperty("precioUnitario").GetDecimal()==30000&&linea.GetProperty("porcentajeImpuesto").GetDecimal()==13,"Fallo de cotización conserva las líneas y sus precios/tarifas para reconstruir el formulario");}
+        cotizacionCampos["__RequestVerificationToken"]=Antiforgery(cotizada);transporte.CatalogoCotizacionAusente=false;transporte.FalloCotizacion=true;cotizada=await Enviar("/Ventas/Crear","POST",cotizacionCampos);
+        Caso(cotizada.Estado==500&&!cotizada.Html.Contains("detalle técnico ficticio")&&cotizada.Html.Contains("COT-20261201-2031")&&transporte.CotizacionesGuardadas==0,"Error técnico API conserva 500 y datos sin confundirlo con conectividad");
+        cotizacionCampos["__RequestVerificationToken"]=Antiforgery(cotizada);transporte.FalloCotizacion=false;cotizada=await Enviar("/Ventas/Crear","POST",cotizacionCampos);
+        Caso(cotizada.Estado==302&&cotizada.Destino=="/Ventas/Ventas"&&transporte.CotizacionesGuardadas==1,"Cotización de 33900 conserva contrato, estado de servidor y PRG");
+        var culturaAntes=System.Globalization.CultureInfo.CurrentCulture;var uiAntes=System.Globalization.CultureInfo.CurrentUICulture;
+        try{
+            System.Globalization.CultureInfo.CurrentCulture=new("es-CR");System.Globalization.CultureInfo.CurrentUICulture=new("es-CR");
+            cotizar=await Enviar("/Ventas/Crear");cotizacionCampos["__RequestVerificationToken"]=Antiforgery(cotizar);cotizacionCampos["Cotizacion.Detalles[0].Cantidad"]="2";cotizacionCampos["Cotizacion.Detalles[0].PrecioUnitario"]="15000.00";cotizacionCampos["Cotizacion.Detalles[0].PorcentajeImpuesto"]="13.00";cotizacionCampos["Cotizacion.TipoCambio"]="1.00";
+            cotizada=await Enviar("/Ventas/Crear","POST",cotizacionCampos);
+            Caso(cotizada.Estado==302&&transporte.CotizacionRecibida?.Detalles[0].PrecioUnitario==15000m&&transporte.CotizacionRecibida.Detalles[0].PorcentajeImpuesto==13m&&transporte.CotizacionRecibida.Total==33900m,"Cultura es-CR conserva 15000.00 e IVA 13.00 y calcula 33900");
+            var guardadosAntes=transporte.CotizacionesGuardadas;cotizar=await Enviar("/Ventas/Crear");cotizacionCampos["__RequestVerificationToken"]=Antiforgery(cotizar);cotizacionCampos["Cotizacion.Detalles[0].PrecioUnitario"]="precio inválido";cotizada=await Enviar("/Ventas/Crear","POST",cotizacionCampos);
+            Caso(cotizada.Estado==400&&transporte.CotizacionesGuardadas==guardadosAntes,"ModelState inválido no guarda precio cero ni llama a API");
+            cotizacionCampos["__RequestVerificationToken"]=Antiforgery(cotizada);cotizacionCampos["Cotizacion.Detalles[0].PrecioUnitario"]="15000,00";cotizada=await Enviar("/Ventas/Crear","POST",cotizacionCampos);
+            Caso(cotizada.Estado==400&&transporte.CotizacionesGuardadas==guardadosAntes,"Coma decimal fuera del contrato HTML no se interpreta como separador de miles");
+            cotizacionCampos["Cotizacion.Detalles[0].PrecioUnitario"]="15000.00";var editarCotizacion=await Enviar("/Ventas/Editar/2");Caso(editarCotizacion.Estado==200,"Edición con estado 73: HTTP="+editarCotizacion.Estado+" destino="+editarCotizacion.Destino);
+            cotizacionCampos["__RequestVerificationToken"]=Antiforgery(editarCotizacion);cotizacionCampos["Cotizacion.IdCotizacion"]="2";cotizacionCampos["Cotizacion.IdEstado"]="73";var cotizacionEditada=await Enviar("/Ventas/Editar/2","POST",cotizacionCampos);
+            Caso(cotizacionEditada.Estado==302&&transporte.CotizacionesEditadas==1,"Edición es-CR conserva precio, impuesto y total correctos");
+        }finally{System.Globalization.CultureInfo.CurrentCulture=culturaAntes;System.Globalization.CultureInfo.CurrentUICulture=uiAntes;}
+        var diarioPagina=await Enviar("/Contabilidad/Catalogos/diarios?nuevo=true");
+        var diarioCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(diarioPagina)},{"Nuevo","true"},{"Diario.Tipo","Compras"},{"Diario.Nombre","Diario de compras"},{"Diario.Prefijo","COM"},{"Diario.Efectivo","1"},{"Diario.Ganancia","2"},{"Diario.Perdida","3"},{"Diario.Activo","true"},{"Diario.Version",""}};
+        var diarioGuardado=await Enviar("/Contabilidad/Catalogos/diarios?nuevo=true","POST",diarioCampos);
+                Caso(diarioGuardado.Estado==302&&transporte.DiariosGuardados==1,"Diario válido hace PRG y envía una sola operación");
+        diarioPagina=await Enviar("/Contabilidad/Catalogos/diarios?nuevo=true");diarioCampos["__RequestVerificationToken"]=Antiforgery(diarioPagina);diarioCampos["Diario.Efectivo"]="";
+        diarioGuardado=await Enviar("/Contabilidad/Catalogos/diarios?nuevo=true","POST",diarioCampos);
+        Caso(diarioGuardado.Estado==400&&diarioGuardado.Html.Contains("Seleccione una cuenta de efectivo válida.")&&diarioGuardado.Html.Contains("value=\"COM\"")&&diarioGuardado.Html.Contains("Diario de compras")&&transporte.DiariosGuardados==1,"Diario sin cuenta muestra campo y conserva datos sin enviar a API");
+        diarioCampos["__RequestVerificationToken"]=Antiforgery(diarioGuardado);diarioCampos["Diario.Efectivo"]="1";diarioCampos["Diario.Prefijo"]="COM!";
+        diarioGuardado=await Enviar("/Contabilidad/Catalogos/diarios?nuevo=true","POST",diarioCampos);
+        Caso(diarioGuardado.Estado==400&&diarioGuardado.Html.Contains("únicamente letras, números o guiones")&&transporte.DiariosGuardados==1,"Prefijo inválido muestra validación específica sin enviar a API");
+        diarioCampos["__RequestVerificationToken"]=Antiforgery(diarioGuardado);diarioCampos["Diario.Prefijo"]="COM";transporte.DiarioRechazado=true;
+        diarioGuardado=await Enviar("/Contabilidad/Catalogos/diarios?nuevo=true","POST",diarioCampos);
+        Caso(diarioGuardado.Estado==409&&diarioGuardado.Html.Contains("nombre o prefijo")&&diarioGuardado.Html.Contains("value=\"COM\"")&&transporte.DiariosGuardados==1,"Conflicto API conserva diario y muestra mensaje centralizado");transporte.DiarioRechazado=false;
+        var impuestoPagina=await Enviar("/Contabilidad/Catalogos/impuestos?nuevo=true");var impuestoCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(impuestoPagina)},{"Nuevo","true"},{"Impuesto.Nombre","IVA"},{"Impuesto.Porcentaje","13"},{"Impuesto.Activo","true"}};
+        var impuestoGuardado=await Enviar("/Contabilidad/Catalogos/impuestos?nuevo=true","POST",impuestoCampos);Caso(impuestoGuardado.Estado==302&&transporte.ImpuestosGuardados==1,"Impuesto válido no valida modelos ajenos");
+        impuestoPagina=await Enviar("/Contabilidad/Catalogos/impuestos?nuevo=true");impuestoCampos["__RequestVerificationToken"]=Antiforgery(impuestoPagina);impuestoCampos["Impuesto.Porcentaje"]="101";impuestoGuardado=await Enviar("/Contabilidad/Catalogos/impuestos?nuevo=true","POST",impuestoCampos);
+        Caso(impuestoGuardado.Estado==400&&impuestoGuardado.Html.Contains("porcentaje entre 0 y 100")&&impuestoGuardado.Html.Contains("value=\"101\"")&&transporte.ImpuestosGuardados==1,"Impuesto inválido indica porcentaje y conserva valores");
+        var configPagina=await Enviar("/Contabilidad/Catalogos/configuracion?nuevo=true");var configCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(configPagina)},{"Nuevo","true"},{"Configuracion.Clave","CUENTA_CXP"},{"Configuracion.Cuenta","1"},{"Configuracion.Diario","1"},{"Configuracion.Distribucion","1"}};
+        var configGuardada=await Enviar("/Contabilidad/Catalogos/configuracion?nuevo=true","POST",configCampos);Caso(configGuardada.Estado==302&&transporte.ConfiguracionesGuardadas==1,"Configuración válida no valida modelos ajenos");
+        configPagina=await Enviar("/Contabilidad/Catalogos/configuracion?nuevo=true");configCampos["__RequestVerificationToken"]=Antiforgery(configPagina);configCampos["Configuracion.Cuenta"]="0";configGuardada=await Enviar("/Contabilidad/Catalogos/configuracion?nuevo=true","POST",configCampos);
+        Caso(configGuardada.Estado==400&&configGuardada.Html.Contains("Seleccione la cuenta contable")&&configGuardada.Html.Contains("CUENTA_CXP")&&transporte.ConfiguracionesGuardadas==1,"Configuración inválida conserva operación y muestra cuenta");
+        var periodosPagina=await Enviar("/Contabilidad/Catalogos/periodos");var periodoCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(periodosPagina)},{"Anio","2026"}};
+        var periodoGuardado=await Enviar("/Contabilidad/Catalogos/periodos?handler=Periodo","POST",periodoCampos);Caso(periodoGuardado.Estado==302&&transporte.PeriodosGenerados==1,"Períodos válidos no validan formularios de catálogos ajenos");
+        periodosPagina=await Enviar("/Contabilidad/Catalogos/periodos");periodoCampos["__RequestVerificationToken"]=Antiforgery(periodosPagina);periodoCampos["Anio"]="1899";periodoGuardado=await Enviar("/Contabilidad/Catalogos/periodos?handler=Periodo","POST",periodoCampos);
+        Caso(periodoGuardado.Estado==400&&periodoGuardado.Html.Contains("año entre 1900 y 9998")&&periodoGuardado.Html.Contains("value=\"1899\"")&&transporte.PeriodosGenerados==1,"Año inválido conserva formulario y muestra validación específica");
+        var actividad=await Enviar("/Contabilidad/Catalogos/impuestos");
+        var actividadCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(actividad)},{"registro","1"},{"habilitar","false"},{"version",Convert.ToBase64String(new byte[8])}};
+        transporte.ConflictoActividad=true;
+        var actividadRespuesta=await Enviar("/Contabilidad/Catalogos/impuestos?handler=Actividad","POST",actividadCampos);
+        Caso(actividadRespuesta.Estado==409&&!Regex.Matches(actividadRespuesta.Html,@"<li>([^<]*)</li>").Cast<Match>().Any(m=>m.Value.Contains("Seleccione la cuenta")||m.Value.Contains("Ingrese el nombre")),"Actividad de impuesto no arrastra validaciones de editores ajenos ante conflicto");
+        transporte.ConflictoActividad=false;
+        actividad=await Enviar("/Contabilidad/Catalogos/impuestos");actividadCampos["__RequestVerificationToken"]=Antiforgery(actividad);actividadCampos["version"]="";
+        actividadRespuesta=await Enviar("/Contabilidad/Catalogos/impuestos?handler=Actividad","POST",actividadCampos);
+        Caso(actividadRespuesta.Estado==400&&actividadRespuesta.Html.Contains("versión vigente"),"Actividad exige versión sin validar el diario");
         return total;
     }
     private static string FalloLocal()=>throw new InvalidOperationException("detalle-ficticio-no-publicar");
@@ -165,16 +311,21 @@ internal static class PruebasFlujoLogin
     private sealed class Config:IConfiguracion{
         public string ObtenerValor(string k)=>"https://api.example.invalid/api";
         public string ObtenerMetodo(string s,string n)=>"https://api.example.invalid/api/"+(n switch{
+            "EditarCotizacionFlujo"=>"Cotizacion/EditarCotizacionFlujo","ObtenerCotizacionPorId"=>"Cotizacion/ObtenerCotizacionPorId","RegistrarCotizacionFlujo"=>"Cotizacion/RegistrarCotizacionFlujo","ObtenerContactos"=>"Contacto/ObtenerContactos",
+            "RegistrarIngresoProducto"=>"IngresoProducto/RegistrarIngresoProducto","ObtenerExistencia"=>"InventarioFisico/ObtenerExistencia",
+            "ObtenerProductos"=>"Producto/ObtenerProductos","ObtenerBodegas"=>"Bodega/ObtenerBodegas","ObtenerContactosIngreso"=>"IngresoProducto/ObtenerContactos",
             "Login"=>"Autenticacion/Login","ActualizarUltimoAcceso"=>"Usuario/ActualizarUltimoAcceso",
             "ObtenerCotizacionesFlujo"=>"Cotizacion/ObtenerCotizacionesFlujo","ObtenerTerminosPago"=>"TerminoPago",
-            "ObtenerCuentasBancarias"=>"Banco/ObtenerCuentasBancarias","RegistrarPagoCliente"=>"Banco/RegistrarPagoCliente","ObtenerMovimientos"=>"Banco/ObtenerMovimientos",
+            "ObtenerTiposCuenta"=>"Banco/ObtenerTiposCuenta","ObtenerCuentasContables"=>"Banco/ObtenerCuentasContables","ObtenerCuentasBancarias"=>"Banco/ObtenerCuentasBancarias","RegistrarPagoCliente"=>"Banco/RegistrarPagoCliente","ObtenerMovimientos"=>"Banco/ObtenerMovimientos",
             "ObtenerCuentasPorCobrar"=>"CuentasPorCobrar/empresa","ObtenerFacturas"=>"Factura","ObtenerEstadosFactura"=>"Factura/estados",
             _=>throw new NotSupportedException(n)});
     }
     private sealed class ApiFalsa:HttpMessageHandler{
-        public bool Super,NoDisponible,Revocada,Multirrol,Cliente;public bool CompraCancelada,ConflictoCompra,FalloCatalogo;public int ComprasGuardadas,ComprasEditadas,ComprasConsultadas;public bool CompraConTotalesManipulados;public HttpStatusCode EstadoTerminos=HttpStatusCode.OK,EstadoCuentas=HttpStatusCode.OK;public int FacturasConsultadas,Pagos;public bool PagoRechazado,ClientesVacios;private string tokenEmitido="";public bool JwtIncorrecto;public int Auxiliares,Logins;public HttpStatusCode EstadoLogin=HttpStatusCode.OK;
+        public bool RutaExistenciaNoEncontrada;
+        public Abstracciones.Modelos.CotizacionRequest? CotizacionRecibida;public bool CatalogoCotizacionAusente,FalloCotizacion;public int CotizacionesEditadas;public int CotizacionesGuardadas;public int RecepcionesEnviadas;public bool Comprador;public bool CompraListaFacturar,CompraParcial,CompraContado,FacturaRegistrada,FacturaFallo;public int FacturasCompraGuardadas;public int DiariosGuardados,ImpuestosGuardados,ConfiguracionesGuardadas,PeriodosGenerados;public bool DiarioRechazado;public bool Super,NoDisponible,Revocada,Multirrol,Cliente;public bool CompraCancelada,ConflictoCompra,FalloCatalogo;public int ComprasGuardadas,ComprasEditadas,ComprasConsultadas;public bool CompraConTotalesManipulados;public HttpStatusCode EstadoTerminos=HttpStatusCode.OK,EstadoCuentas=HttpStatusCode.OK;public int FacturasConsultadas,Pagos;public bool PagoRechazado,ClientesVacios;private string tokenEmitido="";public bool JwtIncorrecto;public int Auxiliares,Logins;public HttpStatusCode EstadoLogin=HttpStatusCode.OK;
+        public bool ConflictoActividad;public bool AsientoRevertido;public int CorreccionesContables;public int EstadosContables;public int AsientosEditados;public HttpStatusCode FalloEstadoContable=HttpStatusCode.OK;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
-            var rol=Super?"Superadministrador":Cliente?"Cliente":"Administrador";var roles=Multirrol&&!Cliente?new[]{"Administrador","Contador"}:new[]{rol};
+            var rol=Super?"Superadministrador":Cliente?"Cliente":Comprador?"Comprador":"Administrador";var roles=Multirrol&&!Cliente?new[]{"Administrador","Contador"}:new[]{rol};
             if(request.RequestUri!.AbsolutePath.EndsWith("/ActualizarUltimoAcceso")){Auxiliares++;return new(HttpStatusCode.NotFound){Content=new StringContent("{}",Encoding.UTF8,"application/json")};}
             if(request.RequestUri.AbsolutePath.EndsWith("/Login")){
                 Logins++;if(EstadoLogin!=HttpStatusCode.OK)return new(EstadoLogin){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
@@ -186,29 +337,78 @@ internal static class PruebasFlujoLogin
                 var jwt=new JwtSecurityToken(claims:claims,expires:DateTime.UtcNow.AddMinutes(10));
                 tokenEmitido=new JwtSecurityTokenHandler().WriteToken(jwt);return Json(new{ValidacionExitosa=true,AccessToken=tokenEmitido});
             }
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/impuestos/1")return ConflictoActividad?new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51503",mensaje="El registro fue modificado. Vuelva a consultarlo antes de guardar."})}:Json(1);
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/catalogos")return Json(new Abstracciones.Modelos.CatalogosContabilidad{Impuestos=[new(){Id=1,Nombre="IVA",Porcentaje=13,Activo=true,Version=new byte[8]}],Cuentas=[new(){Id=1,Nombre="Caja General",Activo=true,Movimientos=true},new(){Id=2,Nombre="Otros ingresos",Activo=true,Movimientos=true},new(){Id=3,Nombre="Otros gastos",Activo=true,Movimientos=true}]});
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/diarios"){if(DiarioRechazado)return new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51506",mensaje="Ya existe un registro con ese nombre o prefijo."})};var d=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.DiarioContable>(cancellationToken:ct);if(d?.Tipo!="Compras"||d.Nombre!="Diario de compras"||d.Prefijo!="COM"||d.Efectivo!=1||d.Ganancia!=2||d.Perdida!=3)throw new Exception("Contrato de diario incorrecto");DiariosGuardados++;return Json(1);}
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/impuestos"){ImpuestosGuardados++;return Json(1);}
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/configuracion"){ConfiguracionesGuardadas++;return Json(1);}
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/periodos/2026"){PeriodosGenerados++;return Json(1);}
             if(request.Headers.Authorization?.Scheme!="Bearer"||request.Headers.Authorization.Parameter!=tokenEmitido)JwtIncorrecto=true;
             if(request.RequestUri.AbsolutePath.EndsWith("/Sesion"))return Revocada?new(HttpStatusCode.Unauthorized){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:NoDisponible?new(HttpStatusCode.ServiceUnavailable){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:Json(new{IdUsuario=7,IdEmpresa=Super?(int?)null:8,NombreUsuario="persona",Correo="persona@example.invalid",Roles=roles,ExpiraUtc=DateTimeOffset.UtcNow.AddMinutes(10)});
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/catalogos")return Json(new Abstracciones.Modelos.CatalogosContabilidad{Cuentas=[new(){Id=1,Nombre="Caja General",Activo=true,Movimientos=true},new(){Id=2,Nombre="Otros ingresos",Activo=true,Movimientos=true},new(){Id=3,Nombre="Otros gastos",Activo=true,Movimientos=true}]});
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/diarios"){if(DiarioRechazado)return new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51506",mensaje="Ya existe un registro con ese nombre o prefijo."})};var d=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.DiarioContable>(cancellationToken:ct);if(d?.Tipo!="Compras"||d.Nombre!="Diario de compras"||d.Prefijo!="COM"||d.Efectivo!=1||d.Ganancia!=2||d.Perdida!=3)throw new Exception("Contrato de diario incorrecto");DiariosGuardados++;return Json(1);}
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/impuestos"){ImpuestosGuardados++;return Json(1);}
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/configuracion"){ConfiguracionesGuardadas++;return Json(1);}
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/periodos/2026"){PeriodosGenerados++;return Json(1);}
             if(request.Headers.Authorization?.Scheme!="Bearer"||string.IsNullOrWhiteSpace(request.Headers.Authorization.Parameter))JwtIncorrecto=true;
             var ruta=request.RequestUri.AbsolutePath;
+            if (ruta == "/api/InventarioFisico/ObtenerExistencia")
+            {
+                if (RutaExistenciaNoEncontrada || !request.RequestUri.Query.Contains("permitirSinExistencia=true"))
+                    return new(HttpStatusCode.NotFound);
+                return new(HttpStatusCode.NoContent);
+            }
+            if(ruta=="/api/IngresoProducto/RegistrarIngresoProducto"){var d=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.IngresoProductoRegistro>(cancellationToken:ct);if(d?.IdOrdenCompra!=1||d.ClaveOperacion is null||d.ClaveOperacion==Guid.Empty||d.IdEmpresa!=8||d.IdUsuario!=7||d.Cantidad!=4||d.TipoOperacion!="recepcion")throw new Exception("Recepción no conserva el vínculo o contexto");RecepcionesEnviadas++;return Json("Ingreso de producto registrado con éxito");}
+            if(ruta=="/api/Contacto/ObtenerContactos")return Json(new[]{new Abstracciones.Modelos.ContactoResponse{IdCliente=1,Nombre="Cliente ficticio",IdEstado=1}});
+            if(ruta=="/api/Cotizacion/ObtenerCotizacionPorId/2")return Json(new Abstracciones.Modelos.CotizacionResponseDetallada{IdCotizacion=2,IdEmpresa=8,IdCliente=1,IdEstado=73,NombreEstado="Cotización",NumeroCotizacion="COT-EDICION-TEST",FechaEmision=new(2026,12,1),Moneda="CRC",Detalles=new()});
+            if(ruta=="/api/Cotizacion/EditarCotizacionFlujo"){var c=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.CotizacionRequest>(cancellationToken:ct);CotizacionRecibida=c;if(c?.Total!=33900||c.IdEmpresa!=8||c.IdEstado!=73||c.Detalles[0].PrecioUnitario!=15000||c.Detalles[0].PorcentajeImpuesto!=13)throw new Exception("Importes de edición incorrectos");CotizacionesEditadas++;return Json(2);}
+            if(ruta=="/api/Cotizacion/RegistrarCotizacionFlujo"){
+              if(CatalogoCotizacionAusente)return new(HttpStatusCode.ServiceUnavailable){Content=JsonContent.Create(new{codigo="CATALOGO_COTIZACION_NO_CONFIGURADO"})};
+              if(FalloCotizacion)return new(HttpStatusCode.InternalServerError){Content=JsonContent.Create(new{detail="detalle técnico ficticio no publicar"})};
+              var c=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.CotizacionRequest>(cancellationToken:ct);CotizacionRecibida=c;if(c?.IdEstado!=0||c.IdEmpresa!=8||c.Total!=33900||c.Detalles.Count!=1)throw new Exception("Contrato de cotización inválido");CotizacionesGuardadas++;return Json(1);
+            }
+            if(ruta=="/api/Producto/ObtenerProductos")return Json(new Abstracciones.Modelos.ProductoCatalogoRespuesta{Pagina=1,TamanoPagina=10,Total=1,Items=[new(){IdProducto=1,Nombre="Producto A",Codigo="A",Estado="Activo"}]});
+            if(ruta=="/api/Bodega/ObtenerBodegas")return Json(new[]{new Abstracciones.Modelos.BodegaCatalogoItem{IdBodega=1,Nombre="Bodega ficticia",Estado="Activo"}});
+            if(ruta=="/api/IngresoProducto/ObtenerContactos")return Json(new[]{new Abstracciones.Modelos.ContactoIngresoItem{IdContacto=1,Nombre="Proveedor ficticio"}});
+            if(ruta=="/api/Contabilidad/asientos/15"&&request.Method==HttpMethod.Put){AsientosEditados++;return Json(15);}
+            if(ruta=="/api/Contabilidad/asientos/15")return Json(new Abstracciones.Modelos.AsientoContable{Id=15,Numero="BAN-4-TEST",Origen="CobroVenta",OrigenId=4,Diario=3,Estado="Borrador",EsVigente=true,PuedeEditar=true,PuedeCancelar=true,PuedeContabilizar=true,Moneda="CRC",TipoCambio=1,Fecha=new DateTime(2026,12,5),Version=new byte[8],TotalDebe=5000,TotalHaber=5000,Lineas=[new(){Cuenta=1,Debe=5000},new(){Cuenta=3,Haber=5000}]});
+            if(ruta=="/api/Contabilidad/asientos/15/estado"){
+            var estado=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.AccionContable>(cancellationToken:ct);
+            if(estado?.Accion is not("cancelar" or "contabilizar" or "revertir")||estado.Version?.Length!=8||estado.ClaveOperacion is null||estado.Correccion!=null)throw new Exception("Contrato de estado incorrecto");
+            EstadosContables++;return FalloEstadoContable==HttpStatusCode.OK?Json(16):new(FalloEstadoContable){Content=new StringContent("{\"codigo\":\"CONTABILIDAD_51503\",\"mensaje\":\"El registro fue modificado. Vuelva a consultarlo antes de guardar.\"}",Encoding.UTF8,"application/problem+json")};}
+            if(ruta=="/api/Contabilidad/asientos/7/estado"){
+            var correccion=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.AccionContable>(cancellationToken:ct);
+            if(correccion?.Accion!="corregir"||correccion.ClaveOperacion is null||correccion.Correccion?.Lineas.Count!=3||correccion.Version?.Length!=8)throw new Exception("Contrato correctivo incompleto");
+            CorreccionesContables++;return Json(9);}
+            if(ruta=="/api/Contabilidad/asientos/7")return Json(new Abstracciones.Modelos.AsientoContable{Id=7,Numero="COM-TEST",Origen="Compra",OrigenId=14,Diario=1,Estado="Contabilizado",EsVigente=!AsientoRevertido,IdReversion=AsientoRevertido?8:null,PuedeCorregir=!AsientoRevertido,Moneda="CRC",TipoCambio=1,Fecha=new DateTime(2026,12,1),Version=new byte[8],TotalDebe=113000,TotalHaber=113000,Lineas=[new(){Cuenta=1,Debe=100000},new(){Cuenta=2,Debe=13000},new(){Cuenta=3,Haber=113000}]});
+            if(ruta=="/api/Banco/ObtenerTiposCuenta")return Json(new[]{new{IdTipoCuenta=9,Nombre="Cuenta corriente"}});
+            if(ruta=="/api/Banco/ObtenerCuentasContables")return Json(new[]{new{IdCuentaContable=1,NombreCompleto="1102 Bancos"}});
             if(ruta=="/api/Banco/ObtenerCuentasBancarias")return Json(new[]{new{IdCuentaBancaria=1,IdEmpresa=8,IdEstado=1,NumeroCuenta="CUENTA-FICTICIA",TipoCuenta="Corriente",Moneda="CRC"}});
-            if(ruta=="/api/Banco/ObtenerMovimientos")return Json(new{Items=Array.Empty<object>(),Total=0});
-            if(ruta=="/api/Banco/RegistrarPagoCliente"){Pagos++;return PagoRechazado?new(HttpStatusCode.BadRequest){Content=new StringContent("\"El monto a pagar no puede superar el saldo pendiente de la factura.\"",Encoding.UTF8,"application/json")}:Json("Pago registrado");}
+            if(ruta=="/api/Banco/ObtenerMovimientos")return Json(new{Items=new[]{new{IdMovimientoBancario=7,NumeroCuenta="CUENTA-FICTICIA",Moneda="CRC",FechaMovimiento=new DateTime(2026,12,4),TipoMovimiento="Ingreso",Monto=10000m,Estado="Activo",Descripcion="Abono sintético"},new{IdMovimientoBancario=8,NumeroCuenta="CUENTA-USD",Moneda="USD",FechaMovimiento=new DateTime(2026,12,4),TipoMovimiento="Egreso",Monto=50m,Estado="Activo",Descripcion="Salida sintética"}},Total=2});
+            if(ruta=="/api/Banco/RegistrarPagoCliente"){var datosPago=await request.Content!.ReadFromJsonAsync<PagoClienteRequest>(cancellationToken:ct);if(datosPago?.ClaveOperacion==null||datosPago.ClaveOperacion==Guid.Empty)throw new Exception("El pago debe conservar su clave de operación");Pagos++;return PagoRechazado?new(HttpStatusCode.BadRequest){Content=new StringContent("\"El monto a pagar no puede superar el saldo pendiente de la factura.\"",Encoding.UTF8,"application/json")}:Json("Pago registrado");}
             if(ruta=="/api/Cotizacion/ObtenerCotizacionesFlujo")return Json(new{pagina=1,tamanoPagina=10,total=1,items=new[]{new{IdCotizacion=1,NombreCliente=ClientesVacios?null:"Cliente ficticio",NumeroCotizacion="COT-PRUEBA",Estado="Cotización",FechaEmision=DateTime.UtcNow}}});
             if(ruta=="/api/TerminoPago")return EstadoTerminos==HttpStatusCode.OK?Json(Array.Empty<object>()):new(EstadoTerminos){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
-            if(ruta=="/api/CuentasPorCobrar/empresa/8/usuario/7")return EstadoCuentas==HttpStatusCode.OK?Json(new[]{new{IdCuentaCobrar=1,NombreCliente="Cliente ficticio",NumeroFactura="FAC-PRUEBA",FechaEmision=DateTime.UtcNow,FechaVencimiento=DateTime.UtcNow,SaldoPendiente=100,EstadoMorosidad="Al día"}}):new(EstadoCuentas){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
+            if(ruta=="/api/CuentasPorCobrar/empresa/8/usuario/7")return EstadoCuentas==HttpStatusCode.OK?Json(new[]{new{IdCuentaCobrar=1,NombreCliente="Cliente ficticio",NumeroFactura="FAC-PRUEBA",Moneda="CRC",FechaEmision=DateTime.UtcNow,FechaVencimiento=DateTime.UtcNow,SaldoPendiente=100,EstadoMorosidad="Al día"}}):new(EstadoCuentas){Content=new StringContent("{}",Encoding.UTF8,"application/json")};
             if(ruta is "/api/Factura" or "/api/Factura/estados"){FacturasConsultadas++;return Json(Array.Empty<object>());}
             if(ruta.StartsWith("/api/Compra")){
                 ComprasConsultadas++;
                 if(ruta=="/api/Compra/catalogos")return FalloCatalogo?new(HttpStatusCode.ServiceUnavailable){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:Json(new Abstracciones.Modelos.CompraCatalogosResponse{Moneda="CRC",
                     Proveedores=[new(){IdProveedor=1,Nombre="Proveedor ficticio",IdTerminoPagoPredeterminado=1}],Productos=[new(){IdProducto=1,Nombre="Producto A",Codigo="A",CostoReferencia=10000,PorcentajeIVA=13},new(){IdProducto=2,Nombre="Producto B",Codigo="B",CostoReferencia=5000,PorcentajeIVA=4}],TerminosPago=[new(){IdTerminoPago=1,Nombre="Pago inmediato",DiasCredito=0}],Estados=[new(){IdEstado=10,Nombre="Solicitud de cotizacion"},new(){IdEstado=11,Nombre="Solicitud enviada"},new(){IdEstado=12,Nombre="Orden de compra"},new(){IdEstado=13,Nombre="Cancelada"}]});
                 var compra=new Abstracciones.Modelos.CompraResponse{Moneda="CRC",IdCompra=1,IdEmpresa=8,IdProveedor=1,Proveedor="Proveedor ficticio",NumeroOrden="OC-0000000001",IdTerminoPago=1,TerminoPago="Pago inmediato",IdEstado=CompraCancelada?13:10,Estado=CompraCancelada?"Cancelada":"Solicitud de cotizacion",FechaRegistro=new DateTime(2026,12,1),FechaCreacion=new DateTime(2026,12,1),Productos=[new(){IdProducto=1,Codigo="A",Producto="Producto A",Cantidad=2,PrecioUnitario=10000,PorcentajeIVA=13}],Subtotal=20000,IVA=2600,Total=22600};
+                if(CompraListaFacturar||CompraParcial||CompraContado){compra.Estado="Orden de compra";compra.DiasCredito=CompraContado?0:30;compra.TerminoPago=CompraContado?"Contado":"30 días";compra.TieneRecepciones=true;compra.RecepcionCompleta=!CompraParcial;compra.PuedeFacturar=CompraListaFacturar&&!FacturaRegistrada;compra.MotivoFacturacion=CompraContado?"La facturación de contado está bloqueada.":CompraParcial?"Complete las recepciones de todos los productos.":null;compra.Productos[0].CantidadRecibida=CompraParcial?1:2;compra.Productos[0].CantidadPendiente=CompraParcial?1:0;
+                if(FacturaRegistrada){compra.PuedeFacturar=false;compra.IdCuentaPagar=20;compra.Factura=new(){IdFacturaProveedor=10,Numero="PROV-TEST",IdCuentaPagar=20,IdAsiento=30,NumeroAsiento="COM-1",EstadoAsiento="Borrador",EstadoObligacion="Pendiente",Total=22600,SaldoPendiente=22600,DiasCredito=30,Moneda="CRC",Fecha=new(2026,12,1),Vencimiento=new(2026,12,31),Productos=compra.Productos};}}
+                if(ruta=="/api/Compra/FacturarOrdenCompra"){
+                  if(FacturaFallo)return new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51505",mensaje="El período no está abierto."})};
+                  if(CompraContado)return new(HttpStatusCode.Conflict){Content=JsonContent.Create("La facturación de contado permanece bloqueada.")};
+                  var d=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.ComprasFacturarRequest>(cancellationToken:ct);if(d?.IdOrdenCompra!=1||d.NumeroFacturaProveedor!="PROV-TEST"||d.IdEmpresa!=0||d.IdProveedor!=0||d.IdUsuario!=0)throw new Exception("Contrato de facturación manipulado");
+                  FacturasCompraGuardadas++;FacturaRegistrada=true;return Json(new Abstracciones.Modelos.ComprasFacturarResponse{IdFacturaProveedor=10,IdCuentaPagar=20,IdAsiento=30,NumeroAsiento="COM-1"});}
                 if(ruta=="/api/Compra/1/anular"){CompraCancelada=true;return Json(1);}
                 if(ruta=="/api/Compra/1/estado")return ConflictoCompra?new(HttpStatusCode.Conflict){Content=new StringContent("\"La compra cambió. Vuelva a consultarla.\"",Encoding.UTF8,"application/json")}:Json(1);
                 if(request.Method==HttpMethod.Get)return ruta=="/api/Compra"?Json(new Abstracciones.Modelos.CompraPaginaResponse{Compras=[compra],Paginacion=new(){TotalRegistros=1,Pagina=1,TamanoPagina=20,TotalPaginas=1}}):Json(compra);
                 if(request.Method==HttpMethod.Post||request.Method==HttpMethod.Put){
                     var cuerpo=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.CompraRequest>(cancellationToken:ct);if(cuerpo!.IdProveedor!=1)throw new Exception("Proveedor ficticio inválido");
                     var bruto=await request.Content.ReadAsStringAsync(ct);CompraConTotalesManipulados=bruto.Contains("idEmpresa")||bruto.Contains("total\"");
-                    if(ConflictoCompra)return new(HttpStatusCode.Conflict){Content=new StringContent("\"La compra fue modificada. Vuelva a consultarla.\"",Encoding.UTF8,"application/json")};
+                    if(ConflictoCompra)return new(HttpStatusCode.Conflict){Content=new StringContent("{\"codigoCompra\":\"VERSION_OBSOLETA\"}",Encoding.UTF8,"application/json")};
                     if(request.Method==HttpMethod.Post)ComprasGuardadas++;else ComprasEditadas++;
                     return Json(new Abstracciones.Modelos.CompraGuardadaResponse{IdCompra=1,NumeroOrden="OC-0000000001",Total=27800});
                 }

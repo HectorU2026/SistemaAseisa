@@ -9,7 +9,7 @@ BEGIN
 
     SELECT 
         cxp.id_cuenta_pagar AS IdCuentaPagar,
-        oc.numero_orden     AS ConsecutivoFactura,
+        COALESCE(NULLIF(TRIM(fp.numero_factura),''),oc.numero_orden) AS ConsecutivoFactura,
         prov.nombre_razon_social AS Proveedor,
         cxp.fecha_emision   AS FechaEmision,
         cxp.fecha_vencimiento AS FechaVencimiento,
@@ -18,12 +18,16 @@ BEGIN
         e.nombre_estado     AS Estado
     FROM CUENTA_POR_PAGAR cxp
     INNER JOIN ORDEN_COMPRA oc ON oc.id_orden_compra = cxp.id_orden_compra
-    INNER JOIN PROVEEDOR prov ON prov.id_proveedor = cxp.id_proveedor
+    INNER JOIN PROVEEDOR prov ON prov.id_proveedor = cxp.id_proveedor AND prov.id_empresa=oc.id_empresa
     INNER JOIN ESTADO e ON e.id_estado = cxp.id_estado
+    LEFT JOIN dbo.FACTURA_PROVEEDOR fp ON fp.id_cuenta_pagar=cxp.id_cuenta_pagar
+        AND fp.id_orden_compra=oc.id_orden_compra AND fp.id_empresa=oc.id_empresa
+        AND fp.id_proveedor=prov.id_proveedor
     WHERE oc.id_empresa = @id_empresa
 
       AND (
           @busqueda IS NULL 
+          OR fp.numero_factura LIKE '%' + @busqueda + '%'
           OR oc.numero_orden LIKE '%' + @busqueda + '%'
           OR prov.nombre_razon_social LIKE '%' + @busqueda + '%'
       )

@@ -1,0 +1,23 @@
+CREATE PROCEDURE dbo.ObtenerAsientosContables @empresa INT,@actor INT,@id INT=NULL,@pagina INT=1,@busqueda NVARCHAR(150)=NULL,@diario INT=NULL,@estado VARCHAR(100)=NULL,@origen VARCHAR(50)=NULL,@desde DATE=NULL,@hasta DATE=NULL AS
+BEGIN
+ SET NOCOUNT ON;EXEC dbo.ValidarActorContable @empresa,@actor;
+ IF @pagina NOT BETWEEN 1 AND 100000 OR (@desde IS NOT NULL AND @hasta IS NOT NULL AND @desde>@hasta)THROW 51502,'Revise los filtros de consulta.',1;
+ DECLARE @administrar BIT=CASE WHEN EXISTS(SELECT 1 FROM dbo.ROL_USUARIO ru JOIN dbo.ROL r ON r.id_rol=ru.id_rol
+  JOIN dbo.ESTADO e ON e.id_estado=ru.id_estado JOIN dbo.ESTADO er ON er.id_estado=r.id_estado
+  WHERE ru.id_usuario=@actor AND r.nombre IN('Administrador','Contador') AND e.nombre_estado='Activo' AND er.nombre_estado='Activo') THEN 1 ELSE 0 END;
+ SELECT a.es_vigente EsVigente,a.id_asiento_anterior IdAsientoAnterior,a.conciliacion_origen ConciliacionJson,
+  (SELECT MAX(id_asiento) FROM dbo.ASIENTO_CONTABLE WHERE id_asiento_revertido=a.id_asiento AND id_empresa=@empresa) IdReversion,
+  (SELECT MAX(id_asiento) FROM dbo.ASIENTO_CONTABLE WHERE id_asiento_anterior=a.id_asiento AND id_empresa=@empresa) IdSustituto,
+  CONVERT(BIT,CASE WHEN a.es_vigente=1 AND a.tipo_origen NOT IN('Factura','Reversion') AND e.nombre_estado='Borrador'
+   AND NOT EXISTS(SELECT 1 FROM dbo.ASIENTO_CONTABLE WHERE id_asiento_revertido=a.id_asiento)
+   AND (SELECT COUNT(*) FROM dbo.PERIODO_CONTABLE p JOIN dbo.ESTADO ep ON ep.id_estado=p.id_estado WHERE p.id_empresa=@empresa AND a.fecha_asiento BETWEEN p.fecha_inicio AND p.fecha_fin AND ep.nombre_estado='Abierto')=1 THEN 1 ELSE 0 END) PuedeEditar,
+  CONVERT(BIT,CASE WHEN @administrar=1 AND a.es_vigente=1 AND a.tipo_origen IN('Compra','CobroVenta') AND a.origen_id IS NOT NULL AND a.id_diario IS NOT NULL
+   AND e.nombre_estado IN('Contabilizado','Activo','Emitida') AND NULLIF(TRIM(a.moneda_documento),'') IS NOT NULL AND a.tipo_cambio_historico>0
+   AND NOT EXISTS(SELECT 1 FROM dbo.ASIENTO_CONTABLE WHERE id_asiento_revertido=a.id_asiento) THEN 1 ELSE 0 END) PuedeCorregir,
+  CONVERT(BIT,CASE WHEN @administrar=1 AND a.es_vigente=1 AND a.tipo_origen NOT IN('Factura','Reversion','Compra','CobroVenta')
+   AND a.id_diario IS NOT NULL AND e.nombre_estado IN('Contabilizado','Activo','Emitida') AND a.moneda_documento IS NOT NULL AND a.tipo_cambio_historico>0
+   AND NOT EXISTS(SELECT 1 FROM dbo.ASIENTO_CONTABLE WHERE id_asiento_revertido=a.id_asiento) THEN 1 ELSE 0 END) PuedeRevertir,
+  a.moneda_documento Moneda,a.tipo_cambio_historico TipoCambio,a.id_usuario UsuarioId,a.fecha_creacion Creacion,a.fecha_modificacion Modificacion,a.id_asiento Id,a.numero_asiento Numero,a.fecha_asiento Fecha,a.id_diario Diario,a.referencia Referencia,a.contacto Contacto,a.descripcion Descripcion,e.nombre_estado Estado,a.tipo_origen Origen,a.origen_id OrigenId,a.id_asiento_revertido Revertido,a.total_debe TotalDebe,a.total_haber TotalHaber,a.version_fila Version
+ INTO #asientos FROM dbo.ASIENTO_CONTABLE a JOIN dbo.ESTADO e ON e.id_estado=a.id_estado WHERE a.id_empresa=@empresa AND (@id IS NULL OR a.id_asiento=@id) AND (@busqueda IS NULL OR a.referencia LIKE '%'+@busqueda+'%' OR a.numero_asiento LIKE '%'+@busqueda+'%') AND (@diario IS NULL OR a.id_diario=@diario) AND (@estado IS NULL OR e.nombre_estado=@estado) AND (@origen IS NULL OR a.tipo_origen=@origen) AND (@desde IS NULL OR a.fecha_asiento>=@desde) AND (@hasta IS NULL OR a.fecha_asiento<=@hasta);
+ SELECT (SELECT (SELECT COUNT(*) FROM #asientos) Total,JSON_QUERY((SELECT a.*,a.PuedeEditar PuedeCancelar,a.PuedeEditar PuedeContabilizar,(SELECT nombre_usuario FROM dbo.USUARIO WHERE id_usuario=a.UsuarioId) Usuario,JSON_QUERY((SELECT TOP(50) b.fecha_accion Fecha,u.nombre_usuario Actor,b.accion Accion FROM dbo.BITACORA b JOIN dbo.USUARIO u ON u.id_usuario=b.id_usuario WHERE b.id_empresa=@empresa AND b.tabla_afectada='ASIENTO_CONTABLE' AND b.registro_id=CONVERT(VARCHAR(100),a.Id) ORDER BY b.fecha_accion DESC,b.id_bitacora DESC FOR JSON PATH)) Historial,JSON_QUERY((SELECT l.id_cuenta_contable Cuenta,l.id_distribucion_analitica Distribucion,l.descripcion Descripcion,l.debe Debe,l.haber Haber FROM dbo.DETALLE_ASIENTO l JOIN dbo.CUENTA_CONTABLE c ON c.id_cuenta_contable=l.id_cuenta_contable AND c.id_empresa=@empresa WHERE l.id_asiento=a.Id ORDER BY l.id_linea FOR JSON PATH)) Lineas FROM #asientos a ORDER BY Fecha DESC,Id DESC OFFSET (@pagina-1)*20 ROWS FETCH NEXT 20 ROWS ONLY FOR JSON PATH)) Elementos FOR JSON PATH,WITHOUT_ARRAY_WRAPPER) Datos;
+END;

@@ -18,6 +18,7 @@ public class Listado_CuentaContableModel(CuentaContableApiService servicio) : Pa
 
     public List<CuentaFila> Cuentas { get; private set; } = new();
     public string? MensajeError { get; private set; }
+    public List<Abstracciones.Modelos.OpcionContable> Estados {get;set;}=[];
     public bool PuedeCambiarEstado => User.IsInRole("Administrador") || User.IsInRole("Contador");
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
@@ -26,8 +27,9 @@ public class Listado_CuentaContableModel(CuentaContableApiService servicio) : Pa
         if (string.IsNullOrWhiteSpace(token)) return RedirectToPage("/Seguridad/Login");
         try
         {
+            Estados=await servicio.EstadosAsync(token,ct);
             IEnumerable<CuentaFila> cuentas = await servicio.ObtenerAsync(token, ct);
-            if (Estado is 1 or 2) cuentas = cuentas.Where(c => c.IdEstado == Estado);
+            if (Estado.HasValue && Estados.Any(e=>e.Id==Estado)) cuentas = cuentas.Where(c => c.IdEstado == Estado);
             if (!string.IsNullOrWhiteSpace(Busqueda))
             {
                 var texto = Busqueda.Trim();
@@ -55,6 +57,7 @@ public class Listado_CuentaContableModel(CuentaContableApiService servicio) : Pa
         if (string.IsNullOrWhiteSpace(token)) return RedirectToPage("/Seguridad/Login");
         try
         {
+            Estados=await servicio.EstadosAsync(token,ct);
             var error = await servicio.CambiarEstadoAsync(id, habilitar, token, ct);
             if (error is not null)
             {

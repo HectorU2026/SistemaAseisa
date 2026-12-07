@@ -275,13 +275,15 @@ namespace DA
             return EjecutarCambioEstado("ReactivarFactura", idEmpresa, idUsuario, idFactura, versionFila);
         }
 
-        public async Task<FacturaPagoResultado> RegistrarPago(int idEmpresa, int idFactura, decimal monto, string metodoPago)
+        public async Task<FacturaPagoResultado> RegistrarPago(int idEmpresa, int idUsuario, int idFactura, decimal monto, string metodoPago, Guid? claveOperacion = null)
         {
             var parametros = new DynamicParameters();
             parametros.Add("id_factura", idFactura);
             parametros.Add("id_empresa", idEmpresa);
             parametros.Add("monto", monto);
             parametros.Add("metodo_pago", metodoPago);
+            parametros.Add("id_usuario", idUsuario);
+            parametros.Add("clave_operacion", claveOperacion);
 
             return await _sqlConnection.QuerySingleAsync<FacturaPagoResultado>(
                 "RegistrarPagoFactura",

@@ -7,6 +7,7 @@ public class CuentaPorCobrarResponse
     public int IdCuentaCobrar { get; set; }
     public string NombreCliente { get; set; }
     public string NumeroFactura { get; set; }
+    public string Moneda { get; set; } = string.Empty;
     public DateTime FechaEmision { get; set; }
     public DateTime FechaVencimiento { get; set; }
     public decimal MontoOriginal { get; set; }

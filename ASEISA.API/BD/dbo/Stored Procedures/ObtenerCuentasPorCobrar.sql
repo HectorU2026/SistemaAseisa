@@ -14,6 +14,7 @@ BEGIN
         cpc.id_cuenta_cobrar AS IdCuentaCobrar,
         c.nombre_razon_social AS NombreCliente,
         f.numero_factura AS NumeroFactura,
+        f.moneda AS Moneda,
         cpc.fecha_emision AS FechaEmision,
         cpc.fecha_vencimiento AS FechaVencimiento,
         cpc.monto_original AS MontoOriginal,
@@ -31,9 +32,10 @@ BEGIN
     FROM dbo.CUENTA_POR_COBRAR cpc WITH (NOLOCK)
     INNER JOIN dbo.CLIENTE c WITH (NOLOCK) ON cpc.id_cliente = c.id_cliente
     INNER JOIN dbo.VENTAS v WITH (NOLOCK) ON cpc.id_venta = v.id_venta
-    INNER JOIN dbo.FACTURA f WITH (NOLOCK) ON v.id_venta = f.id_venta
+    INNER JOIN dbo.FACTURA f WITH (NOLOCK) ON v.id_venta = f.id_venta AND f.id_empresa=v.id_empresa
     INNER JOIN dbo.ESTADO e WITH (NOLOCK) ON cpc.id_estado = e.id_estado
-    WHERE c.id_empresa = @id_empresa AND v.id_empresa = @id_empresa
+    INNER JOIN dbo.ESTADO_FACTURA ef ON ef.id_estado_factura=f.id_estado_factura
+    WHERE ef.nombre_estado='Emitida' AND cpc.id_cliente=v.id_cliente AND c.id_empresa = @id_empresa AND v.id_empresa = @id_empresa
       AND cpc.saldo_pendiente > 0
     ORDER BY c.nombre_razon_social ASC, cpc.fecha_vencimiento ASC;
 END;

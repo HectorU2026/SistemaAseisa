@@ -8,24 +8,64 @@ CREATE PROCEDURE [dbo].[ObtenerCotizaciones]
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @pagina = CASE WHEN @pagina IS NULL OR @pagina < 1 THEN 1 ELSE @pagina END;
-    SET @tamano_pagina = CASE WHEN @tamano_pagina IS NULL OR @tamano_pagina < 1 THEN 10 WHEN @tamano_pagina > 100 THEN 100 ELSE @tamano_pagina END;
+
+    SET @pagina = CASE
+        WHEN @pagina IS NULL OR @pagina < 1 THEN 1
+        ELSE @pagina
+    END;
+
+    SET @tamano_pagina = CASE
+        WHEN @tamano_pagina IS NULL OR @tamano_pagina < 1 THEN 10
+        WHEN @tamano_pagina > 100 THEN 100
+        ELSE @tamano_pagina
+    END;
+
     SET @busqueda = NULLIF(LTRIM(RTRIM(@busqueda)), '');
 
-    DECLARE @Offset BIGINT = (CONVERT(BIGINT, @pagina) - 1) * @tamano_pagina;
+    DECLARE @Offset BIGINT =
+        (CONVERT(BIGINT, @pagina) - 1) * @tamano_pagina;
 
-    DECLARE @id_cancelada INT, @id_rechazada INT;
-    SELECT @id_cancelada = id_estado_cotizacion FROM dbo.ESTADO_COTIZACION WHERE nombre_estado = 'Cancelada';
-    SELECT @id_rechazada = id_estado_cotizacion FROM dbo.ESTADO_COTIZACION WHERE nombre_estado = 'Rechazada';
+    DECLARE @id_cancelada INT,
+            @id_rechazada INT,
+            @id_facturado INT;
+
+    SELECT @id_cancelada = id_estado_cotizacion
+    FROM dbo.ESTADO_COTIZACION
+    WHERE nombre_estado = 'Cancelada';
+
+    SELECT @id_rechazada = id_estado_cotizacion
+    FROM dbo.ESTADO_COTIZACION
+    WHERE nombre_estado = 'Rechazada';
+
+    SELECT @id_facturado = id_estado_cotizacion
+    FROM dbo.ESTADO_COTIZACION
+    WHERE nombre_estado = 'Facturado';
 
     SELECT COUNT(*)
     FROM dbo.COTIZACION c WITH (NOLOCK)
-    INNER JOIN dbo.CLIENTE cli WITH (NOLOCK) ON cli.id_cliente = c.id_cliente AND cli.id_empresa = c.id_empresa
-    INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK) ON e.id_estado_cotizacion = c.id_estado_cotizacion
+    INNER JOIN dbo.CLIENTE cli WITH (NOLOCK)
+        ON cli.id_cliente = c.id_cliente
+        AND cli.id_empresa = c.id_empresa
+    INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK)
+        ON e.id_estado_cotizacion = c.id_estado_cotizacion
     WHERE c.id_empresa = @id_empresa
-      AND (@id_estado_cotizacion IS NOT NULL OR c.id_estado_cotizacion NOT IN (ISNULL(@id_cancelada, -1), ISNULL(@id_rechazada, -1)))
-      AND (@busqueda IS NULL OR c.numero_cotizacion LIKE '%' + @busqueda + '%' OR cli.nombre_razon_social LIKE '%' + @busqueda + '%')
-      AND (@id_estado_cotizacion IS NULL OR c.id_estado_cotizacion = @id_estado_cotizacion);
+      AND (
+          @id_estado_cotizacion IS NOT NULL
+          OR (
+              (@id_cancelada IS NULL OR c.id_estado_cotizacion <> @id_cancelada)
+              AND (@id_rechazada IS NULL OR c.id_estado_cotizacion <> @id_rechazada)
+              AND (@id_facturado IS NULL OR c.id_estado_cotizacion <> @id_facturado)
+          )
+      )
+      AND (
+          @busqueda IS NULL
+          OR c.numero_cotizacion LIKE '%' + @busqueda + '%'
+          OR cli.nombre_razon_social LIKE '%' + @busqueda + '%'
+      )
+      AND (
+          @id_estado_cotizacion IS NULL
+          OR c.id_estado_cotizacion = @id_estado_cotizacion
+      );
 
     SELECT
         c.id_cotizacion AS IdCotizacion,
@@ -44,12 +84,30 @@ BEGIN
         c.id_estado_cotizacion AS IdEstado,
         e.nombre_estado AS Estado
     FROM dbo.COTIZACION c WITH (NOLOCK)
-    INNER JOIN dbo.CLIENTE cli WITH (NOLOCK) ON cli.id_cliente = c.id_cliente AND cli.id_empresa = c.id_empresa
-    INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK) ON e.id_estado_cotizacion = c.id_estado_cotizacion
+    INNER JOIN dbo.CLIENTE cli WITH (NOLOCK)
+        ON cli.id_cliente = c.id_cliente
+        AND cli.id_empresa = c.id_empresa
+    INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK)
+        ON e.id_estado_cotizacion = c.id_estado_cotizacion
     WHERE c.id_empresa = @id_empresa
-      AND (@id_estado_cotizacion IS NOT NULL OR c.id_estado_cotizacion NOT IN (ISNULL(@id_cancelada, -1), ISNULL(@id_rechazada, -1)))
-      AND (@busqueda IS NULL OR c.numero_cotizacion LIKE '%' + @busqueda + '%' OR cli.nombre_razon_social LIKE '%' + @busqueda + '%')
-      AND (@id_estado_cotizacion IS NULL OR c.id_estado_cotizacion = @id_estado_cotizacion)
+      AND (
+          @id_estado_cotizacion IS NOT NULL
+          OR (
+              (@id_cancelada IS NULL OR c.id_estado_cotizacion <> @id_cancelada)
+              AND (@id_rechazada IS NULL OR c.id_estado_cotizacion <> @id_rechazada)
+              AND (@id_facturado IS NULL OR c.id_estado_cotizacion <> @id_facturado)
+          )
+      )
+      AND (
+          @busqueda IS NULL
+          OR c.numero_cotizacion LIKE '%' + @busqueda + '%'
+          OR cli.nombre_razon_social LIKE '%' + @busqueda + '%'
+      )
+      AND (
+          @id_estado_cotizacion IS NULL
+          OR c.id_estado_cotizacion = @id_estado_cotizacion
+      )
     ORDER BY c.fecha_emision DESC, c.id_cotizacion DESC
-    OFFSET @Offset ROWS FETCH NEXT @tamano_pagina ROWS ONLY;
+    OFFSET @Offset ROWS
+    FETCH NEXT @tamano_pagina ROWS ONLY;
 END;

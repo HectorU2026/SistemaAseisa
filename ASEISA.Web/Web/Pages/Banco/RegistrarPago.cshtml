@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Web.Pages.Banco.RegistrarPagoModel
 @{
     ViewData["Title"] = "Registrar Pago de Factura";
@@ -26,6 +26,8 @@
     <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
             <form method="post">
+<input type="hidden" name="Pago.ClaveOperacion" value="@(Model.Pago.ClaveOperacion??Guid.NewGuid())"/>
+
 
                 <div class="mb-4">
                     <label asp-for="Pago.IdCuentaCobrar" class="form-label small fw-semibold">Factura de venta pendiente <span class="text-danger">*</span></label>
@@ -33,8 +35,8 @@
                         <option value="">Seleccione una factura por cobrar</option>
                         @foreach (var cxc in Model.CuentasPorCobrar)
                         {
-                            <option value="@cxc.IdCuentaCobrar" data-saldo="@cxc.SaldoPendiente.ToString(System.Globalization.CultureInfo.InvariantCulture)">
-                                @cxc.NumeroFactura — @cxc.NombreCliente (Saldo: ₡@cxc.SaldoPendiente.ToString("N2"))
+                            <option value="@cxc.IdCuentaCobrar" data-moneda="@cxc.Moneda" data-saldo="@cxc.SaldoPendiente.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                @cxc.NumeroFactura — @cxc.NombreCliente (Saldo: @Web.Pages.Banco.MonedaBanco.Simbolo(cxc.Moneda)@cxc.SaldoPendiente.ToString("N2"))
                             </option>
                         }
                     </select>
@@ -47,7 +49,7 @@
                         <option value="">Seleccione una cuenta bancaria</option>
                         @foreach (var cuenta in Model.CuentasBancarias)
                         {
-                            <option value="@cuenta.IdCuentaBancaria">
+                            <option value="@cuenta.IdCuentaBancaria" data-moneda="@cuenta.Moneda">
                                 @cuenta.NumeroCuenta — @cuenta.TipoCuenta (@cuenta.Moneda)
                             </option>
                         }
@@ -65,7 +67,7 @@
                     <div class="col-md-6">
                         <label asp-for="Pago.Monto" class="form-label small fw-semibold">Monto del pago <span class="text-danger">*</span></label>
                         <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-currency-dollar"></i></span>
+                            <span class="input-group-text bg-white text-muted"><span data-simbolo-moneda>@Model.SimboloMoneda</span></span>
                             <input asp-for="Pago.Monto" id="inputMonto" type="number" step="0.01" min="0.01" class="form-control border-start-0" placeholder="0.00" required />
                         </div>
                         <span asp-validation-for="Pago.Monto" class="text-danger small"></span>
@@ -107,6 +109,7 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/bancos-moneda.js" asp-append-version="true"></script>
     <script>
         // Sugiere automáticamente el saldo pendiente al elegir una factura
         document.getElementById('selectFactura')?.addEventListener('change', function () {

@@ -88,6 +88,7 @@
             </div>
 
             <div class="col-md-6">
+<label>Impuesto del catálogo (opcional)</label><select name="Formulario.IdImpuestoVenta" class="form-select mb-2" data-impuesto-catalogo="Formulario.PorcentajeImpuestoVenta"><option value="">@(Model.EsEdicion?"Conservar tasa anterior / manual":"Tasa manual")</option>@foreach(var imp in Model.Impuestos){<option value="@imp.Id" data-tasa="@imp.Porcentaje.GetValueOrDefault().ToString(System.Globalization.CultureInfo.InvariantCulture)" selected="@(imp.Id==Model.Formulario.IdImpuestoVenta)">@imp.Nombre · @imp.Porcentaje.GetValueOrDefault().ToString("0.####") %</option>}@if(Model.Formulario.IdImpuestoVenta is int historicoVenta&&!Model.Impuestos.Any(i=>i.Id==historicoVenta)){<option value="@historicoVenta" selected>Impuesto histórico inactivo</option>}</select>
                 <label class="form-label obligatorio" asp-for="Formulario.PorcentajeImpuestoVenta">Impuesto de venta (%)</label>
                 <input class="form-control" asp-for="Formulario.PorcentajeImpuestoVenta" inputmode="decimal" required />
             </div>
@@ -98,6 +99,7 @@
             </div>
 
             <div class="col-md-6">
+<label>Impuesto del catálogo (opcional)</label><select name="Formulario.IdImpuestoCompra" class="form-select mb-2" data-impuesto-catalogo="Formulario.PorcentajeImpuestoCompra"><option value="">@(Model.EsEdicion?"Conservar tasa anterior / manual":"Tasa manual")</option>@foreach(var imp in Model.Impuestos){<option value="@imp.Id" data-tasa="@imp.Porcentaje.GetValueOrDefault().ToString(System.Globalization.CultureInfo.InvariantCulture)" selected="@(imp.Id==Model.Formulario.IdImpuestoCompra)">@imp.Nombre · @imp.Porcentaje.GetValueOrDefault().ToString("0.####") %</option>}@if(Model.Formulario.IdImpuestoCompra is int historicoCompra&&!Model.Impuestos.Any(i=>i.Id==historicoCompra)){<option value="@historicoCompra" selected>Impuesto histórico inactivo</option>}</select>
                 <label class="form-label obligatorio" asp-for="Formulario.PorcentajeImpuestoCompra">Impuesto de compra (%)</label>
                 <input class="form-control" asp-for="Formulario.PorcentajeImpuestoCompra" inputmode="decimal" required />
             </div>
@@ -239,3 +241,5 @@
         });
     })();
 </script>
+
+<script src="~/js/impuestos-producto.js" asp-append-version="true"></script>

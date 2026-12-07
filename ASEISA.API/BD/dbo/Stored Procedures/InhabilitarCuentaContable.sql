@@ -1,4 +1,4 @@
-﻿
+
 -- CON-006: inhabilitar sin borrar la cuenta.
 CREATE   PROCEDURE dbo.InhabilitarCuentaContable
     @idEmpresa INT,
@@ -8,6 +8,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    EXEC dbo.ValidarActorContable @empresa=@idEmpresa,@actor=@idUsuario,@administrar=1;
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -22,7 +23,7 @@ BEGIN
         IF @estado IS NULL
             THROW 51405, 'La cuenta contable no existe.', 1;
 
-        IF @estado = 2
+        IF @estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Inactivo')
             THROW 51409, 'La cuenta contable ya está inactiva.', 1;
 
         IF EXISTS (
@@ -30,7 +31,7 @@ BEGIN
             FROM dbo.CUENTA_CONTABLE WITH (UPDLOCK, HOLDLOCK)
             WHERE id_empresa = @idEmpresa
               AND id_cuenta_principal = @idCuentaContable
-              AND id_estado = 1
+              AND id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Activo')
         )
             THROW 51410, 'La cuenta tiene subcuentas activas.', 1;
 
@@ -42,7 +43,7 @@ BEGIN
         );
 
         UPDATE dbo.CUENTA_CONTABLE
-        SET id_estado = 2
+        SET id_estado = (SELECT id_estado FROM dbo.ESTADO WHERE nombre_estado='Inactivo')
         WHERE id_empresa = @idEmpresa
           AND id_cuenta_contable = @idCuentaContable;
 

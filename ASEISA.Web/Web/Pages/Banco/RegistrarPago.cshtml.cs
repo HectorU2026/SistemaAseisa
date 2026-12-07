@@ -17,6 +17,10 @@ namespace Web.Pages.Banco
         public List<CuentaBancariaResponse> CuentasBancarias { get; set; } = new();
         public List<CuentaPorCobrarResponse> CuentasPorCobrar { get; set; } = new();
 
+        public string SimboloMoneda => MonedaBanco.Simbolo(
+            CuentasPorCobrar.FirstOrDefault(c=>c.IdCuentaCobrar==Pago.IdCuentaCobrar)?.Moneda
+            ?? CuentasBancarias.FirstOrDefault(c=>c.IdCuentaBancaria==Pago.IdCuentaBancaria)?.Moneda);
+
         public string? MensajeError { get; set; }
 
         public RegistrarPagoModel(IConfiguracion configuracion)

@@ -108,7 +108,7 @@ namespace DA
 
             var listaPlana = (await _sqlConnection.QueryAsync<ReporteCuentaPorPagarDetalle>(
                 sql,
-                parametros)).ToList();
+                parametros, commandType: CommandType.StoredProcedure)).ToList();
 
             var proveedoresAgrupados = listaPlana
                 .GroupBy(x => new { x.IdProveedor, x.Proveedor })

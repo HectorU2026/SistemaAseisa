@@ -499,7 +499,7 @@ namespace Flujo
             int idUsuario,
             int idFactura,
             decimal? monto,
-            string? metodoPago)
+            string? metodoPago, Guid? claveOperacion = null)
         {
             var idEmpresaUsuario = await _usuarioDA.ObtenerEmpresaUsuarioActivo(idUsuario);
 
@@ -509,7 +509,7 @@ namespace Flujo
             var metodo = metodoPago?.Trim();
 
             if (!monto.HasValue
-                || monto.Value <= 0
+                || monto.Value <= 0 || monto.Value>9999999999999999.99m || decimal.Round(monto.Value,2)!=monto.Value
                 || string.IsNullOrWhiteSpace(metodo)
                 || metodo.Length > 50)
             {
@@ -518,9 +518,10 @@ namespace Flujo
 
             var resultado = await _facturaDA.RegistrarPago(
                 idEmpresaUsuario.Value,
+                idUsuario,
                 idFactura,
                 monto.Value,
-                metodo);
+                metodo, claveOperacion);
 
             return MapearPagoFactura(resultado);
         }
@@ -545,7 +546,7 @@ namespace Flujo
             if (string.IsNullOrWhiteSpace(motivoNormalizado)
                 || motivoNormalizado.Length > 500
                 || !monto.HasValue
-                || monto.Value <= 0
+                || monto.Value <= 0 || monto.Value>9999999999999999.99m || decimal.Round(monto.Value,2)!=monto.Value
                 || (descripcion != null && descripcion.Length > 500))
             {
                 return new BadRequestObjectResult("Por favor, rellene los campos obligatorios");

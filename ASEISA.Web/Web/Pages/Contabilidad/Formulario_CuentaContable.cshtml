@@ -1,4 +1,4 @@
-﻿@page "{id:int:min(1)?}"
+@page "{id:int:min(1)?}"
 @model Web.Pages.Contabilidad.Formulario_CuentaContableModel
 @{
     ViewData["Title"] = Model.EsRaiz ? "Nueva cuenta raíz" : Model.Id.HasValue ? "Editar cuenta contable" : "Nueva cuenta contable";
@@ -11,10 +11,13 @@
         <div>
             <div class="contactos-breadcrumb"><a asp-page="./Listado_CuentaContable">Cuentas contables</a></div>
             <h1>@ViewData["Title"]</h1>
-            <p>Completá la información de la cuenta.</p>
+            <p>Complete la información de la cuenta.</p>
         </div>
     </div>
     <form method="post" asp-route-id="@Model.Id" asp-route-raiz="@(Model.EsRaiz ? "true" : null)">
+<input type="hidden" asp-for="Volver"/>
+<input type="hidden" asp-for="Datos.Version" value="@(Model.Datos.Version is null?null:Convert.ToBase64String(Model.Datos.Version))"/>
+
         <section class="contacto-form-section">
             <div class="contacto-form-heading">
                 <i class="bi bi-journal-text" aria-hidden="true"></i>
@@ -23,7 +26,7 @@
             <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
             @if (!Model.EsRaiz && !Model.Id.HasValue && !Model.PuedeGuardar && ViewData.ModelState.IsValid)
             {
-                <div class="alert alert-warning">Para crear una cuenta, tu empresa necesita al menos una cuenta principal activa.</div>
+                <div class="alert alert-warning">Para crear una cuenta, su empresa necesita al menos una cuenta principal activa.</div>
             }
             <div class="row g-3">
                 <div class="col-md-4">
@@ -42,7 +45,7 @@
                     <div class="col-md-6">
                         <label asp-for="Datos.TipoCuenta" class="form-label">Tipo de cuenta *</label>
                         <select asp-for="Datos.TipoCuenta" class="form-select">
-                            <option value="">Seleccioná un tipo</option>
+                            <option value="">Seleccione un tipo</option>
                             <option>Activo</option><option>Pasivo</option><option>Patrimonio</option>
                             <option>Ingreso</option><option>Gasto</option>
                         </select>
@@ -51,7 +54,7 @@
                     <div class="col-md-6">
                         <label asp-for="Datos.Naturaleza" class="form-label">Naturaleza *</label>
                         <select asp-for="Datos.Naturaleza" class="form-select">
-                            <option value="">Seleccioná la naturaleza</option>
+                            <option value="">Seleccione la naturaleza</option>
                             <option>Deudora</option><option>Acreedora</option>
                         </select>
                         <span asp-validation-for="Datos.Naturaleza" class="text-danger"></span>
@@ -62,7 +65,7 @@
                     <div class="col-md-6">
                         <label asp-for="Datos.IdCuentaPrincipal" class="form-label">Cuenta principal @(!Model.Id.HasValue || Model.RequierePrincipal ? "*" : "")</label>
                         <select asp-for="Datos.IdCuentaPrincipal" asp-items="Model.Principales" class="form-select">
-                            <option value="">@(Model.Id.HasValue && !Model.RequierePrincipal ? "Sin cuenta principal" : "Seleccioná una cuenta")</option>
+                            <option value="">@(Model.Id.HasValue && !Model.RequierePrincipal ? "Sin cuenta principal" : "Seleccione una cuenta")</option>
                         </select>
                         <span asp-validation-for="Datos.IdCuentaPrincipal" class="text-danger"></span>
                     </div>
@@ -70,7 +73,7 @@
                 <div class="col-md-6">
                     <label asp-for="Datos.ConciliacionPagos" class="form-label">Conciliación de pagos *</label>
                     <select asp-for="Datos.ConciliacionPagos" class="form-select">
-                        <option value="">Seleccioná una opción</option>
+                        <option value="">Seleccione una opción</option>
                         <option value="true">Sí</option>
                         <option value="false">No</option>
                     </select>
@@ -81,7 +84,7 @@
                     <div class="col-md-6">
                         <label asp-for="Datos.IdEstado" class="form-label">Estado inicial *</label>
                         <select asp-for="Datos.IdEstado" class="form-select">
-                            <option value="1">Activo</option><option value="2">Inactivo</option>
+                            @foreach(var estado in Model.Estados){<option value="@estado.Id">@estado.Nombre</option>}
                         </select>
                         <span asp-validation-for="Datos.IdEstado" class="text-danger"></span>
                     </div>
@@ -91,6 +94,7 @@
                     <input asp-for="Datos.Impuestos" class="form-control" inputmode="decimal" />
                     <span asp-validation-for="Datos.Impuestos" class="text-danger"></span>
                 </div>
+                <div class="col-md-6"><label asp-for="Datos.CategoriaFlujo" class="form-label">Categoría de flujo</label><select asp-for="Datos.CategoriaFlujo" class="form-select" aria-describedby="ayuda-flujo"><option value="">Sin clasificación</option><option>Efectivo</option><option value="Operacion">Operación</option><option value="Inversion">Inversión</option><option>Financiamiento</option></select><p id="ayuda-flujo" class="form-text">Efectivo identifica caja y bancos. Operación, Inversión y Financiamiento clasifican sus contrapartidas en el flujo de efectivo. Sin clasificación se informa como Sin clasificar; revise su configuración antes de emitir el reporte.</p></div>
                 <div class="col-12">
                     <label asp-for="Datos.Descripcion" class="form-label">Descripción</label>
                     <textarea asp-for="Datos.Descripcion" class="form-control" rows="3"></textarea>
@@ -99,7 +103,7 @@
             </div>
         </section>
         <div class="contacto-form-actions">
-            <a asp-page="./Listado_CuentaContable" class="btn btn-contacto-outline">Cancelar</a>
+            <a href="@Model.Retorno" class="btn btn-contacto-outline">Cancelar</a>
             <button type="submit" class="btn btn-contacto-primary" disabled="@(!Model.PuedeGuardar)">Guardar cuenta</button>
         </div>
     </form>

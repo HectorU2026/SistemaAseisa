@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
@@ -93,7 +93,7 @@ public sealed class FiltroCuentaContableAttribute : ExceptionFilterAttribute
             ValidationException => 400,
             SqlException { Number: 51401 or 51402 or 51403 or 51407 } => 400,
             SqlException { Number: 51405 } => 404,
-            SqlException { Number: 51404 or 51406 or 51408 or 51409 or 51410 } => 409,
+            SqlException { Number: 51404 or 51406 or 51408 or 51409 or 51410 or 51411 or 51412 } => 409,
             _ => null
         };
 

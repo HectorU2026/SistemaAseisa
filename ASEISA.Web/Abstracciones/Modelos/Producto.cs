@@ -16,7 +16,9 @@ public class ProductoCatalogoItem
     public string TipoProducto { get; set; } = string.Empty;
     public string PoliticaFacturacion { get; set; } = string.Empty;
     public decimal PrecioVenta { get; set; }
-    public decimal PorcentajeImpuestoVenta { get; set; }
+    public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
+        public decimal PorcentajeImpuestoVenta { get; set; }
     public decimal? CostoPromedio { get; set; }
     public decimal PorcentajeImpuestoCompra { get; set; }
     public string? Descripcion { get; set; }
@@ -74,7 +76,9 @@ public class ProductoDetalle
     public string TipoProducto { get; set; } = string.Empty;
     public string PoliticaFacturacion { get; set; } = string.Empty;
     public decimal PrecioVenta { get; set; }
-    public decimal PorcentajeImpuestoVenta { get; set; }
+    public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
+        public decimal PorcentajeImpuestoVenta { get; set; }
     public decimal? CostoPromedio { get; set; }
     public decimal PorcentajeImpuestoCompra { get; set; }
     public string? Descripcion { get; set; }
@@ -99,7 +103,9 @@ public class ProductoEscritura
     public string? Descripcion { get; set; }
     public string? TipoProducto { get; set; }
     public decimal? PrecioVenta { get; set; }
-    public decimal? PorcentajeImpuestoVenta { get; set; }
+    public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
+        public decimal? PorcentajeImpuestoVenta { get; set; }
     public decimal? CostoPromedio { get; set; }
     public decimal? PorcentajeImpuestoCompra { get; set; }
     public string? PoliticaFacturacion { get; set; }
@@ -145,6 +151,58 @@ public class InventarioFisicoRegistro
     public decimal? ContadoFisicamente { get; set; }
 }
 
+public class IngresoProductoListadoItem
+{
+    public int IdIngresoProducto { get; set; }
+    public DateTime FechaEntrega { get; set; }
+    public DateTime FechaCreacion { get; set; }
+    public int IdProducto { get; set; }
+    public string CodigoProducto { get; set; } = string.Empty;
+    public string NombreProducto { get; set; } = string.Empty;
+    public int IdBodega { get; set; }
+    public string CodigoBodega { get; set; } = string.Empty;
+    public string NombreBodega { get; set; } = string.Empty;
+    public string TipoOperacion { get; set; } = string.Empty;
+    public decimal Cantidad { get; set; }
+    public int IdContacto { get; set; }
+    public string NombreContacto { get; set; } = string.Empty;
+    public string Estado { get; set; } = string.Empty;
+}
+
+public class IngresoProductoDetalle
+{
+    public int IdIngresoProducto { get; set; }
+    public int IdEmpresa { get; set; }
+    public int IdProducto { get; set; }
+    public string CodigoProducto { get; set; } = string.Empty;
+    public string NombreProducto { get; set; } = string.Empty;
+    public int IdBodega { get; set; }
+    public string CodigoBodega { get; set; } = string.Empty;
+    public string NombreBodega { get; set; } = string.Empty;
+    public int IdUsuario { get; set; }
+    public string NombreUsuario { get; set; } = string.Empty;
+    public int IdContacto { get; set; }
+    public string NombreContacto { get; set; } = string.Empty;
+    public DateTime FechaEntrega { get; set; }
+    public DateTime FechaCreacion { get; set; }
+    public string TipoOperacion { get; set; } = string.Empty;
+    public decimal Cantidad { get; set; }
+    public string? CotizacionCompra { get; set; }
+    public int? IdCotizacion { get; set; }
+    public int? IdDistribucionAnalitica { get; set; }
+    public string Estado { get; set; } = string.Empty;
+    public decimal? CantidadDisponible { get; set; }
+    public decimal? CantidadReservada { get; set; }
+}
+
+public class IngresoProductoListadoRespuesta
+{
+    public int Pagina { get; set; }
+    public int TamanoPagina { get; set; }
+    public int Total { get; set; }
+    public IEnumerable<IngresoProductoListadoItem> Items { get; set; } = [];
+}
+
 public class IngresoProductoRegistro
 {
     public int IdEmpresa { get; set; }
@@ -156,5 +214,7 @@ public class IngresoProductoRegistro
     public string TipoOperacion { get; set; } = string.Empty;
     public decimal? Cantidad { get; set; }
     public string? CotizacionCompra { get; set; }
+        public int? IdOrdenCompra {get;set;}
+        public Guid? ClaveOperacion {get;set;}
     public string Estado { get; set; } = string.Empty;
 }

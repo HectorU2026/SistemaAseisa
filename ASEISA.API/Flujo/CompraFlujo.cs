@@ -140,6 +140,9 @@ public class CompraFlujo : ICompraFlujo
         if (compra.IdTerminoPago < 0)
             throw new ValidationException("El término de pago no es válido.");
 
+        if(string.IsNullOrWhiteSpace(compra.NumeroFacturaProveedor)||compra.NumeroFacturaProveedor.Trim().Length>50)
+            throw new ValidationException("Ingrese el número de factura del proveedor, de hasta 50 caracteres.");
+        compra.NumeroFacturaProveedor=compra.NumeroFacturaProveedor.Trim();
         if (compra.FechaFactura == default)
             throw new ValidationException("La fecha de factura es obligatoria.");
     }

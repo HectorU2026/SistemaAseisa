@@ -36,7 +36,29 @@
             <h1>Ingreso de productos</h1>
             <p>Registre una recepción o una entrega. Borrador no mueve existencias.</p>
         </div>
-        <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+        <div class="inventario-header-acciones">
+    <a class="btn btn-contacto-outline"
+       asp-page="/Inventario/Ingresos">
+        <i class="bi bi-clock-history" aria-hidden="true"></i>
+        Historial de ingresos
+    </a>
+
+    @if (Model.IdOrdenCompra.HasValue)
+    {
+        <a class="btn btn-contacto-outline"
+           asp-page="/Compras/Detalle"
+           asp-route-id="@Model.IdOrdenCompra">
+            Volver a la compra
+        </a>
+    }
+    else
+    {
+        <a class="btn btn-contacto-outline"
+           asp-page="/Inventario/Listado">
+            Volver
+        </a>
+    }
+</div>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
@@ -55,7 +77,7 @@
             </div>
             <span class="contactos-count">@textoTotal</span>
         </div>
-        <form method="get" class="contactos-filtros">
+        <form method="get" class="contactos-filtros"><input type="hidden" name="IdOrdenCompra" value="@Model.IdOrdenCompra"/>
             <div class="contactos-search">
                 <i class="bi bi-search" aria-hidden="true"></i>
                 <input type="text" name="Nombre" value="@Model.Nombre" placeholder="Buscar por nombre..." aria-label="Buscar productos por nombre" />
@@ -66,7 +88,7 @@
             <input type="hidden" name="IdBodega" value="@Model.IdBodega" />
             <button type="submit" class="btn btn-contacto-primary">Buscar</button>
         </form>
-        <form method="get">
+        <form method="get"><input type="hidden" name="IdOrdenCompra" value="@Model.IdOrdenCompra"/>
             <input type="hidden" name="Nombre" value="@Model.Nombre" />
             <input type="hidden" name="Pagina" value="@Model.Pagina" />
             <input type="hidden" name="TamanoPagina" value="@Model.TamanoPagina" />
@@ -118,11 +140,11 @@
                 <div class="d-flex gap-2">
                     @if (Model.Pagina > 1)
                     {
-                        <a class="btn btn-contacto-outline" asp-page="/Inventario/IngresoProducto" asp-route-Nombre="@Model.Nombre" asp-route-Pagina="@(Model.Pagina - 1)" asp-route-TamanoPagina="@Model.TamanoPagina" asp-route-IdProducto="@Model.IdProducto" asp-route-IdBodega="@Model.IdBodega">Anterior</a>
+                        <a class="btn btn-contacto-outline" asp-page="/Inventario/IngresoProducto" asp-route-Nombre="@Model.Nombre" asp-route-IdOrdenCompra="@Model.IdOrdenCompra" asp-route-Pagina="@(Model.Pagina - 1)" asp-route-TamanoPagina="@Model.TamanoPagina" asp-route-IdProducto="@Model.IdProducto" asp-route-IdBodega="@Model.IdBodega">Anterior</a>
                     }
                     @if (Model.Pagina < Model.TotalPaginas)
                     {
-                        <a class="btn btn-contacto-outline" asp-page="/Inventario/IngresoProducto" asp-route-Nombre="@Model.Nombre" asp-route-Pagina="@(Model.Pagina + 1)" asp-route-TamanoPagina="@Model.TamanoPagina" asp-route-IdProducto="@Model.IdProducto" asp-route-IdBodega="@Model.IdBodega">Siguiente</a>
+                        <a class="btn btn-contacto-outline" asp-page="/Inventario/IngresoProducto" asp-route-Nombre="@Model.Nombre" asp-route-IdOrdenCompra="@Model.IdOrdenCompra" asp-route-Pagina="@(Model.Pagina + 1)" asp-route-TamanoPagina="@Model.TamanoPagina" asp-route-IdProducto="@Model.IdProducto" asp-route-IdBodega="@Model.IdBodega">Siguiente</a>
                     }
                 </div>
             </div>
@@ -131,6 +153,8 @@
 
     <section class="contactos-panel producto-formulario-panel mt-3">
         <form method="post" class="producto-formulario" data-ingreso-form>
+@if(Model.IdOrdenCompra.HasValue){<div class="alert alert-info">Recepción vinculada a la orden de compra #@Model.IdOrdenCompra. Solo las cantidades registradas en Listo completan la recepción.</div>}
+<input type="hidden" asp-for="IdOrdenCompra"/><input type="hidden" asp-for="ClaveOperacion"/>
             <input type="hidden" asp-for="Nombre" />
             <input type="hidden" asp-for="Pagina" />
             <input type="hidden" asp-for="TamanoPagina" />
@@ -234,7 +258,7 @@
             }
 
             <div class="producto-formulario-acciones">
-                <a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>
+                @if(Model.IdOrdenCompra.HasValue){<a class="btn btn-contacto-outline" asp-page="/Compras/Detalle" asp-route-id="@Model.IdOrdenCompra">Volver a la compra</a>}else{<a class="btn btn-contacto-outline" asp-page="/Inventario/Listado">Volver</a>}
                 <button type="submit" class="btn btn-contacto-primary">
                     @(Model.RevisionLista && listo ? "Registrar ingreso" : listo ? "Revisar efecto" : "Registrar ingreso")
                 </button>

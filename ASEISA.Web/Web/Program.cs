@@ -26,6 +26,7 @@ builder.Services.AddRazorPages(options =>
 }).AddMvcOptions(o=>o.Filters.Add<FiltroErroresPagina>());
 
 builder.Services.AddScoped<IConfiguracion, Configuracion>();
+builder.Services.AddHttpClient<ContabilidadApiService>();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<ErroresHttpHandler>();

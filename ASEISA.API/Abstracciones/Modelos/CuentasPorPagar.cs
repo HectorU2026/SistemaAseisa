@@ -4,6 +4,12 @@ using System.Text;
 
 namespace Abstracciones.Modelos
 {
+    public sealed class EstadoCuentaPorPagar
+    {
+        public int IdEstado {get;set;}
+        public string NombreEstado {get;set;} = string.Empty;
+    }
+
     public class CuentaPorPagar
     {
         public int IdCuentaPagar { get; set; }

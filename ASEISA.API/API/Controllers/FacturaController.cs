@@ -150,7 +150,7 @@ namespace API.Controllers
                 idUsuario,
                 idFactura,
                 request.Monto,
-                request.MetodoPago);
+                request.MetodoPago, request.ClaveOperacion);
         }
 
         [HttpPost("{idFactura:int}/notas-credito")]

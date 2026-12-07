@@ -17,6 +17,8 @@ namespace Abstracciones.Modelos
         public string TipoProducto { get; set; } = string.Empty;
         public string PoliticaFacturacion { get; set; } = string.Empty;
         public decimal PrecioVenta { get; set; }
+        public int? IdImpuestoVenta {get;set;}
+        public int? IdImpuestoCompra {get;set;}
         public decimal PorcentajeImpuestoVenta { get; set; }
         public decimal? CostoPromedio { get; set; }
         public decimal PorcentajeImpuestoCompra { get; set; }

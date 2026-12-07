@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Abstracciones.Modelos;
 
@@ -42,6 +42,7 @@ public abstract class CuentaContableDatos : IValidatableObject
 
 public class EditarCuentaContableRequest : CuentaContableDatos
 {
+    public byte[]? Version {get;set;}
     [Range(1, int.MaxValue)]
     public virtual int? IdCuentaPrincipal { get; set; }
 }
@@ -51,7 +52,7 @@ public class AgregarCuentaContableRequest : EditarCuentaContableRequest
     [Required, Range(1, int.MaxValue)]
     public override int? IdCuentaPrincipal { get; set; }
 
-    [Required, Range(1, 2)]
+    [Required, Range(1, int.MaxValue)]
     public int? IdEstado { get; set; }
 
     [Required, StringLength(50)]
@@ -69,12 +70,13 @@ public class AgregarCuentaRaizRequest : CuentaContableDatos
     [Required, RegularExpression("Deudora|Acreedora")]
     public string Naturaleza { get; set; } = string.Empty;
 
-    [Required, Range(1, 2)]
+    [Required, Range(1, int.MaxValue)]
     public int? IdEstado { get; set; }
 }
 
 public class CuentaContableDetalleResponse
 {
+    public byte[]? Version {get;set;}
     public int IdCuentaContable { get; set; }
     public string Codigo { get; set; } = string.Empty;
     public string Nombre { get; set; } = string.Empty;

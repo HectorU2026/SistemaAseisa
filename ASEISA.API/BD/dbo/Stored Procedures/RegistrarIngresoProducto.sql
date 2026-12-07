@@ -10,6 +10,8 @@ CREATE PROCEDURE RegistrarIngresoProducto
     @cotizacion_compra          VARCHAR(50) = NULL,
     @id_cotizacion              INT = NULL,
     @id_distribucion_analitica  INT = NULL,
+    @id_orden_compra INT=NULL,
+    @clave_operacion UNIQUEIDENTIFIER=NULL,
     @estado                     VARCHAR(100)
 AS
 BEGIN
@@ -57,6 +59,34 @@ BEGIN
             RETURN;
         END;
 
+        IF @id_orden_compra IS NOT NULL
+        BEGIN
+            EXEC dbo.ValidarActorCompra @id_empresa,@id_usuario;
+            DECLARE @estado_oc VARCHAR(100),@recepcion_historica BIT;
+            SELECT @estado_oc=e.nombre_estado,@recepcion_historica=o.confirmacion_llegada FROM dbo.ORDEN_COMPRA o WITH(UPDLOCK,HOLDLOCK)
+              JOIN dbo.ESTADO e ON e.id_estado=o.id_estado WHERE o.id_orden_compra=@id_orden_compra AND o.id_empresa=@id_empresa;
+            IF @estado_oc IS NULL OR @tipo_operacion<>'recepcion' OR @cantidad<=0 OR @clave_operacion IS NULL OR @clave_operacion='00000000-0000-0000-0000-000000000000'
+            BEGIN ROLLBACK;SELECT 14;RETURN;END;
+            IF EXISTS(SELECT 1 FROM dbo.INGRESO_PRODUCTO WITH(UPDLOCK,HOLDLOCK) WHERE id_empresa=@id_empresa AND clave_operacion=@clave_operacion)
+            BEGIN
+                IF EXISTS(SELECT 1 FROM dbo.INGRESO_PRODUCTO i JOIN dbo.ESTADO e ON e.id_estado=i.id_estado
+                 WHERE i.id_empresa=@id_empresa AND i.clave_operacion=@clave_operacion AND i.id_orden_compra=@id_orden_compra
+                 AND i.id_producto=@id_producto AND i.id_bodega=@id_bodega AND i.cantidad=@cantidad AND i.id_contacto=@id_contacto
+                 AND i.id_usuario=@id_usuario AND i.fecha_entrega=@fecha_entrega AND e.nombre_estado=@estado AND i.tipo_operacion=@tipo_operacion
+                 AND ISNULL(i.id_cotizacion,0)=ISNULL(@id_cotizacion,0) AND ISNULL(i.id_distribucion_analitica,0)=ISNULL(@id_distribucion_analitica,0)
+                 AND ISNULL(i.cotizacion_compra,'')=ISNULL(@cotizacion_compra,''))
+                BEGIN COMMIT;SELECT 1;RETURN;END;
+                ROLLBACK;SELECT 15;RETURN;
+            END;
+            IF @recepcion_historica=1 AND NOT EXISTS(SELECT 1 FROM dbo.INGRESO_PRODUCTO WHERE id_orden_compra=@id_orden_compra AND id_empresa=@id_empresa)
+            BEGIN ROLLBACK;SELECT 14;RETURN;END;
+            IF @estado_oc COLLATE Latin1_General_CI_AI<>'Orden de compra' OR EXISTS(SELECT 1 FROM dbo.CUENTA_POR_PAGAR WHERE id_orden_compra=@id_orden_compra)
+            BEGIN ROLLBACK;SELECT 14;RETURN;END;
+            DECLARE @solicitada DECIMAL(18,4),@recibida DECIMAL(18,4);
+            SELECT @solicitada=solicitada,@recibida=recibida FROM dbo.VW_RecepcionCompra WHERE id_empresa=@id_empresa AND id_orden_compra=@id_orden_compra AND id_producto=@id_producto;
+            IF @solicitada IS NULL OR (@recibida+@cantidad>@solicitada)
+            BEGIN ROLLBACK;SELECT 16;RETURN;END;
+        END;
         DECLARE @id_empresa_producto INT;
         DECLARE @costo_producto DECIMAL(18, 4);
 
@@ -194,6 +224,7 @@ BEGIN
             fecha_entrega,
             tipo_operacion,
             cantidad,
+            id_orden_compra,clave_operacion,
             cotizacion_compra,
             id_cotizacion,
             id_distribucion_analitica,
@@ -209,6 +240,7 @@ BEGIN
             @fecha_entrega,
             @tipo_operacion,
             @cantidad,
+            @id_orden_compra,@clave_operacion,
             @cotizacion_compra,
             @id_cotizacion,
             @id_distribucion_analitica,
@@ -340,6 +372,13 @@ BEGIN
             );
         END;
 
+        IF @id_orden_compra IS NOT NULL BEGIN
+            UPDATE dbo.ORDEN_COMPRA SET confirmacion_llegada=dbo.CompraRecepcionCompleta(@id_empresa,@id_orden_compra),fecha_modificacion=SYSDATETIME()
+             WHERE id_orden_compra=@id_orden_compra AND id_empresa=@id_empresa;
+            INSERT dbo.BITACORA(id_usuario,id_empresa,tabla_afectada,registro_id,accion,valor_nuevo)
+             VALUES(@id_usuario,@id_empresa,'ORDEN_COMPRA',CONVERT(VARCHAR(100),@id_orden_compra),'RECIBIR_PRODUCTO',
+              (SELECT @id_ingreso_producto ingreso,@id_producto producto,@cantidad cantidad FOR JSON PATH,WITHOUT_ARRAY_WRAPPER));
+        END;
         COMMIT TRANSACTION;
         SELECT 1;
     END TRY

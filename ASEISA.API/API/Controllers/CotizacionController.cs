@@ -37,6 +37,7 @@ namespace API.Controllers
             return (idEmpresa.Value, idUsuario);
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPost("RegistrarCotizacionFlujo")]
         public async Task<IActionResult> RegistrarCotizacionFlujo([FromBody] CotizacionRequest cotizacion)
         {
@@ -51,12 +52,14 @@ namespace API.Controllers
                 var result = await _cotizacionFlujo.RegistrarCotizacionFlujo(idEmpresa, idUsuario, cotizacion);
                 return Ok(result);
             }
+            catch(CatalogoCotizacionException){return StatusCode(503,new{codigo="CATALOGO_COTIZACION_NO_CONFIGURADO"});}
             catch (ValidationException ex)
             {
                 return BadRequest(ex.Message);
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPut("AvanzarCotizacionEnviadaFlujo")]
         public async Task<IActionResult> AvanzarCotizacionEnviadaFlujo(int idCotizacion)
         {
@@ -76,6 +79,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor,Contador")]
         [HttpGet("ObtenerCotizacionPorId/{idCotizacion}")]
         public async Task<IActionResult> ObtenerCotizacionPorId(int idCotizacion)
         {
@@ -102,6 +106,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPut("EnviarCotizacionPorCorreo")]
         public async Task<IActionResult> EnviarCotizacionPorCorreo(int idCotizacion, [FromQuery] string correo)
         {
@@ -112,7 +117,6 @@ namespace API.Controllers
 
             try
             {
-                // Validación de pertenencia
                 var cotizacion = await _cotizacionFlujo.ObtenerCotizacionPorId(idCotizacion);
                 if (cotizacion == null) return NotFound("Cotización no encontrada.");
                 if (cotizacion.IdEmpresa != idEmpresa) return Forbid();
@@ -126,6 +130,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPut("RetrocederCotizacionEnviada")]
         public async Task<IActionResult> RetrocederCotizacionEnviada(int idCotizacion)
         {
@@ -149,6 +154,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPut("AvanzarCotizacionAOrdenDeVenta")]
         public async Task<IActionResult> AvanzarCotizacionAOrdenDeVenta(int idCotizacion)
         {
@@ -172,7 +178,6 @@ namespace API.Controllers
             }
         }
 
-        // FAC-001: Crear factura a partir de una orden de venta
         [Authorize(Roles = "Administrador,Vendedor,Contador")]
         [HttpPost("FacturarOrdenDeVenta/{idCotizacion}")]
         public async Task<IActionResult> Facturar(int idCotizacion, [FromBody] FacturarRequest request)
@@ -193,6 +198,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpGet("ObtenerCanceladasRechazadas")]
         public async Task<IActionResult> ObtenerCanceladasRechazadas(
             [FromQuery] string? busqueda = null,
@@ -213,6 +219,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpGet("ObtenerCotizacionesFlujo")]
         public async Task<ActionResult> ObtenerCotizaciones([FromQuery] CotizacionFiltro filtro)
         {
@@ -235,6 +242,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPut("EditarCotizacionFlujo")]
         public async Task<IActionResult> EditarCotizacionFlujo([FromBody] CotizacionRequest cotizacion)
         {
@@ -257,6 +265,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPut("CancelarCotizacionFlujo")]
         public async Task<IActionResult> CancelarCotizacionFlujo(int idCotizacion)
         {
@@ -276,6 +285,7 @@ namespace API.Controllers
             }
         }
 
+        [Authorize(Roles = "Administrador,Vendedor")]
         [HttpPut("RetrocederAEnviada")]
         public async Task<IActionResult> RetrocederAEnviada(int idCotizacion)
         {

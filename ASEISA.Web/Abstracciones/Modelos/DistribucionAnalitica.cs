@@ -1,9 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Abstracciones.Modelos;
 
 public class DistribucionAnaliticaRequest : IValidatableObject
 {
+    public byte[]? Version {get;set;}
     public DistribucionAnaliticaRequest(
         int? idProveedor,
         int? idProducto,
@@ -55,6 +56,7 @@ public class DistribucionAnaliticaRequest : IValidatableObject
 
 public class DistribucionAnaliticaResponse
 {
+    public byte[]? Version {get;set;}
     public int IdDistribucion { get; set; }
     public int IdProveedor { get; set; }
     public int IdProducto { get; set; }
