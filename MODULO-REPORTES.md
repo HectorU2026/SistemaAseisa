@@ -442,3 +442,91 @@ Nuevos:
 - Validaciones: regresiones aisladas finales en %TEMP%/ASEISA-REP002-Aceptacion-Final/resultados.json: 981 aprobadas, cero fallidas. Incluyen 2 nuevas pruebas Razor con antiforgery, POST y lectura del mensaje tras redirección; 15 pruebas adicionales API/Flujo con DA simulado para inventario insuficiente/suficiente, actor distinto del responsable, roles y aislamiento en aceptación y facturación. Compilación Release de API y Web: cero errores (API: 3 advertencias de paquetes/analizador; Web: cero en compilación incremental). No se ejecutaron integraciones SQL ni escrituras sobre las bases.
 - Archivos de esta corrección: ASEISA.Web/Web/Pages/Ventas/Ventas.cshtml.cs; ASEISA.API/Flujo/CotizacionFlujo.cs; tests/RevalidacionIdentidad/PruebasFlujoLogin.cs; tests/ReportesVentas/API/PruebasVentasVendedor.cs; MODULO-REPORTES.md. Se conserva el trabajo previo de REP-002.
 - Prueba manual pendiente: reiniciar las aplicaciones con la compilación actual; repetir la aceptación y comprobar el aviso de inventario. En un entorno de prueba autorizado, registrar disponibilidad por el flujo legítimo de Inventario y repetir aceptación y facturación con otro actor autorizado; comparar responsable en cotización, VENTAS y REP-002. No insertar existencias ni cambiar la cotización manualmente para eludir el control. La persistencia real de la atribución durante estas transiciones sigue pendiente de esta prueba integral.
+
+
+## REP-003 — Ventas por cliente (2026-12-06)
+
+### Fuente oficial y cumplimiento
+
+Fuente: G1_SC603_K_Requerimientos (5).xlsx, hoja Reportes, filas 15–19 (REP-003). Actores: Administrador y Contador. El menú ya contenía una tarjeta deshabilitada, pero no se encontró una implementación operativa de este reporte que pudiera habilitarse directamente. Se reutilizan el servicio HTTP de reportes, su tratamiento de errores, reportes.css, las tarjetas _IndicadorReporte, formatos monetarios, ExcelHelper y DocumentoReportePdf.
+
+| Escenario oficial | Implementación | Validación disponible |
+|---|---|---|
+| 1. Agrupación por cliente, cantidad de compras y monto acumulado | ObtenerVentasPorCliente agrupa facturas vigentes por id_cliente y moneda; tarjetas globales y por moneda | API/Flujo con DA simulado, contratos SQL y compilación SSDT; integración SQL pendiente |
+| 2. Consulta de cliente específico | Catálogo empresarial, IdCliente validado y filtro SQL | Solicitudes HTTP API y Razor reales con dependencias simuladas |
+| 3. Cliente sin compras | Catálogo independiente de las facturas; colección vacía y mensaje informativo; sin exportación vacía | Pruebas API y Razor |
+| 4. Clasificación por monto descendente | Orden estable dentro de cada moneda; también nombre y número de operaciones; paginación | Pruebas API/contratos y exportación completa |
+| 5. Cliente inactivo con historial | Se incluyen inactivos por defecto y se muestra su vigencia actual; exclusión opcional | Pruebas API, catálogo y Razor |
+
+### Reglas y decisiones
+
+- Una compra del cliente equivale a una factura Emitida o Pagada. Se usa FACTURA.fecha_emision, incluyendo ambos extremos del rango por día. Se excluyen Borrador y anuladas, sin volver a sumar cotizaciones, órdenes, detalles ni cobros. No se descuentan notas de crédito: se conserva el criterio bruto de REP-001/REP-002.
+- Cliente: VENTAS.id_cliente, unido por empresa a CLIENTE y FACTURA. El actor que factura y el vendedor no determinan al cliente. Se agrupa por identidad, no sólo por nombre.
+- Se usan subtotal, descuento, impuesto y total de la factura. Importes DECIMAL, sin recalcular con precios/impuestos actuales. Las monedas se separan, sin conversión ni suma general entre ellas. Moneda vacía se identifica como SIN DOCUMENTAR y sus importes consolidados quedan NULL, sin inventar una moneda.
+- Nombre y vigencia de cliente son datos actuales del catálogo y se informa expresamente en Web y exportaciones; el modelo existente no guarda una instantánea de esos datos en FACTURA. No se agregaron columnas ni se modificaron registros históricos o procesos comerciales.
+- El catálogo incluye clientes sin ventas; su vigencia se obtiene mediante ESTADO.nombre_estado = Activo, sin IDs fijos. El parámetro de cliente se valida contra el catálogo empresarial en SQL, incluso en exportación. Cliente de otra empresa produce validación, nunca resultados ajenos.
+- Acceso exclusivo Administrador/Contador en página, controlador, catálogo y exportaciones. Empresa obtenida del usuario activo; se conserva la revalidación central de identidad existente y no se agregan nuevos permisos.
+- SQL toma una sola base temporal de facturas por solicitud; conteos, grupos y resúmenes proceden de ella. Exportar no usa el límite de página, conserva filtros y orden. No se requiere cambiar tablas, triggers, catálogos ni procesos de Ventas.
+
+### Ajustes menores compartidos
+
+FormatoReporteExcel centraliza la creación de hojas y la presentación de Filtros: ajuste de texto, alineación superior y altura calculada después de establecer los anchos. Se aplica a REP-001, REP-002 y REP-003; no cambia datos ni cálculos. CantidadReporte centraliza la concordancia (1 responsable / 2 responsables, 1 operación / 2 operaciones, etc.). REP-002 usa esa concordancia en tarjetas y PDF. DocumentoReportePdf recibe un encabezado de resultados opcional: REP-002 muestra Resultados por responsable y moneda; REP-001 mantiene su encabezado anterior y REP-003 utiliza Resultados por cliente y moneda.
+
+### Archivos nuevos
+
+- Compartido/Reportes/VentasCliente.cs y CantidadReporte.cs (referencias enlazadas en ambas Abstracciones).
+- ASEISA.API/Abstracciones/Interfaces/DA/IVentasClienteDA.cs e Interfaces/Flujo/IVentasClienteFlujo.cs.
+- ASEISA.API/DA/VentasClienteDA.cs; Flujo/VentasClienteFlujo.cs; API/Controllers/VentasClienteController.cs; Servicio/ExportadorVentasCliente.cs.
+- ASEISA.API/BD/dbo/Stored Procedures/ObtenerVentasPorCliente.sql.
+- ASEISA.Web/Web/Servicios/ReportesApiService.VentasCliente.cs; Pages/Reportes/VentasCliente.cshtml y .cshtml.cs.
+- scripts/Reportes-ActualizarREP003.sql; tests/ReportesVentas/API/PruebasVentasCliente.cs; tests/ReportesVentas/rep003-contratos.cjs.
+
+### Archivos existentes modificados
+
+- ASEISA.API/API/Program.cs: registro DA/Flujo.
+- ASEISA.API/Abstracciones/Abstracciones.csproj y ASEISA.Web/Abstracciones/Abstracciones.csproj: contratos compartidos.
+- ASEISA.API/BD/BD.sqlproj: inclusión del nuevo procedimiento.
+- Compartido/Errores/ErroresSql.cs: traducción controlada de 51701/51702 del nuevo procedimiento.
+- ASEISA.API/Servicio/ExportadorAnalisisVentas.cs, ExportadorVentasVendedor.cs y DocumentoReportePdf.cs: utilidades compartidas y ajustes visuales pedidos.
+- ASEISA.Web/Web/Pages/Reportes/Index.cshtml: habilita exclusivamente REP-003 y restringe su tarjeta a los roles autorizados; REP-004/REP-005 permanecen fuera del alcance.
+- ASEISA.Web/Web/Pages/Reportes/VentasVendedor.cshtml: concordancia en tarjetas.
+- tests/ReportesVentas/API/Program.cs; tests/ReportesVentas/Web/Program.cs; tests/Ejecutar-Regresiones.ps1: ejecución de los casos nuevos junto a las regresiones anteriores.
+- MODULO-REPORTES.md: esta documentación.
+
+### Compilación y comprobaciones
+
+- API y Web Release: compilación correcta, cero errores. En la recompilación inicial se registraron 89 y 48 advertencias respectivamente, en archivos existentes de otros componentes (nulabilidad, usings y paquetes). No se ocultan ni se corrigen fuera del alcance.
+- SSDT/MSBuild de Visual Studio, plataforma temporal Sql160: compilación correcta, sin errores ni advertencias. El proyecto permanente conserva su plataforma original. DACPAC temporal: %TEMP%/ASEISA-REP003-Sql160/BD.dacpac; model.xml confirma Sql160 e inclusión de ObtenerVentasPorCliente. No se publicó.
+- ScriptDom Sql160 valida sintaxis del procedimiento y del actualizador (cero errores). El test de contratos comprueba que el script contiene exactamente la definición canónica, sin DML sobre tablas de negocio ni cambios estructurales.
+- Suites finales: ver %TEMP%/ASEISA-REP003-Cierre/resultados.json y logs por suite. Las pruebas de reportes alojan controladores/Flujo y Razor reales con dependencias remotas/DA simuladas: no constituyen una prueba integral contra SQL. Los contratos SQL son comprobaciones estáticas complementarias, no ejecución de consultas ni sustituto de la integración.
+- Artefactos reales sintéticos: %TEMP%/ASEISA-REP003/VentasCliente.xlsx y VentasCliente.pdf; REP001-Filtros.xlsx; REP002-Filtros.xlsx; REP002-Singular.pdf; VentasCliente-extenso.pdf. No contienen datos extraídos de ASEISA_BD. Se inspeccionó visualmente el PDF estándar, singular de REP-002 y el caso de nombres extensos (8 páginas). Excel abrió las tres muestras en sólo lectura y exportó sus hojas Filtros a PDF sin guardar modificaciones, comprobando que las reglas se leen completas. No se enviaron correos ni se ejecutaron operaciones comerciales.
+
+### Sincronización manual (no ejecutada por Codex)
+
+1. Revise y respalde el destino habitual conforme a su procedimiento. Único objeto SQL nuevo: dbo.ObtenerVentasPorCliente. No hay cambios de columnas, índices, restricciones ni PostDeploy por REP-003.
+2. Elija un método: Schema Compare desde ASEISA.API/BD, revisando y seleccionando únicamente el nuevo procedimiento; o scripts/Reportes-ActualizarREP003.sql desde una sesión seleccionada en JACP-DESKTOP130 / ASEISA_BD, ID 5. El script no cambia de base por USE, comprueba instancia/nombre/ID y rechaza transacciones externas. Mantiene @aprobar=0 hasta que usted revise el destino y el respaldo; cambie ese valor a 1 sólo al autorizar su ejecución personal. CREATE OR ALTER dentro de transacción permite repetir la instalación sin duplicar objetos ni tocar datos.
+3. No publique todo el DACPAC por este reporte sin revisar diferencias ajenas. No necesita ejecutar el actualizador de REP-002 otra vez.
+4. Compile/reinicie API y Web con las fuentes actuales. Ingrese como Administrador o Contador y abra Reportes → Ventas por Cliente (/Reportes/VentasCliente).
+5. Seleccione un período con facturas Emitidas/Pagadas. Compare conteos y sumas por moneda con REP-001 usando idénticas fechas y las etapas facturadas; con REP-002 incluya todos los responsables, también inactivos y sin atribución. El total de clientes no se suma entre monedas, pues un cliente puede estar en varias.
+6. Pruebe un cliente con varias facturas, uno sin compras, uno inactivo con historial y dos clientes distintos con nombres iguales si dispone de una fixture aislada. Pruebe fechas inválidas, búsquedas, orden ascendente/descendente, paginación y Restablecer. No complete históricos ni cree operaciones en la base habitual sólo para estas pruebas.
+7. Exporte Excel y PDF desde una página intermedia; coteje todos los grupos, resúmenes y filtros. Compruebe CRC/USD por separado, texto completo en Filtros, singular/plural y encabezado de REP-002. Compruebe Web en escritorio y móvil.
+8. Con identidades y datos de prueba de una copia aislada, intente acceso con roles no autorizados y un IdCliente de otra empresa en API/exportaciones. Deben rechazarse sin revelar datos. Verifique también indisponibilidad de API y moneda histórica no documentada.
+
+Pendiente: ejecutar el procedimiento real y probar el recorrido Web → API → Dapper → SQL después de su sincronización autorizada, además del comportamiento/rendimiento con el volumen real. No se modificó ASEISA_BD, no se publicaron objetos, no se hicieron commits ni push y no se desarrolló REP-004/REP-005.
+
+
+### Resultados finales de las suites (versión de cierre)
+
+| Suite | Aprobadas | Fallidas |
+|---|---:|---:|
+| ASEISA (regresiones aisladas) | 523 | 0 |
+| Seguridad | 121 | 0 |
+| Dapper / Bancos | 7 | 0 |
+| Filtros Cuentas por Pagar | 16 | 0 |
+| API Reportes REP-001/002/003 | 211 | 0 |
+| Razor Reportes REP-001/002/003 | 60 | 0 |
+| JavaScript Contabilidad / Compras / Mensajes / Registro / Moneda | 70 | 0 |
+| Contratos SQL REP-001 / REP-002 / REP-003 | 17 / 39 / 22 | 0 |
+| **Total** | **1086** | **0** |
+
+No hubo pruebas bloqueadas por Windows en este cierre. Las integraciones contra SQL no se ejecutaron, conforme a la restricción de no publicar ni modificar la base. No equivalen a pruebas omitidas de una suite ejecutada: requieren una siguiente validación integral autorizada. Hash SHA256 del DACPAC temporal Sql160: 4B85AD6E929F43C4CA10934F963E6B84DBA0F92349A4A8DD62F315ADD1460D4F.
