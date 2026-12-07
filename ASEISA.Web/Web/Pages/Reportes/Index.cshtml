@@ -33,7 +33,7 @@
             {
                 (Icono: "bi-wallet2", Nombre: "Cuentas por Pagar", Ruta: "/Reportes/ReporteCuentasPorPagar", Disponible: true),
                 (Icono: "bi-receipt", Nombre: "Cuentas por Cobrar", Ruta: "/Reportes/ReporteCuentasPorCobrar", Disponible: false),
-                (Icono: "bi-bar-chart", Nombre: "Análisis de Ventas", Ruta: "/Reportes/AnalisisVentas", Disponible: false),
+                (Icono: "bi-bar-chart", Nombre: "Análisis de Ventas", Ruta: "/Reportes/AnalisisVentas", Disponible: true),
                 (Icono: "bi-person-badge", Nombre: "Ventas por Vendedor", Ruta: "/Reportes/VentasVendedor", Disponible: false),
                 (Icono: "bi-people", Nombre: "Ventas por Cliente", Ruta: "/Reportes/VentasCliente", Disponible: false)
             }
@@ -77,7 +77,7 @@
         </div>
         <div class="reporte-meta">
             <span class="badge bg-light text-dark border px-3 py-2 rounded-pill shadow-sm">
-                <i class="bi bi-check-circle-fill text-success me-1"></i> 5 Reportes disponibles
+                <i class="bi bi-check-circle-fill text-success me-1"></i> Reportes disponibles
             </span>
         </div>
     </div>
@@ -93,6 +93,7 @@
             <div class="row g-4">
                 @foreach (var rep in categoria.Reportes)
                 {
+                    if(rep.Ruta == "/Reportes/AnalisisVentas" && !User.IsInRole("Administrador") && !User.IsInRole("Contador")){ continue; }
                     <div class="col-md-6 col-lg-4">
                         @if (rep.Disponible)
                         {

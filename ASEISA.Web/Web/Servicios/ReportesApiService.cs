@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace Web.Servicios;
 
-public class ReportesApiService(HttpClient cliente, IConfiguration configuracion)
+public partial class ReportesApiService(HttpClient cliente, IConfiguration configuracion)
 {
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {

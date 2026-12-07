@@ -1,0 +1,7 @@
+@model Web.Modelos.IndicadorReporteVista
+<article class="rep-indicador">
+ <div class="rep-indicador-cabecera"><h2>@Model.Titulo</h2><span class="rep-icono" aria-hidden="true"><i class="bi @Model.Icono"></i></span></div>
+ <strong class="rep-indicador-valor">@Model.Valor</strong>
+ <span class="rep-indicador-detalle">@Model.Detalle</span>
+ @if(!string.IsNullOrEmpty(Model.Pie)){<small>@Model.Pie</small>}
+</article>
