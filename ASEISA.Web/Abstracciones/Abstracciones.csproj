@@ -11,4 +11,4 @@
     <Compile Include="../../Compartido/Plataforma/Superadministradores.cs" Link="Plataforma/Superadministradores.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../Compartido/Errores/MensajesErrores.cs" Link="Errores/MensajesErrores.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../Compartido/Contabilidad/ContratosContabilidad.cs" Link="Contabilidad/ContratosContabilidad.cs" /></ItemGroup>
-<ItemGroup><Compile Include="../../Compartido/Ventas/ImportesCotizacion.cs" Link="Ventas/ImportesCotizacion.cs"/></ItemGroup></Project>
+<ItemGroup><Compile Include="../../Compartido/Ventas/ImportesCotizacion.cs" Link="Ventas/ImportesCotizacion.cs"/></ItemGroup><ItemGroup><Compile Include="../../Compartido/Reportes/AnalisisVentas.cs" Link="Reportes/AnalisisVentas.cs" /></ItemGroup></Project>
