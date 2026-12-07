@@ -1,0 +1,36 @@
+@page
+@model Web.Pages.Reportes.VentasClienteModel
+@using Abstracciones.Modelos
+@using Web.Modelos
+@{ViewData["Title"]="Ventas por cliente";}
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+<div class="container mt-4 mb-5 reporte-container reporte-operativo">
+ <div class="reporte-header"><div><a asp-page="/Reportes/Index" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Centro de Reportes</a><h1 class="reporte-title">Ventas por cliente</h1><p class="reporte-subtitle">Compras facturadas de los clientes de su empresa, agrupadas por cliente y moneda.</p></div><div class="reporte-meta">@Model.Datos.Empresa<br />@Model.Filtro.Desde.ToString("dd/MM/yyyy") al @Model.Filtro.Hasta.ToString("dd/MM/yyyy")</div></div>
+ <div asp-validation-summary="All" class="rep-validacion" role="alert"></div>
+ <section class="rep-filtros" aria-label="Filtros del reporte"><form method="get" class="row g-3 align-items-end">
+  <div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Desde</label><input type="date" id="Desde" name="Desde" value="@Model.Filtro.Desde.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+  <div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Hasta</label><input type="date" id="Hasta" name="Hasta" value="@Model.Filtro.Hasta.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+  <div class="col-lg-6"><label for="IdCliente" class="form-label">Cliente</label><select id="IdCliente" name="IdCliente" class="form-select"><option value="">Todos los clientes</option>
+   @if(Model.Filtro.IdCliente.HasValue&&!Model.Clientes.Any(x=>x.IdCliente==Model.Filtro.IdCliente)){<option value="@Model.Filtro.IdCliente" selected>Cliente seleccionado</option>}
+   @foreach(var persona in Model.Clientes){<option value="@persona.IdCliente" selected="@(Model.Filtro.IdCliente==persona.IdCliente)">@persona.Nombre @(!persona.Activo?"(Inactivo)":"")</option>}
+  </select></div>
+  <div class="col-lg-5"><label for="Busqueda" class="form-label">Buscar cliente</label><input id="Busqueda" name="Busqueda" value="@Model.Filtro.Busqueda" maxlength="150" class="form-control" /></div>
+  <div class="col-lg-7 d-flex gap-3 flex-wrap"><label class="form-check"><input name="IncluirInactivos" value="true" type="checkbox" checked="@Model.Filtro.IncluirInactivos" class="form-check-input" />Incluir clientes inactivos</label><input name="IncluirInactivos" value="false" type="hidden" /></div>
+  <div class="col-sm-6 col-lg-3"><label for="Orden" class="form-label">Ordenar dentro de cada moneda</label><select id="Orden" name="Orden" class="form-select">@foreach(var campo in new[]{("monto","Monto vendido"),("operaciones","Cantidad de operaciones"),("nombre","Nombre del cliente")}){<option value="@campo.Item1" selected="@(Model.Filtro.Orden==campo.Item1)">@campo.Item2</option>}</select></div>
+  <div class="col-sm-6 col-lg-3"><label for="Descendente" class="form-label">Dirección</label><select id="Descendente" name="Descendente" class="form-select"><option value="true" selected="@Model.Filtro.Descendente">Descendente</option><option value="false" selected="@(!Model.Filtro.Descendente)">Ascendente</option></select></div>
+  <div class="col-sm-6 col-lg-2"><label for="TamanoPagina" class="form-label">Filas por página</label><select id="TamanoPagina" name="TamanoPagina" class="form-select">@foreach(var n in new[]{20,50,100}){<option value="@n" selected="@(Model.Filtro.TamanoPagina==n)">@n</option>}</select></div>
+  <div class="col-sm-6 col-lg-4 rep-filtros-acciones"><button class="btn btn-danger" type="submit"><i class="bi bi-search"></i>Consultar</button><a asp-page="./VentasCliente" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i>Restablecer</a></div>
+ </form></section>
+ <aside class="rep-nota"><i class="bi bi-info-circle"></i><p>@PresentacionReportes.ReglasVentas El cliente corresponde a la venta vinculada a cada factura. Su nombre y vigencia son los actuales del catálogo, no datos históricos del documento. Los rankings se ordenan dentro de cada moneda. Los clientes inactivos se incluyen de forma predeterminada.</p></aside>
+ @if(Model.Datos.TotalGrupos==0&&ViewData.ModelState.IsValid){<div class="alert alert-info" role="status">No hay operaciones vinculadas con el cliente y los filtros seleccionados.</div>}
+ @if(Model.Datos.TotalGrupos>0){
+ <section class="rep-indicadores" aria-label="Resumen del reporte"><partial name="_IndicadorReporte" model='new IndicadorReporteVista("Clientes con compras",Model.Datos.TotalClientes.ToString("N0"),"bi-people",CantidadReporte.Mostrar(Model.Datos.TotalOperaciones,"compra","compras"))' />
+ @foreach(var total in Model.Datos.Resumen){<partial name="_IndicadorReporte" model='new IndicadorReporteVista("Monto total vendido · "+total.Moneda,PresentacionReportes.Importe(total.TotalVendido,total.Moneda),"bi-cash-stack",CantidadReporte.Mostrar(total.Operaciones,"compra","compras")+" · "+CantidadReporte.Mostrar(total.Clientes,"cliente","clientes"),"IVA: "+PresentacionReportes.Importe(total.Impuesto,total.Moneda))' />}
+ </section>
+ <div class="rep-tabla-barra"><div><h2>Resultados por cliente y moneda</h2><span>@Model.Datos.TotalGrupos grupos</span></div><div class="rep-exportaciones"><a href="@Model.UrlExportar("Excel")" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel"></i>Excel</a><a href="@Model.UrlExportar("Pdf")" class="btn btn-outline-danger"><i class="bi bi-file-earmark-pdf"></i>PDF</a></div></div><p class="rep-exportacion-ayuda">Se exportan todos los resultados filtrados en el orden seleccionado. Cada operación corresponde a una factura Emitida o Pagada.</p>
+ <div class="rep-tabla-contenedor"><div class="table-responsive"><table class="table rep-tabla align-middle mb-0"><thead><tr><th>Cliente</th><th>Vigencia</th><th>Moneda</th><th class="text-end">Operaciones</th><th class="text-end">Subtotal</th><th class="text-end">Descuento</th><th class="text-end">Impuesto</th><th class="text-end">Total vendido</th></tr></thead><tbody>
+ @foreach(var grupo in Model.Datos.Grupos){<tr><td><strong>@grupo.Cliente</strong></td><td><span class="rep-estado @(grupo.Activo?"rep-estado-exito":"rep-estado-neutro")">@grupo.Estado</span></td><td>@grupo.Moneda</td><td class="rep-importe">@grupo.Operaciones</td><td class="rep-importe">@PresentacionReportes.Importe(grupo.Subtotal,grupo.Moneda)</td><td class="rep-importe">@PresentacionReportes.Importe(grupo.Descuento,grupo.Moneda)</td><td class="rep-importe">@PresentacionReportes.Importe(grupo.Impuesto,grupo.Moneda)</td><td class="rep-importe rep-total">@PresentacionReportes.Importe(grupo.TotalVendido,grupo.Moneda)</td></tr>}
+ </tbody></table></div></div>
+ <nav class="rep-paginacion" aria-label="Páginas del reporte"><span>@Model.Datos.TotalGrupos grupos · Página @Model.Filtro.Pagina de @Model.Paginas</span><div class="d-flex gap-2">@if(Model.Filtro.Pagina>1){<a href="@Model.UrlPagina(Model.Filtro.Pagina-1)" class="btn btn-outline-secondary">Anterior</a>}@if(Model.Filtro.Pagina<Model.Paginas){<a href="@Model.UrlPagina(Model.Filtro.Pagina+1)" class="btn btn-outline-secondary">Siguiente</a>}</div></nav>
+ }
+</div>

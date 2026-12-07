@@ -15,7 +15,7 @@ public static class DocumentoReportePdf
    ??throw new InvalidOperationException("No se encontró el recurso gráfico del reporte.");
   using var copia=new MemoryStream();entrada.CopyTo(copia);return copia.ToArray();
  });
- public static byte[] Generar(string titulo,string empresa,IReadOnlyDictionary<string,string> filtros,IEnumerable<IndicadorReportePdf> indicadores,ColumnaReportePdf[] columnas,IEnumerable<string[]> filas)
+ public static byte[] Generar(string titulo,string empresa,IReadOnlyDictionary<string,string> filtros,IEnumerable<IndicadorReportePdf> indicadores,ColumnaReportePdf[] columnas,IEnumerable<string[]> filas,string tituloResultados="Detalle de operaciones")
  {
   return Document.Create(documento=>documento.Page(pagina=>{
    pagina.Size(PageSizes.A4.Landscape());pagina.Margin(24);pagina.DefaultTextStyle(x=>x.FontSize(8).FontColor(Oscuro));
@@ -52,7 +52,7 @@ public static class DocumentoReportePdf
     if(filtros.TryGetValue("Reglas",out var reglas))col.Item().BorderLeft(3).BorderColor(Rojo).Background("#F1F5F9").Padding(9).Column(c=>{
      c.Item().Text("CRITERIOS DEL REPORTE").FontSize(7).FontColor(Gris).SemiBold();c.Item().PaddingTop(3).Text(reglas).FontSize(8);
     });
-    col.Item().PaddingTop(2).Text("Detalle de operaciones").FontSize(11).Bold();
+    col.Item().PaddingTop(2).Text(tituloResultados).FontSize(11).Bold();
     col.Item().Table(tabla=>{
      tabla.ColumnsDefinition(c=>{foreach(var columna in columnas)c.RelativeColumn(columna.Ancho);});
      tabla.Header(h=>{foreach(var columna in columnas){
