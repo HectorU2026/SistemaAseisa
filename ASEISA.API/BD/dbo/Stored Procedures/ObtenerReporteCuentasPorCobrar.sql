@@ -1,4 +1,7 @@
 ﻿
+/* ============================================================================
+   4. PROCEDIMIENTO DEL REPORTE DE CUENTAS POR COBRAR (VISTA, EXCEL Y PDF)
+   ============================================================================ */
 CREATE   PROCEDURE [dbo].[ObtenerReporteCuentasPorCobrar]
     @id_empresa         INT,
     @id_cliente         INT = NULL,
@@ -7,6 +10,9 @@ CREATE   PROCEDURE [dbo].[ObtenerReporteCuentasPorCobrar]
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    -- Sincronizar facturas a crédito emitidas antes de generar el reporte
+    EXEC dbo.SincronizarCuentasPorCobrar @id_empresa = @id_empresa;
 
     SET @fecha_corte = ISNULL(@fecha_corte, CAST(GETDATE() AS DATE));
 
