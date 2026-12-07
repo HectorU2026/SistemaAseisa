@@ -14,6 +14,8 @@ BEGIN
         c.id_cotizacion         AS IdCotizacion,
         c.id_empresa            AS IdEmpresa,
         c.id_cliente            AS IdCliente,
+        c.id_vendedor_responsable AS IdVendedorResponsable,
+        (SELECT CONCAT(u.nombre,' ',u.primer_apellido,' ',u.segundo_apellido) FROM dbo.USUARIO u WHERE u.id_usuario=c.id_vendedor_responsable AND u.id_empresa=c.id_empresa) AS NombreVendedorResponsable,
         c.numero_cotizacion     AS NumeroCotizacion,
         c.fecha_emision         AS FechaEmision,
         c.fecha_vencimiento     AS FechaVencimiento,

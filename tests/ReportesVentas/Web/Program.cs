@@ -63,16 +63,44 @@ foreach(var formato in new[]{"Excel","Pdf"}){
  Check(respuesta.IsSuccessStatusCode&&respuesta.Content.Headers.ContentDisposition?.FileNameStar?.Contains("EmpresaPrueba")==true,"descarga "+formato+" desde Razor");
  Check(transporte.Ultima!.Query.Contains("Estados=F%3A10"),"exportación "+formato+" mantiene estados");
 }
+// REP-002: página real, transporte simulado, sin SQL ni datos de aplicaciones.
+const string vendedorRuta="/Reportes/VentasVendedor";
+using(var respuesta=await cliente.GetAsync(vendedorRuta+"?Desde=2026-01-01&Hasta=2026-12-31&IdVendedor=6&IncluirInactivos=true&Busqueda=Persona&Orden=operaciones&Descendente=false&Pagina=2")){
+ var html=await respuesta.Content.ReadAsStringAsync();Check(respuesta.IsSuccessStatusCode,"REP002 página real disponible");
+ Check(transporte.Ultima!.Query.Contains("IdVendedor=6")&&transporte.Ultima.Query.Contains("IncluirInactivos=True")&&transporte.Ultima.Query.Contains("Orden=operaciones"),"REP002 conserva vendedor, inactivos y orden");
+ Check(html.Contains("Vendedor ficticio")&&html.Contains("USD")&&html.Contains("CRC"),"REP002 muestra grupos y monedas");
+ Check(html.Contains("Página 2 de 2")&&html.Contains("handler=Exportar")&&html.Contains("IdVendedor=6"),"REP002 paginación y exportaciones conservan filtros");
+}
+int consultasVendedor=transporte.ConsultasVendedor;
+using(var respuesta=await cliente.GetAsync(vendedorRuta+"?Desde=2026-12-31&Hasta=2026-01-01&Busqueda=Conservar")){
+ var html=await respuesta.Content.ReadAsStringAsync();Check(System.Text.RegularExpressions.Regex.Matches(html,"fecha inicial no puede superar").Count==1,"REP002 rango inválido muestra un mensaje");
+ Check(html.Contains("Conservar")&&transporte.ConsultasVendedor==consultasVendedor,"REP002 validación conserva filtros sin consultar operaciones");
+}
+transporte.VacioVendedor=true;Check((await cliente.GetStringAsync(vendedorRuta)).Contains("No existen ventas asociadas a los filtros seleccionados"),"REP002 vendedor sin ventas muestra aviso");transporte.VacioVendedor=false;
+foreach(var formato in new[]{"Excel","Pdf"}){using var respuesta=await cliente.GetAsync(vendedorRuta+"?IdVendedor=6&IncluirInactivos=true&handler=Exportar&formato="+formato);Check(respuesta.IsSuccessStatusCode&&transporte.Ultima!.Query.Contains("IdVendedor=6"),"REP002 exporta "+formato+" conservando filtros");}
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Vendedor");Check((await cliente.GetAsync(vendedorRuta)).StatusCode==HttpStatusCode.Forbidden,"REP002 Vendedor no accede por URL directa");
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");Check((await cliente.GetAsync(vendedorRuta)).IsSuccessStatusCode,"REP002 Contador autorizado en Razor");
 transporte.Error=HttpStatusCode.Forbidden;Check((await cliente.GetAsync(ruta)).StatusCode==HttpStatusCode.Forbidden,"API revoca permiso: Web no presenta datos");
 transporte.Error=HttpStatusCode.ServiceUnavailable;Check((await cliente.GetAsync(ruta)).StatusCode==HttpStatusCode.ServiceUnavailable,"API indisponible no se presenta como reporte vacío");
 await app.StopAsync();Console.WriteLine("TOTAL="+total);
 
 public sealed class ApiSimulada:HttpMessageHandler
 {
- public Uri? Ultima;public int Consultas;public bool Vacio;public HttpStatusCode? Error;
+ public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
   if(request.Headers.Authorization?.Parameter!="token-ficticio")throw new Exception("token no enviado");
   if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value));
+  if(request.RequestUri!.AbsolutePath.StartsWith("/api/Reportes/VentasVendedor")){
+   var personas=new List<ResponsableVentaItem>{new(){IdUsuario=6,Nombre="Vendedor ficticio",Activo=true},new(){IdUsuario=7,Nombre="Responsable inactivo",Activo=false}};
+   if(request.RequestUri.AbsolutePath.EndsWith("Catalogos"))return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(personas)});
+   Ultima=request.RequestUri;
+   if(request.RequestUri.AbsolutePath.EndsWith("Excel")||request.RequestUri.AbsolutePath.EndsWith("Pdf")){
+    var archivo=new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent([1,2,3])};archivo.Content.Headers.ContentDisposition=new("attachment"){FileNameStar="VentasVendedor_EmpresaPrueba_20260101.pdf"};return Task.FromResult(archivo);
+   }
+   ConsultasVendedor++;var reporte=new VentasVendedorResponse{Empresa="Empresa Prueba",Vendedores=personas};
+   if(!VacioVendedor){reporte.TotalGrupos=25;reporte.TotalVendedores=1;reporte.TotalOperaciones=3;reporte.SinVendedor=1;reporte.Grupos=[new(){IdVendedor=6,Vendedor="Vendedor ficticio",Activo=true,Moneda="CRC",Operaciones=2,Subtotal=30000,Descuento=0,Impuesto=3900,TotalVendido=33900},new(){Vendedor="Sin vendedor identificado",Moneda="USD",Operaciones=1,Subtotal=100,Descuento=0,Impuesto=0,TotalVendido=100}];reporte.Resumen=[new(){Moneda="CRC",Operaciones=2,Vendedores=1,TotalVendido=33900,Impuesto=3900},new(){Moneda="USD",Operaciones=1,TotalVendido=100,Impuesto=0}];}
+   return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(reporte)});
+  }
   var estados=new List<EstadoReporteVentas>{new(){Clave="C:8",Catalogo="Cotización",Nombre="Orden de Venta"},new(){Clave="F:10",Catalogo="Factura",Nombre="Emitida"},new(){Clave="C:11",Catalogo="Cotización",Nombre="Cotización"},new(){Clave="C:12",Catalogo="Cotización",Nombre="Cotización Enviada"},new(){Clave="C:13",Catalogo="Cotización",Nombre="Facturado"},new(){Clave="C:14",Catalogo="Cotización",Nombre="Cancelada"},new(){Clave="C:15",Catalogo="Cotización",Nombre="Rechazada"},new(){Clave="F:16",Catalogo="Factura",Nombre="Pagada"}};
   if(request.RequestUri!.AbsolutePath.EndsWith("Catalogos"))return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(estados)});
   Ultima=request.RequestUri;

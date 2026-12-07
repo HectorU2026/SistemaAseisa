@@ -2,6 +2,9 @@
 {
     public class CotizacionRequest
     {
+        [System.ComponentModel.DataAnnotations.Range(1,int.MaxValue,ErrorMessage="Seleccione un responsable comercial válido.")]
+        public int? IdVendedorResponsable {get;set;}
+        public bool CambiarVendedor {get;set;}
         public int IdCotizacion { get; set; }
         public int IdEmpresa { get; set; }
         public int IdCliente { get; set; }
@@ -51,6 +54,8 @@
 
     public class CotizacionResponseDetallada
     {
+        public int? IdVendedorResponsable {get;set;}
+        public string? NombreVendedorResponsable {get;set;}
         public int IdCotizacion { get; set; }
         public int IdEmpresa { get; set; }
         public int IdCliente { get; set; }

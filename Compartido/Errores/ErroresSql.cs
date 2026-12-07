@@ -7,6 +7,13 @@ public static class ErroresSql
         var nombre=(procedimiento??"").Split('.').Last().Trim('[',']').ToUpperInvariant();
         var clave=(nombre,numero);
         return clave switch {
+            ("OBTENERVENTASPORVENDEDOR",51701) => MensajesErrores.Codigo("ACCESO_DENEGADO",403),
+            ("OBTENERVENTASPORVENDEDOR",51702) => MensajesErrores.Codigo("DATOS_INVALIDOS",400),
+            ("VALIDARRESPONSABLEVENTA",51701) => MensajesErrores.Codigo("ACCESO_DENEGADO",403),
+            ("VALIDARRESPONSABLEVENTA",51702) => MensajesErrores.Codigo("DATOS_INVALIDOS",400),
+            ("EDITARCOTIZACION",51703) => MensajesErrores.Codigo("ESTADO_INCOMPATIBLE",409),
+            ("PROTEGERRESPONSABLEVENTA",51703) => MensajesErrores.Codigo("ESTADO_INCOMPATIBLE",409),
+            ("PROTEGERRESPONSABLECOTIZACION",51703) => MensajesErrores.Codigo("ESTADO_INCOMPATIBLE",409),
             ("VALIDARACTORCOMPRA",51201) => MensajesErrores.Codigo("ACCESO_DENEGADO",403),
             ("EDITARCUENTACONTABLE",51503) => MensajesErrores.Codigo("CONTABILIDAD_51503",409),
             ("EDITARDISTRIBUCIONANALITICA",51503) => MensajesErrores.Codigo("CONTABILIDAD_51503",409),

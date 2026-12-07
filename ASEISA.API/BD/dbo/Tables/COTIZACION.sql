@@ -12,6 +12,8 @@
     [descuento]            DECIMAL (18, 2) NOT NULL,
     [total]                DECIMAL (18, 2) NOT NULL,
     [id_estado_cotizacion] INT             NOT NULL,
+    [id_vendedor_responsable] INT NULL,
+    CONSTRAINT [FK_COTIZACION_RESPONSABLE_EMPRESA] FOREIGN KEY ([id_vendedor_responsable],[id_empresa]) REFERENCES [dbo].[USUARIO]([id_usuario],[id_empresa]),
     CONSTRAINT [PK_COTIZACION] PRIMARY KEY CLUSTERED ([id_cotizacion] ASC),
     CONSTRAINT [FK_COTIZACION_CLIENTE] FOREIGN KEY ([id_cliente]) REFERENCES [dbo].[CLIENTE] ([id_cliente]),
     CONSTRAINT [FK_COTIZACION_EMPRESA] FOREIGN KEY ([id_empresa]) REFERENCES [dbo].[EMPRESA] ([id_empresa]),

@@ -39,6 +39,7 @@
             </div>
 
             <div class="row g-3">
+                <partial name="_ResponsableVenta" model='new Web.Modelos.ResponsableVentaVista(Model.Responsables,Model.Cotizacion.IdVendedorResponsable,Model.NombreResponsableActual,User.IsInRole("Administrador"),false)' />
                 <div class="col-md-5">
                     <label asp-for="Cotizacion.IdCliente" class="panel-label">Cliente <span class="text-danger">*</span></label>
                     <select asp-for="Cotizacion.IdCliente" class="form-select input-panel w-100" required>
