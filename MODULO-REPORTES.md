@@ -1,6 +1,6 @@
 # Reportes — REP-001: Análisis de ventas
 
-Estado actual: revisión visual y de experiencia completada; consulte «Revisión visual y de experiencia de REP-001» al final.
+Estado actual: REP-001 conservado y REP-002 implementado localmente. REP-002 requiere sincronización estructural y prueba integral de una venta nueva; consulte su sección al final.
 
 ## Alcance
 
@@ -207,3 +207,238 @@ Se conservó el trabajo local de la implementación anterior. No se modificaron 
 7. Verificar selección múltiple, restablecimiento y tabla en escritorio/móvil, y conservar rechazo a los roles no autorizados.
 
 No se consultó ni modificó ASEISA_BD, ni se publicaron objetos SQL. Las pruebas actuales son aisladas; la verificación contra el procedimiento instalado tras sincronizar Referencia queda pendiente. No se abrió Excel de escritorio: se validó el archivo real con ClosedXML, incluidos tipos, valores y formatos. No se realizaron commits ni push, ni se implementaron REP-002 a REP-005.
+
+
+## REP-002 — Antecedente del análisis previo
+
+Antecedente histórico: este diagnóstico motivó la autorización posterior de los cambios estructurales. La implementación vigente se describe en «REP-002 — Implementación autorizada» al final; sus decisiones sustituyen la propuesta inicial, especialmente respecto de la edición del responsable.
+
+### Escenarios oficiales
+
+Fuente: G1_SC603_K_Requerimientos (5).xlsx, pestaña Reportes, filas 9 a 13.
+
+| Escenario | Resultado requerido | Preparación / dependencia |
+|---|---|---|
+| 1. Consulta consolidada | Agrupar por vendedor, cantidad de operaciones y monto vendido del período | Requiere atribución comercial persistida; no puede deducirse de quien factura. |
+| 2. Vendedor específico | Sólo ventas del vendedor activo seleccionado | Catálogo de vendedores de la empresa y filtro por identificador persistido. |
+| 3. Sin ventas | Valores cero o mensaje de ausencia de ventas | Se propone mensaje informativo, conservando filtros y sin generar archivos vacíos. |
+| 4. Inactivos | Incluir sus ventas históricas sin permitir nuevas asignaciones | La atribución histórica debe sobrevivir a la desactivación o pérdida posterior de un rol. |
+| 5. Ordenamiento | Ascendente/descendente por monto o cantidad | Agregar antes de paginar; montos separados por moneda, nunca convertir implícitamente. |
+
+### Evidencia y limitación detectada
+
+- COTIZACION.sql: no existe columna de vendedor ni de responsable comercial. La orden de venta se representa mediante sus estados actuales.
+- RegistrarCotizacion.sql: recibe id_usuario para registrar el autor en BITACORA. No persiste al vendedor responsable en la cabecera. Autoría de una acción no demuestra responsabilidad comercial, especialmente cuando interviene un Administrador.
+- CotizacionFlujo.FacturarCotizacion y FacturarOrdenDeVenta.sql: IdUsuario corresponde al actor de facturación y se inserta en VENTAS.id_usuario y FACTURA.id_usuario. No se debe reutilizar como vendedor.
+- CONTACTO.id_vendedor y CLIENTE.id_contacto permiten conocer la asignación actual de un cliente. EditarContacto.sql permite modificar id_vendedor. No existe una versión de esa asignación guardada por operación; utilizarla en el reporte reasignaría ventas antiguas cuando se cambie el contacto.
+- VW_AdHoc_Ventas llama Vendedor al usuario de VENTAS.id_usuario. Es una denominación que no demuestra la atribución requerida por REP-002. No se modifica esa vista ni los reportes de otros compañeros.
+- No se encontraron otras referencias IdVendedor/id_vendedor en los procesos de cotización, orden y facturación que conserven la responsabilidad histórica.
+
+Conclusión: actualmente no hay una relación confiable que permita satisfacer REP-002. No se utilizará el facturador, el creador en BITACORA ni la asignación actual del contacto para inventar responsables históricos.
+
+### Propuesta concreta, pendiente de autorización
+
+1. Incorporar id_vendedor_responsable nullable a COTIZACION y VENTAS. Mantener NULL en registros existentes; no preparar actualizaciones masivas ni atribuciones inferidas. Validar pertenencia empresarial mediante restricciones y validaciones apropiadas al esquema vigente.
+2. Para cotizaciones nuevas, capturar explícitamente al vendedor responsable: Administrador selecciona un Vendedor activo, aprobado y de su empresa; un actor con sólo rol Vendedor se asigna a sí mismo, validado en el servidor. Un Administrador que también sea Vendedor conserva la capacidad administrativa de selección. No ampliar los roles autorizados para crear cotizaciones.
+3. Validar actividad, aprobación, empresa y asignación/catálogo de rol mediante los mecanismos actuales y sin IDs fijos. La selección del navegador no sustituye la autorización de API/SQL.
+4. Conservar la atribución al editar o cambiar de estado la cotización. No introducir por ahora una operación nueva de reasignación comercial. Una vez facturada, el responsable histórico no cambia por editar un contacto, por facturar con otro usuario o por cambios de roles.
+5. Copiar el responsable de la cotización a VENTAS durante FacturarOrdenDeVenta, dentro de su transacción. IdUsuario continúa siendo el actor de facturación para conservar la auditoría y contratos existentes. FACTURA obtiene al vendedor por su VENTAS vinculada; no necesita otra columna redundante.
+6. Las cotizaciones históricas que ya existan sin responsable podrán continuar su recorrido sin que el facturador sea convertido automáticamente en vendedor. Las ventas independientes sin atribución persistida también permanecerán sin responsable.
+7. Presentar esos históricos en un grupo explícito «Sin vendedor identificado», separado de vendedores reales y por moneda. Incluirlo en el consolidado y exportaciones para reconciliar con REP-001, sin asignarlo a personas ni incluirlo al filtrar un vendedor concreto.
+8. Conservar ventas de responsables inactivos o que hayan perdido el rol, usando el vínculo histórico. La opción de incluir inactivos afectará la consulta; no habilitará asignaciones nuevas a usuarios inactivos/no autorizados.
+
+Estos puntos son propuesta, no comportamiento ya implementado. En particular, deben aprobarse los campos nuevos, la captura en Ventas y el tratamiento explícito de históricos sin atribución.
+
+### Plan posterior a la autorización
+
+- Añadir las columnas y validaciones al proyecto SQL autoritativo, sin publicar.
+- Adaptar únicamente contratos/DA/Flujo/API y páginas Crear/Editar de Ventas necesarios para capturar y conservar al responsable. Registrar las asignaciones dentro de la auditoría existente sin duplicar eventos.
+- Crear ObtenerVentasPorVendedor y sus contratos tipados, DA/Flujo/controlador de reporte con Administrador/Contador y empresa obtenida del contexto autenticado.
+- Reutilizar de REP-001 fechas inclusivas, facturas Emitida/Pagada, importes históricos brutos, monedas separadas, prevención de multiplicación por detalles/pagos y tratamiento de moneda desconocida. No alterar sus reglas ni consulta.
+- Definir una operación vendida como factura vigente, según la etapa facturada de REP-001, conservando una clave de origen para no duplicar etapas. Mostrar conteos por vendedor/moneda y un total vendido por moneda.
+- Implementar búsqueda, filtro de vendedor/inactivos, ordenamiento previo a paginar y descarga de todos los resultados filtrados. Ordenar importes dentro de cada moneda para evitar un ranking monetario entre monedas incompatibles.
+- Crear /Reportes/VentasVendedor usando reportes.css, .reporte-operativo, _IndicadorReporte, PresentacionReportes, FormatoReporteExcel y DocumentoReportePdf. Habilitar sólo su tarjeta con los roles pertinentes.
+- Probar los cinco escenarios oficiales, vendedor diferente del facturador, modificación posterior del contacto, históricos NULL, múltiples roles, inactivos, empresa ajena, facturas no vigentes, duplicación por relaciones, monedas, exportaciones y regresión de REP-001.
+
+Archivos operativos previsiblemente afectados: COTIZACION.sql, VENTAS.sql, RegistrarCotizacion.sql, EditarCotizacion.sql, ObtenerCotizacionPorId.sql y los listados que necesiten devolver la nueva propiedad; FacturarOrdenDeVenta.sql; modelos Cotizacion.cs de API/Web, interfaces y capas CotizacionDA/CotizacionFlujo/CotizacionController según sus contratos; Pages/Ventas/Crear y Editar y sus PageModel. Los cambios de lectura de atribución y edición conservadora se limitarán a ese campo. Además, objetos y archivos nuevos propios de REP-002, registro DI y BD.sqlproj.
+
+### Resultado de esta revisión
+
+Se revisaron el Excel y el código de manera estática. Sólo se actualizó este documento: no se modificó código funcional, SQL, datos ni configuraciones; no se ejecutaron consultas contra la base, publicaciones, commits o push. No se repitieron compilaciones ni pruebas porque todavía no hay una implementación nueva. El permiso solicitado corresponde a la condición expresa de consultar antes de cambiar la estructura o los procesos de Ventas.
+
+## REP-002 — Implementación autorizada
+
+### Estado y alcance
+
+Implementado localmente el reporte y la dependencia de atribución comercial. No se publicó esquema ni se modificó ASEISA_BD. Es necesario sincronizar cambios estructurales y ejecutar una venta nueva completa antes de declarar validación integral.
+
+Ruta: /Reportes/VentasVendedor. Endpoints de reporte: GET /api/Reportes/VentasVendedor, /Catalogos, /Excel y /Pdf. Acceso exclusivo Administrador/Contador, sin cambiar permisos de REP-001 ni de otros reportes. El catálogo operativo GET /api/Cotizacion/Responsables está restringido a Administrador/Vendedor: ser Contador del reporte no concede permiso para registrar operaciones.
+
+### Decisiones de atribución
+
+- Se añadieron id_vendedor_responsable INT NULL a COTIZACION y VENTAS. No hay valor predeterminado ni relleno de históricos. Las columnas se declaran al final de las columnas existentes para coincidir con ALTER TABLE ADD y evitar una reconstrucción por orden de columnas.
+- Se añadió UQ_USUARIO_ID_EMPRESA, única no agrupada sobre id_usuario/id_empresa, para respaldar las dos FK compuestas. El usuario ya tenía PK por id_usuario: no se alteran sus identificadores, empresas ni datos. Las FK impiden asociar un responsable de otra empresa, incluso fuera de la interfaz.
+- Un Administrador elige explícitamente un vendedor habilitado de su empresa o su propia cuenta si realiza la gestión comercial. La gestión propia se admite por su rol Administrador vigente: no se le agrega el rol Vendedor ni se lo infiere del acto de facturar. No se ofrecen otros administradores sin rol Vendedor como asignaciones nuevas.
+- Un usuario con sólo rol Vendedor se asigna a sí mismo al crear. La API rechaza un identificador de otra persona y SQL vuelve a comprobar la autorización. Un Administrador que además sea Vendedor conserva su facultad administrativa de selección.
+- En SQL se comprueban identidad empresarial, aprobación, actividad, rol y asignación activos. No se utilizan IDs fijos para estas validaciones.
+- Mientras la cotización sea editable en el estado ya permitido por Ventas, puede cambiarse el responsable. La auditoría EDITAR existente guarda el JSON anterior y posterior con la nueva columna; no se duplica el evento.
+- CambiarVendedor identifica una solicitud explícita de edición. Solicitudes antiguas o selección vacía conservan la atribución actual. Una reasignación efectiva vuelve a validar al candidato; conservar sin cambios a un responsable que posteriormente quedó inactivo no constituye una asignación nueva.
+- EditarCotizacion bloquea una operación con VENTAS vinculada aun si alguien retrocediera su estado. Los triggers de COTIZACION y VENTAS impiden modificaciones ordinarias de la atribución posterior a facturación. No se incluye un flujo de reparación histórica excepcional.
+- FacturarOrdenDeVenta copia el responsable de COTIZACION a VENTAS bajo el bloqueo transaccional existente. Conserva NULL en operaciones históricas sin evidencia. FACTURA obtiene la atribución a través de su VENTAS; no requiere otra columna redundante.
+- VENTAS.id_usuario y FACTURA.id_usuario siguen identificando al actor que factura. No se usan para atribuir desempeño. Tampoco se utiliza el vendedor actual de CONTACTO ni el autor de BITACORA para completar responsables.
+- Se revisaron los puntos de inserción del código activo: RegistrarCotizacion crea la cotización y FacturarOrdenDeVenta crea venta/factura. Los cambios de estado conservan la columna; confirmación, cobros y anulación no escriben el responsable. No se encontraron otros INSERT de COTIZACION o VENTAS en las aplicaciones/proyecto SQL activos.
+
+La FK también impedirá trasladar de empresa a un usuario que conserve operaciones vinculadas. No se implementa un traslado automático ni se mueve documentación comercial.
+
+### Reglas del reporte
+
+- Fuente: una fila por FACTURA Emitida o Pagada vinculada a VENTAS de la misma empresa y a un cliente de esa empresa. No se unen detalles, pagos o asignaciones de rol que puedan multiplicar facturas.
+- Operación vendida = una factura vigente. No se suman cotizaciones u órdenes a las facturas. Se conservan los importes históricos de subtotal, descuento, impuesto y total, sin recalcular ni deducir notas de crédito: criterio bruto de REP-001.
+- Rango por fecha_emision de factura, con último día completo. Fechas inválidas se rechazan en Web, API/Flujo y SQL; no borran los filtros.
+- Agrupación por responsable histórico y moneda. Los importes sin moneda se muestran como no consolidables; no se convierten monedas ni se combinan montos CRC/USD.
+- El grupo «Sin vendedor identificado» conserva operaciones sin evidencia de responsable. No se atribuye a una persona, no incrementa el número de responsables identificados y no se mezcla con la selección de un responsable concreto.
+- El catálogo ofrece responsables comerciales vigentes y permite consultar propietarios históricos con la opción Incluir inactivos. Usuarios desactivados o que ya no tienen un rol comercial vigente conservan sus ventas al activar esa opción. El reporte jamás reactiva usuarios ni habilita nuevas asignaciones.
+- Por defecto se excluyen responsables inactivos, conforme al escenario oficial. Para conciliar el consolidado completo con REP-001 hay que incluirlos y usar el mismo período/filtros equivalentes.
+- Búsqueda parcial por nombre del responsable, orden por monto/cantidad/nombre y paginación de grupos. El ranking se aplica dentro de cada moneda; no compara poder adquisitivo entre monedas.
+- Excel/PDF consultan todos los grupos filtrados en el orden seleccionado, no sólo la página visible. La pantalla y las exportaciones comparten consulta/contratos y resúmenes.
+- Se reutilizan reportes.css, .reporte-operativo, _IndicadorReporte, PresentacionReportes, FormatoReporteExcel, ExcelHelper y DocumentoReportePdf. No se crean plantillas visuales ni infraestructura externa duplicadas.
+
+### Escenarios de aceptación y cobertura
+
+| Escenario oficial | Implementación | Validación realizada y pendiente |
+|---|---|---|
+| E1 Consolidado por vendedor | Grupos, cantidad de facturas y total por moneda | Contratos HTTP, resúmenes y exportaciones reales; SQL compilado y revisado. Pendiente ejecución con fixture SQL. |
+| E2 Vendedor específico activo | Catálogo empresarial y filtro por responsable persistido | Binding Web/API, parámetros tipados y aislamiento de contexto; SQL/FK revisados. Pendiente filtro contra datos instalados. |
+| E3 Vendedor sin ventas | Mensaje informativo, conserva filtros y no genera archivo vacío | Cubierto en API y Razor con respuestas simuladas. |
+| E4 Incluir inactivos | Catálogo e históricos opcionales, sin nuevas asignaciones | Transmisión del filtro y restricciones SQL verificadas estáticamente; pendiente probar inactivación real en copia aislada. |
+| E5 Ordenar monto/cantidad | Ascendente/descendente antes de paginar, dentro de cada moneda | Binding, contratos y orden de salida/exportaciones; pendiente verificar el resultado SQL completo con fixtures. |
+
+También se probaron por HTTP real del host aislado: denegación de roles, elección del responsable propia del Administrador, bloqueo de creación/reasignación manipuladas de un Vendedor y rechazo de identificadores inválidos. La normalización real de CotizacionFlujo conserva al responsable y los cálculos 2 × 15.000 + IVA 13 % = 33.900.
+
+Los hosts de prueba usan transporte/DA simulados y no conectan a SQL Server. Las 39 comprobaciones de SQL/script son estáticas; no demuestran por sí mismas rollback, idempotencia ejecutada, concurrencia o auditoría instalada.
+
+### Resultados y artefactos
+
+- Suite completa de cierre: 964 comprobaciones aprobadas y 0 fallidas. ASEISA: 521; Seguridad: 121; Dapper bancario: 7; CxP: 16; API Reportes/Ventas: 135 (71 previas + 64 nuevas); Razor Reportes: 38 (27 previas + 11 nuevas); JavaScript existente: 70; contratos REP-001: 17; contratos REP-002/script: 39.
+- Se adaptó la fixture de creación administrativa para seleccionar explícitamente un responsable. No se eliminaron ni debilitaron los escenarios previos.
+- Compilación Release de API/Web, incluidas sus dependencias y páginas Razor: sin errores. Persisten advertencias previas de nulabilidad/using duplicados ajenas a la funcionalidad.
+- Compilación real SSDT Sql160: sin errores ni advertencias. Artefacto: %TEMP%/ASEISA-REP002-Sql160/BD.dacpac. SHA-256 final: DA6F3BC0658FE73C7FE986D2F7D9B48557001D8C1180F56EAB45175CBFA5725B. Log: %TEMP%/REP002-sql-build-final.log.
+- Script completo validado adicionalmente con ScriptDom SQL160: 0 errores de análisis. Su contenido de módulos se contrasta con el proyecto autoritativo mediante la suite estática para detectar divergencias.
+- Se comparó FacturarOrdenDeVenta con HEAD, retirando únicamente la captura/persistencia del responsable: el resto del procedimiento coincide. No se cambian cálculos, estados, inventario, CxC ni asientos.
+- Excel real con 25 grupos, hojas Reporte/Resumen/Filtros, monedas separadas, valores numéricos y conciliación del resumen. PDF real de tres páginas renderizado y revisado completo, incluido un responsable inactivo y el grupo sin identificación.
+- Se revisó la página en navegador con datos ficticios y ancho de escritorio/reducido, reutilizando el diseño de REP-001. Se cerró el host temporal al finalizar.
+- Resultados: %TEMP%/ASEISA-REP002-Cierre/resultados.json. Exportaciones ficticias: %TEMP%/ASEISA-REP002/VentasVendedor.xlsx y VentasVendedor.pdf.
+
+### Script e instrucciones de sincronización
+
+Script preparado y NO ejecutado: scripts/Reportes-ActualizarREP002.sql.
+
+Sí hay cambios estructurales: dos columnas NULL, una clave única auxiliar en USUARIO, dos FK compuestas, dos triggers, una función, procedimientos nuevos y cuatro procedimientos operativos actualizados. No basta con sincronizar sólo ObtenerVentasPorVendedor.
+
+El script valida instancia, base e identificador esperados; requiere confirmar el respaldo (confirmar_respaldo comienza en 0), rechaza una transacción externa y toma un bloqueo de sincronización. Verifica tipos/nullable, reutiliza restricciones equivalentes compatibles y se detiene ante metadatos incompatibles, FK no confiables o datos que incumplan las relaciones. Usa una transacción con rollback y CREATE OR ALTER; no contiene relleno de responsables ni ejecuciones de operaciones comerciales.
+
+La idempotencia está revisada en el código, no ejecutada contra SQL. Debe ensayarse dos veces en una copia aislada antes de usarlo en la base habitual. Si hay restricciones equivalentes con otros nombres, se preservan; revisar esa diferencia de nombres antes de una posterior comparación de esquemas.
+
+Orden recomendado:
+
+1. Revisar las diferencias y respaldar/verificar la base antes de una actualización. Ensayar primero en una copia aislada con conexiones verificadas.
+2. Revisar que Schema Compare proponga sólo los objetos esperados. Las columnas nuevas admiten NULL y se agregan al final; no se requiere rellenar históricos ni cambiar PK/tipos existentes. Revisar explícitamente cualquier propuesta de reconstrucción o eliminación inesperada.
+3. Elegir una vía controlada: comparación de esquemas revisada o el script preparado. No ejecutar ambas a ciegas. Si se usa el script en una copia, cambiar expresamente nombre/ID/instancia esperados; sus valores por defecto corresponden al destino habitual conocido y deben reconfirmarse.
+4. Detener escrituras de las API durante la sincronización. Verificar que no se alteren recuentos de COTIZACION, VENTAS y USUARIO y que las restricciones queden habilitadas/confiables.
+5. Reiniciar API/Web con los binarios actualizados. No desplegar sólo la Web antes de los contratos y esquema: el registro administrativo nuevo exige una elección explícita.
+6. No utilizar una publicación completa del DACPAC sin revisar diferencias de otros módulos. Este agente no ejecutó ni el script ni Schema Compare ni una publicación.
+
+### Prueba manual imprescindible: venta nueva de principio a fin
+
+Usar usuarios/productos/clientes ficticios en una copia autorizada, con al menos un Administrador y dos Vendedores activos, aprobados y de la misma empresa, y un usuario de otra empresa.
+
+1. Como Administrador, crear una cotización asignada al Vendedor A. Comprobar que el catálogo contiene a los vendedores habilitados y a la propia cuenta del Administrador.
+2. Mientras sea editable, cambiarla al Vendedor B. Consultar BITACORA para comprobar un evento EDITAR con el identificador anterior y nuevo, sin duplicación del evento.
+3. Como Vendedor, intentar enviar por API un responsable de otra persona y de otra empresa: debe ser rechazado sin escritura. Confirmar una creación propia autorizada. Probar selección de usuario inactivo/no aprobado/asignación o rol desactivados: SQL debe rechazar una asignación nueva.
+4. Avanzar por las transiciones existentes hasta Orden de Venta y facturar con un usuario distinto de B. Confirmar la factura mediante el flujo existente.
+5. Comprobar que COTIZACION.id_vendedor_responsable y VENTAS.id_vendedor_responsable conservan B; FACTURA referencia esa VENTAS. El id_usuario de facturación sigue siendo el otro actor. REP-002 debe atribuir la factura a B, no al facturador.
+6. Comprobar que factura Borrador/anulada no suma y Emitida/Pagada sí. Contrastar moneda, descuento, impuesto y total con REP-001 y con los efectos comerciales/contables existentes, sin repetir operaciones para corregir resultados.
+7. Intentar modificar al responsable de la operación facturada: debe rechazarse. Comprobar que no se modificaron facturas, obligaciones, pagos, inventario o asientos por esa solicitud.
+8. Probar gestión comercial propia del Administrador mediante selección explícita de su cuenta. Debe aparecer como responsable identificado sin que se agreguen roles ni se use una inferencia del facturador.
+9. Inactivar a un responsable ficticio por un flujo autorizado: sus ventas deben aparecer con Incluir inactivos y no debe poder recibir asignaciones nuevas. Cambiar el vendedor actual del contacto no debe mover ventas anteriores.
+10. Comprobar históricos NULL en el grupo Sin vendedor identificado; no completarlos automáticamente. Seleccionar un vendedor sin ventas y comprobar el mensaje.
+11. Probar rangos, búsqueda, orden ascendente/descendente, monedas, paginación y exportaciones desde una página intermedia; deben incluir todos los grupos filtrados. Probar acceso como Administrador/Contador y denegación al resto.
+12. En la copia aislada, comprobar además rollback ante error, concurrencia edición/facturación y aplicación doble del script sin duplicados. Estas pruebas SQL no se ejecutaron en esta entrega.
+
+### Limitaciones y pendientes expresos
+
+- La venta nueva integral, restricciones en ejecución, auditoría, concurrencia y aplicación real del script requieren el esquema sincronizado en un entorno autorizado; no se declaran validadas integralmente.
+- Los históricos existentes seguirán sin responsable identificado, incluso si su contacto o autor actual permiten una suposición. Es el comportamiento esperado.
+- No se habilita edición ordinaria del histórico facturado ni una reparación masiva. Las ventas independientes antiguas sin cotización también conservan NULL.
+- VW_AdHoc_Ventas conserva su implementación previa, cuyo alias Vendedor usa el actor de facturación. REP-002 no utiliza esa vista; no se alteraron reportes ajenos.
+- No se implementaron REP-003 a REP-005, no se modificó ASEISA_BD y no se realizaron commits ni push.
+
+### Inventario de archivos de la entrega REP-002
+
+Modificados:
+
+- ASEISA.API/API/Controllers/CotizacionController.cs
+- ASEISA.API/API/Program.cs
+- ASEISA.API/Abstracciones/Abstracciones.csproj
+- ASEISA.API/Abstracciones/Modelos/Cotizacion.cs
+- ASEISA.API/BD/BD.sqlproj
+- ASEISA.API/BD/dbo/Stored Procedures/EditarCotizacion.sql
+- ASEISA.API/BD/dbo/Stored Procedures/FacturarOrdenDeVenta.sql
+- ASEISA.API/BD/dbo/Stored Procedures/ObtenerCotizacionPorId.sql
+- ASEISA.API/BD/dbo/Stored Procedures/RegistrarCotizacion.sql
+- ASEISA.API/BD/dbo/Tables/COTIZACION.sql
+- ASEISA.API/BD/dbo/Tables/USUARIO.sql
+- ASEISA.API/BD/dbo/Tables/VENTAS.sql
+- ASEISA.API/DA/CotizacionDA.cs
+- ASEISA.API/Flujo/CotizacionFlujo.cs
+- ASEISA.Web/Abstracciones/Abstracciones.csproj
+- ASEISA.Web/Abstracciones/Modelos/Cotizacion.cs
+- ASEISA.Web/Web/Pages/Reportes/Index.cshtml
+- ASEISA.Web/Web/Pages/Ventas/Crear.cshtml
+- ASEISA.Web/Web/Pages/Ventas/Crear.cshtml.cs
+- ASEISA.Web/Web/Pages/Ventas/Editar.cshtml
+- ASEISA.Web/Web/Pages/Ventas/Editar.cshtml.cs
+- Compartido/Errores/ErroresSql.cs
+- MODULO-REPORTES.md
+- tests/Ejecutar-Regresiones.ps1
+- tests/ReportesVentas/API/Program.cs
+- tests/ReportesVentas/Web/Program.cs
+- tests/RevalidacionIdentidad/ASEISA/RevalidacionIdentidad.ASEISA.csproj
+- tests/RevalidacionIdentidad/PruebasFlujoLogin.cs
+
+Nuevos:
+
+- ASEISA.API/API/Controllers/VentasVendedorController.cs
+- ASEISA.API/Abstracciones/Interfaces/DA/IVentasVendedorDA.cs
+- ASEISA.API/Abstracciones/Interfaces/Flujo/IVentasVendedorFlujo.cs
+- ASEISA.API/BD/dbo/Functions/EsResponsableComercialVigente.sql
+- ASEISA.API/BD/dbo/Stored Procedures/ObtenerResponsablesVenta.sql
+- ASEISA.API/BD/dbo/Stored Procedures/ObtenerVentasPorVendedor.sql
+- ASEISA.API/BD/dbo/Stored Procedures/ValidarResponsableVenta.sql
+- ASEISA.API/BD/dbo/Triggers/ProtegerResponsableCotizacion.sql
+- ASEISA.API/BD/dbo/Triggers/ProtegerResponsableVenta.sql
+- ASEISA.API/DA/VentasVendedorDA.cs
+- ASEISA.API/Flujo/VentasVendedorFlujo.cs
+- ASEISA.API/Servicio/ExportadorVentasVendedor.cs
+- ASEISA.Web/Web/Modelos/ResponsableVentaVista.cs
+- ASEISA.Web/Web/Pages/Reportes/VentasVendedor.cshtml
+- ASEISA.Web/Web/Pages/Reportes/VentasVendedor.cshtml.cs
+- ASEISA.Web/Web/Pages/Ventas/_ResponsableVenta.cshtml
+- ASEISA.Web/Web/Servicios/CatalogoResponsablesVenta.cs
+- ASEISA.Web/Web/Servicios/ReportesApiService.VentasVendedor.cs
+- Compartido/Reportes/VentasVendedor.cs
+- scripts/Reportes-ActualizarREP002.sql
+- tests/ReportesVentas/API/PruebasVentasVendedor.cs
+- tests/ReportesVentas/rep002-contratos.cjs
+
+
+### Incidencia de aceptación de COT-20261206-2139 (2026-12-06)
+
+- Verificación de solo lectura: JACP-DESKTOP130 / ASEISA_BD, ID 5. Cotización ID 7, empresa 1, responsable 2, total CRC 15 600, estado Cotización Enviada. Requiere 2 unidades del producto inventariable ID 2 (Producto de prueba B); no hay ninguna fila de EXISTENCIA para este producto. La empresa tiene la bodega ID 1. La validación existente interpreta la ausencia como disponibilidad cero y rechaza antes de ejecutar la transición. No se omitió ni modificó esta validación.
+- Defecto corregido: el handler Aceptar de Ventas reemplazaba cualquier respuesta no exitosa por «Error al aceptar la cotización». Ahora utiliza MensajesErrores.Leer para mostrar el mensaje funcional centralizado y sanitizado. Flujo informa que debe verificarse disponibilidad en la bodega de la empresa, sin exponer errores técnicos. Se conservan POST-Redirect-GET y el tratamiento global de autenticación, autorización y errores técnicos.
+- Comparación de definiciones instaladas con el proyecto, normalizando espacios y CREATE/CREATE OR ALTER: coinciden AvanzarCotizacionAOrdenDeVenta, ValidarInventarioCotizacion, FacturarOrdenDeVenta, RegistrarCotizacion, EditarCotizacion, ObtenerCotizacionPorId, ValidarResponsableVenta, EsResponsableComercialVigente y ambos triggers ProtegerResponsableCotizacion/ProtegerResponsableVenta. Las columnas id_vendedor_responsable son INT NULL y ambas FK empresariales están habilitadas y confiables. No se necesita Schema Compare ni script SQL por esta corrección.
+- El cambio de estado no modifica al responsable. FacturarOrdenDeVenta toma al responsable de COTIZACION y lo copia a VENTAS dentro de la transacción; el actor que factura se conserva separadamente en id_usuario. Los triggers instalados únicamente impiden cambios de atribución histórica. No se agregó una restricción de que el actor sea el responsable.
+- No se encontraron archivos persistidos con las trazas de la ejecución manual en las carpetas de las aplicaciones. La causa se determinó contrastando datos y flujo instalado, sin volver a aceptar ni facturar la cotización. No se atribuye a una excepción SQL capturada.
+- Validaciones: regresiones aisladas finales en %TEMP%/ASEISA-REP002-Aceptacion-Final/resultados.json: 981 aprobadas, cero fallidas. Incluyen 2 nuevas pruebas Razor con antiforgery, POST y lectura del mensaje tras redirección; 15 pruebas adicionales API/Flujo con DA simulado para inventario insuficiente/suficiente, actor distinto del responsable, roles y aislamiento en aceptación y facturación. Compilación Release de API y Web: cero errores (API: 3 advertencias de paquetes/analizador; Web: cero en compilación incremental). No se ejecutaron integraciones SQL ni escrituras sobre las bases.
+- Archivos de esta corrección: ASEISA.Web/Web/Pages/Ventas/Ventas.cshtml.cs; ASEISA.API/Flujo/CotizacionFlujo.cs; tests/RevalidacionIdentidad/PruebasFlujoLogin.cs; tests/ReportesVentas/API/PruebasVentasVendedor.cs; MODULO-REPORTES.md. Se conserva el trabajo previo de REP-002.
+- Prueba manual pendiente: reiniciar las aplicaciones con la compilación actual; repetir la aceptación y comprobar el aviso de inventario. En un entorno de prueba autorizado, registrar disponibilidad por el flujo legítimo de Inventario y repetir aceptación y facturación con otro actor autorizado; comparar responsable en cotización, VENTAS y REP-002. No insertar existencias ni cambiar la cotización manualmente para eludir el control. La persistencia real de la atribución durante estas transiciones sigue pendiente de esta prueba integral.

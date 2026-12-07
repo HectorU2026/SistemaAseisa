@@ -13,7 +13,8 @@ CREATE PROCEDURE [dbo].[RegistrarCotizacion]
     @total              DECIMAL(18,2),
     @id_estado          INT = 1,
     @id_usuario         INT,
-    @detalles_json      NVARCHAR(MAX)
+    @detalles_json      NVARCHAR(MAX),
+    @id_vendedor_responsable INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -37,16 +38,18 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
+        EXEC dbo.ValidarResponsableVenta @id_empresa,@id_usuario,@id_vendedor_responsable OUTPUT;
+
         -- 1. Insertar la cabecera de la cotización
         INSERT INTO dbo.COTIZACION
         (
-            id_empresa, id_cliente, numero_cotizacion, fecha_emision, 
+            id_empresa, id_cliente, id_vendedor_responsable, numero_cotizacion, fecha_emision,
             fecha_vencimiento, moneda, tipo_cambio, subtotal, 
             impuesto, descuento, total, id_estado_cotizacion
         )
         VALUES
         (
-            @id_empresa, @id_cliente, @numero_cotizacion, @fecha_emision, 
+            @id_empresa, @id_cliente, @id_vendedor_responsable, @numero_cotizacion, @fecha_emision,
             @fecha_vencimiento, @moneda, @tipo_cambio, @subtotal, 
             @impuesto, @descuento, @total, @id_estado
         );

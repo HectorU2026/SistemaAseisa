@@ -28,6 +28,7 @@ BEGIN
     DECLARE @id_estado_factura_borrador INT;
     DECLARE @id_estado_activo INT;
     DECLARE @id_venta INT;
+    DECLARE @id_vendedor_responsable INT;
     DECLARE @id_factura INT;
     DECLARE @id_asiento INT;
     DECLARE @applock INT;
@@ -123,6 +124,10 @@ BEGIN
             RETURN;
         END;
 
+        SELECT @id_vendedor_responsable=id_vendedor_responsable FROM dbo.COTIZACION WITH(UPDLOCK,HOLDLOCK)
+        WHERE id_cotizacion=@id_cotizacion AND id_empresa=@id_empresa;
+        -- Copiar el histórico, incluso NULL: no reasignar al facturador ni al vendedor actual del contacto.
+
         -- 2. Evitar doble facturación
         IF EXISTS (SELECT 1 FROM VENTAS WITH (HOLDLOCK) WHERE id_cotizacion = @id_cotizacion)
         BEGIN
@@ -155,8 +160,8 @@ BEGIN
 
         /* ---------- Inserts Transaccionales ---------- */
         -- Venta
-        INSERT INTO VENTAS (id_empresa, id_cliente, id_cotizacion, id_usuario, numero_comprobante, tipo_comprobante, fecha_emision, condicion_venta, moneda, tipo_cambio, subtotal, impuesto, descuento, total, id_estado)
-        VALUES (@id_empresa, @id_cliente, @id_cotizacion, @id_usuario, @numero_venta, 'Factura', SYSDATETIME(), @condicion_venta, @moneda, @tipo_cambio, @subtotal, @impuesto, @descuento, @total, @id_estado_emitida);
+        INSERT INTO VENTAS (id_empresa, id_cliente, id_cotizacion, id_vendedor_responsable, id_usuario, numero_comprobante, tipo_comprobante, fecha_emision, condicion_venta, moneda, tipo_cambio, subtotal, impuesto, descuento, total, id_estado)
+        VALUES (@id_empresa, @id_cliente, @id_cotizacion, @id_vendedor_responsable, @id_usuario, @numero_venta, 'Factura', SYSDATETIME(), @condicion_venta, @moneda, @tipo_cambio, @subtotal, @impuesto, @descuento, @total, @id_estado_emitida);
         SET @id_venta = CAST(SCOPE_IDENTITY() AS INT);
 
         -- Detalle Venta

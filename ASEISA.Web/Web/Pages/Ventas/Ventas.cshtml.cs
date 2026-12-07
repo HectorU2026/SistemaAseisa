@@ -120,7 +120,7 @@ namespace Web.Pages.Ventas
             if (respuesta.IsSuccessStatusCode)
                 TempData["Exito"] = "Cotización convertida a Orden de Venta.";
             else
-                TempData["Error"] = "Error al aceptar la cotización.";
+                TempData["Error"] = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
 
             return RedirectToPage();
         }
