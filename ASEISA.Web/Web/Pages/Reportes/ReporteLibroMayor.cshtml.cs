@@ -93,7 +93,7 @@ namespace Web.Pages.Reportes
                 var archivo = await _apiService.ExportarExcelAsync(
                     "libromayor", filtros, token, HttpContext.RequestAborted);
 
-                if (archivo == null) return RedirectToPage("./ReporteLibroMayor");
+                if (archivo == null) return RedirectToPage("./LibroMayor");
 
                 return File(archivo.Value.Contenido,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -102,7 +102,31 @@ namespace Web.Pages.Reportes
             catch (Exception ex)
             {
                 TempData["Error"] = "Error al exportar: " + ex.Message;
-                return RedirectToPage("./ReporteLibroMayor", new { IdCuentaContable, FechaInicio, FechaFin });
+                return RedirectToPage("./LibroMayor", new { IdCuentaContable, FechaInicio, FechaFin });
+            }
+        }
+
+        public async Task<IActionResult> OnPostExportarPdfAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                var archivo = await _apiService.ExportarLibroMayorPdfAsync(
+                    IdCuentaContable, FechaInicio, FechaFin, token, HttpContext.RequestAborted);
+
+                return File(archivo.Contenido, "application/pdf", archivo.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./LibroMayor", new { IdCuentaContable, FechaInicio, FechaFin, OrdenarPor, Ascendente });
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error al exportar a PDF: " + ex.Message;
+                return RedirectToPage("./LibroMayor", new { IdCuentaContable, FechaInicio, FechaFin, OrdenarPor, Ascendente });
             }
         }
     }

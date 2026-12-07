@@ -135,6 +135,39 @@ namespace API.Controllers
             }
         }
 
+
+        [HttpGet("ExportarLibroMayorPdf")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        public async Task<IActionResult> ExportarLibroMayorPdf([FromQuery] LibroMayorRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerLibroMayor(contexto.Value.IdEmpresa, request);
+                if (resultado == null || string.IsNullOrEmpty(resultado.Cuenta.CodigoCuenta))
+                {
+                    return BadRequest("No se encontraron resultados del Libro Mayor para la cuenta y fechas seleccionadas.");
+                }
+
+                var pdfBytes = ExportadorLibroMayor.Pdf(resultado, request);
+                var codigoLimpio = new string(resultado.Cuenta.CodigoCuenta.Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
+                var nombreArchivo = $"LibroMayor_{(string.IsNullOrEmpty(codigoLimpio) ? request.IdCuentaContable.ToString() : codigoLimpio)}_{request.FechaInicio:yyyyMMdd}_{request.FechaFin:yyyyMMdd}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
         [HttpGet("ObtenerReporteCuentaPorPagar")]
         [Authorize(Roles="Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerReporteCuentaPorPagar([FromQuery] ReporteCuentaPorPagarRequest request)
@@ -229,6 +262,37 @@ namespace API.Controllers
             {
                 var resultado = await _reportesFlujo.ObtenerBalanceComprobacion(contexto.Value.IdEmpresa, filtro);
                 return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+        [HttpGet("ExportarBalanceComprobacionPdf")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        public async Task<IActionResult> ExportarBalanceComprobacionPdf([FromQuery] BalanceComprobacionFiltro filtro)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerBalanceComprobacion(contexto.Value.IdEmpresa, filtro);
+                if (resultado == null || (!resultado.Detalle.Any() && !resultado.Resumen.TieneMovimientos))
+                {
+                    return BadRequest("No existen movimientos para exportar el Balance de Comprobación con los filtros seleccionados.");
+                }
+
+                var pdfBytes = ExportadorBalanceComprobacion.Pdf(resultado, filtro);
+                var nombreArchivo = $"BalanceComprobacion_{filtro.FechaInicio:yyyyMMdd}_{filtro.FechaFin:yyyyMMdd}_{DateTime.Now:HHmm}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
             }
             catch (ValidationException ex)
             {

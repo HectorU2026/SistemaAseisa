@@ -32,6 +32,33 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         return await respuesta.Content.ReadFromJsonAsync<LibroMayorResponse>(_jsonOptions, cancelacion) ?? new();
     }
 
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarLibroMayorPdfAsync(
+        int idCuentaContable, DateTime fechaInicio, DateTime fechaFin, string token, CancellationToken cancelacion)
+    {
+        string ruta = $"Reportes/ExportarLibroMayorPdf?IdCuentaContable={idCuentaContable}&FechaInicio={fechaInicio:yyyy-MM-dd}&FechaFin={fechaFin:yyyy-MM-dd}";
+
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                    ? "No existen datos para exportar el Libro Mayor."
+                    : error.Trim('"'));
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(cancelacion);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"LibroMayor_{idCuentaContable}_{fechaInicio:yyyyMMdd}_{fechaFin:yyyyMMdd}.pdf";
+
+        return (contenido, nombreArchivo);
+    }
+
     public async Task<FlujoEfectivoResponse> ObtenerFlujoEfectivoAsync(
         DateTime fechaInicio, DateTime fechaFin, bool incluirPendientes, string token, CancellationToken cancelacion)
     {
@@ -206,6 +233,48 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         respuesta.EnsureSuccessStatusCode();
 
         return await respuesta.Content.ReadFromJsonAsync<BalanceComprobacionResponse>(_jsonOptions, ct) ?? new();
+    }
+
+
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarBalanceComprobacionPdfAsync(
+        DateTime fechaInicio,
+        DateTime fechaFin,
+        string? codigoCuentaInicio,
+        string? codigoCuentaFin,
+        bool incluirSinMovimiento,
+        string token,
+        CancellationToken ct = default)
+    {
+        var parametros = new Dictionary<string, string?>
+        {
+            ["FechaInicio"] = fechaInicio.ToString("yyyy-MM-dd"),
+            ["FechaFin"] = fechaFin.ToString("yyyy-MM-dd"),
+            ["CodigoCuentaInicio"] = codigoCuentaInicio,
+            ["CodigoCuentaFin"] = codigoCuentaFin,
+            ["IncluirSinMovimiento"] = incluirSinMovimiento.ToString().ToLower()
+        };
+
+        var ruta = $"Reportes/ExportarBalanceComprobacionPdf?{ConstruirQueryString(parametros)}";
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, ct);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                    ? "No existen datos para exportar el Balance de Comprobación."
+                    : error.Trim('"'));
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"BalanceComprobacion_{fechaInicio:yyyyMMdd}_{fechaFin:yyyyMMdd}.pdf";
+
+        return (contenido, nombreArchivo);
     }
 
     public async Task<ReporteCuentaPorCobrarResponse> ObtenerCuentasPorCobrarAsync(
