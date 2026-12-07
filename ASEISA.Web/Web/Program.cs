@@ -46,6 +46,8 @@ builder.Services.AddHttpClient<DistribucionAnaliticaApiService>();
 builder.Services.AddHttpClient<CuentaContableApiService>();
 builder.Services.AddHttpClient<ProductoApiService>();
 builder.Services.AddHttpClient<FacturaApiService>();
+builder.Services.AddHttpClient<PanelPrincipalApiService>();
+builder.Services.AddHttpClient<BitacoraOperacionesApiService>();
 builder.Services.AddHttpClient<ReportesApiService>();
 
 builder.Services

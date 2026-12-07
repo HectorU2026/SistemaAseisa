@@ -1,0 +1,11 @@
+@page
+@model Web.Pages.Configuracion.IndexModel
+@{ViewData["Title"]="Configuración general";}
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+<div class="container mt-4 mb-5 reporte-container">
+ <div class="reporte-header"><div><a asp-page="/Index" class="btn btn-outline-secondary rep-volver-centro"><i class="bi bi-arrow-left"></i>Panel principal</a><h1 class="reporte-title">Configuración general</h1><p class="reporte-subtitle">Acceda a los mantenimientos disponibles para su empresa y sus permisos.</p></div></div>
+ @foreach(var grupo in Model.Accesos.GroupBy(a=>a.Categoria)){
+ <section class="mb-5"><h2 class="h5 fw-bold text-secondary border-bottom pb-2 mb-3">@grupo.Key</h2><div class="row g-4">
+ @foreach(var acceso in grupo){<div class="col-md-6 col-xl-4"><article class="card h-100 border-0 shadow-sm rounded-4"><div class="card-body p-4"><i class="bi @acceso.Icono text-danger fs-4" aria-hidden="true"></i><h3 class="h5 mt-3">@acceso.Nombre</h3><p class="text-muted small">@acceso.Descripcion</p>@if(acceso.Pagina!=null){<a href="@Url.Page(acceso.Pagina,new{apartado=acceso.Apartado})" class="btn btn-outline-secondary">Abrir <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>}else{<span class="badge bg-light text-secondary border">Ámbito de plataforma</span>}</div></article></div>}
+ </div></section>}
+</div>

@@ -113,7 +113,7 @@ foreach(var fila in extenso.Operaciones){fila.Cliente="Cliente ficticio con nomb
 var pdfExtenso=Servicio.ExportadorAnalisisVentas.Pdf(extenso,new());File.WriteAllBytes(Path.Combine(artefactos,"AnalisisVentas-extenso.pdf"),pdfExtenso);
 Check(System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.Latin1.GetString(pdfExtenso),@"/Type\s*/Page\b").Count>5,"PDF con nombres extensos se pagina sin errores de distribución");
 Check(PresentacionReportes.FormatoExcel("CRC").Contains("₡")&&PresentacionReportes.FormatoExcel("USD").Contains("$"),"formato monetario reutilizable por moneda");
-await app.StopAsync();total+=await PruebasVentasVendedor.Ejecutar();total+=await PruebasVentasCliente.Ejecutar();total+=await PruebasAnalisisCompras.Ejecutar();total+=await PruebasExistencias.Ejecutar();Console.WriteLine("TOTAL="+total);
+await app.StopAsync();total+=await PruebasVentasVendedor.Ejecutar();total+=await PruebasVentasCliente.Ejecutar();total+=await PruebasAnalisisCompras.Ejecutar();total+=await PruebasExistencias.Ejecutar();total+=await PruebasPanelPrincipal.Ejecutar();total+=await PruebasBitacoraOperaciones.Ejecutar();Console.WriteLine("TOTAL="+total);
 
 public class Usuarios:DispatchProxy
 {
