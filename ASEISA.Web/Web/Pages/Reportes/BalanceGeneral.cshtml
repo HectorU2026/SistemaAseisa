@@ -53,19 +53,35 @@
             <a href="/Reportes/BalanceGeneral" class="btn-sort btn-sm ms-2">Limpiar Filtros</a>
         </form>
 
-        <form method="post" asp-page-handler="ExportarExcel" class="m-0">
-            <input type="hidden" name="FechaCorte1" value="@Model.FechaCorte1.ToString("yyyy-MM-dd")" />
-            @if (Model.FechaCorte2.HasValue)
-            {
-                <input type="hidden" name="FechaCorte2" value="@Model.FechaCorte2.Value.ToString("yyyy-MM-dd")" />
-            }
-            <input type="hidden" name="IncluirSinMovimiento" value="@Model.IncluirSinMovimiento.ToString().ToLower()" />
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                <input type="hidden" name="FechaCorte1" value="@Model.FechaCorte1.ToString("yyyy-MM-dd")" />
+                @if (Model.FechaCorte2.HasValue)
+                {
+                    <input type="hidden" name="FechaCorte2" value="@Model.FechaCorte2.Value.ToString("yyyy-MM-dd")" />
+                }
+                <input type="hidden" name="IncluirSinMovimiento" value="@Model.IncluirSinMovimiento.ToString().ToLower()" />
 
-            <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
-                <i class="bi bi-file-earmark-excel text-white fs-5"></i>
-                <span class="fw-semibold">Exportar a Excel</span>
-            </button>
-        </form>
+                <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-excel text-white fs-5"></i>
+                    <span class="fw-semibold">Exportar a Excel</span>
+                </button>
+            </form>
+
+            <form method="post" asp-page-handler="ExportarPdf" class="m-0">
+                <input type="hidden" name="FechaCorte1" value="@Model.FechaCorte1.ToString("yyyy-MM-dd")" />
+                @if (Model.FechaCorte2.HasValue)
+                {
+                    <input type="hidden" name="FechaCorte2" value="@Model.FechaCorte2.Value.ToString("yyyy-MM-dd")" />
+                }
+                <input type="hidden" name="IncluirSinMovimiento" value="@Model.IncluirSinMovimiento.ToString().ToLower()" />
+
+                <button type="submit" class="btn btn-danger d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-pdf text-white fs-5"></i>
+                    <span class="fw-semibold">Exportar a PDF</span>
+                </button>
+            </form>
+        </div>
 
     </div>
 

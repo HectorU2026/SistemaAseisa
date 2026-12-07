@@ -2,13 +2,14 @@
 using Abstracciones.Modelos;
 using Flujo;
 using Flujo.Helpers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Servicio;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Security.Claims;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authorization;
 
 namespace API.Controllers
 {
@@ -49,7 +50,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerBalanceGeneral")]
-        [Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerBalanceGeneral([FromQuery] BalanceGeneralFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -64,6 +65,38 @@ namespace API.Controllers
                     return NotFound("No se encontraron resultados para el balance general");
                 }
                 return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+
+        [HttpGet("ExportarBalanceGeneralPdf")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        public async Task<IActionResult> ExportarBalanceGeneralPdf([FromQuery] BalanceGeneralFiltro filtro)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerBalanceGeneral(contexto.Value.IdEmpresa, filtro);
+                if (resultado == null || (!resultado.Detalle.Any() && !resultado.Totales.Any()))
+                {
+                    return BadRequest("No existen datos para exportar el Balance General con los filtros seleccionados.");
+                }
+
+                var pdfBytes = ExportadorBalanceGeneral.Pdf(resultado, filtro);
+                var nombreArchivo = $"BalanceGeneral_{filtro.FechaCorte1:yyyyMMdd}_{DateTime.Now:HHmm}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
             }
             catch (ValidationException ex)
             {
@@ -141,6 +174,38 @@ namespace API.Controllers
             {
                 var resultado = await _reportesFlujo.ObtenerEstadoResultados(contexto.Value.IdEmpresa, filtro);
                 return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+
+        [HttpGet("ExportarEstadoResultadosPdf")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        public async Task<IActionResult> ExportarEstadoResultadosPdf([FromQuery] EstadoResultadosFiltro filtro)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerEstadoResultados(contexto.Value.IdEmpresa, filtro);
+                if (resultado == null || (!resultado.Detalle.Any() && !resultado.Resumen.TieneMovimientos))
+                {
+                    return BadRequest("No existen movimientos para exportar el Estado de Resultados en el período seleccionado.");
+                }
+
+                var pdfBytes = ExportadorEstadoResultados.Pdf(resultado, filtro);
+                var nombreArchivo = $"EstadoResultados_{filtro.FechaInicio1:yyyyMMdd}_{filtro.FechaFin1:yyyyMMdd}_{DateTime.Now:HHmm}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
             }
             catch (ValidationException ex)
             {

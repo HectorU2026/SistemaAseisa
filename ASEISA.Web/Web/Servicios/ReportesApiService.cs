@@ -77,6 +77,37 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         return await respuesta.Content.ReadFromJsonAsync<BalanceGeneralResponse>(_jsonOptions, cancelacion) ?? new();
     }
 
+
+
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarBalanceGeneralPdfAsync(
+        DateTime fechaCorte1, DateTime? fechaCorte2, bool incluirSinMovimiento, string token, CancellationToken cancelacion)
+    {
+        var query = $"FechaCorte1={fechaCorte1:yyyy-MM-dd}&IncluirSinMovimiento={incluirSinMovimiento.ToString().ToLower()}";
+        if (fechaCorte2.HasValue)
+            query += $"&FechaCorte2={fechaCorte2.Value:yyyy-MM-dd}";
+
+        using var respuesta = await EnviarAsync(HttpMethod.Get, $"Reportes/ExportarBalanceGeneralPdf?{query}", token, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                    ? "No existen datos para exportar el Balance General."
+                    : error.Trim('"'));
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(cancelacion);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"BalanceGeneral_{fechaCorte1:yyyyMMdd}.pdf";
+
+        return (contenido, nombreArchivo);
+    }
+
     public async Task<EstadoResultadosResponse> ObtenerEstadoResultadosAsync(
         DateTime fechaInicio1,
         DateTime fechaFin1,
@@ -104,6 +135,52 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         respuesta.EnsureSuccessStatusCode();
 
         return await respuesta.Content.ReadFromJsonAsync<EstadoResultadosResponse>(_jsonOptions, ct) ?? new();
+    }
+
+
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarEstadoResultadosPdfAsync(
+        DateTime fechaInicio1,
+        DateTime fechaFin1,
+        DateTime? fechaInicio2,
+        DateTime? fechaFin2,
+        bool incluirSinMovimiento,
+        string token,
+        CancellationToken ct = default)
+    {
+        var parametros = new Dictionary<string, string?>
+        {
+            ["FechaInicio1"] = fechaInicio1.ToString("yyyy-MM-dd"),
+            ["FechaFin1"] = fechaFin1.ToString("yyyy-MM-dd"),
+            ["IncluirSinMovimiento"] = incluirSinMovimiento.ToString().ToLower()
+        };
+
+        if (fechaInicio2.HasValue && fechaFin2.HasValue)
+        {
+            parametros["FechaInicio2"] = fechaInicio2.Value.ToString("yyyy-MM-dd");
+            parametros["FechaFin2"] = fechaFin2.Value.ToString("yyyy-MM-dd");
+        }
+
+        var ruta = $"Reportes/ExportarEstadoResultadosPdf?{ConstruirQueryString(parametros)}";
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, ct);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                    ? "No existen datos para exportar el Estado de Resultados."
+                    : error.Trim('"'));
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"EstadoResultados_{fechaInicio1:yyyyMMdd}_{fechaFin1:yyyyMMdd}.pdf";
+
+        return (contenido, nombreArchivo);
     }
 
     public async Task<BalanceComprobacionResponse> ObtenerBalanceComprobacionAsync(
