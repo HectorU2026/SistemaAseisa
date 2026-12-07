@@ -120,6 +120,34 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         return await respuesta.Content.ReadFromJsonAsync<ReporteCuentaPorPagarResponse>(_jsonOptions, cancelacion) ?? new();
     }
 
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarCuentasPorPagarPdfAsync(
+        bool soloVencidas,
+        string token,
+        CancellationToken ct = default)
+    {
+        var ruta = $"Reportes/ExportarCuentasPorPagarPdf?SoloVencidas={soloVencidas.ToString().ToLower()}";
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, ct);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                    ? "No existen cuentas por pagar para exportar con los filtros seleccionados."
+                    : error.Trim('"'));
+            }
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"CuentasPorPagar_{DateTime.Today:yyyyMMdd}.pdf";
+
+        return (contenido, nombreArchivo);
+    }
+
     public async Task<BalanceGeneralResponse> ObtenerBalanceGeneralAsync(
         DateTime fechaCorte1, DateTime? fechaCorte2, bool incluirSinMovimiento, string token, CancellationToken cancelacion)
     {
@@ -473,6 +501,28 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         var contenido = await respuesta.Content.ReadAsByteArrayAsync(cancelacion);
         var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
                             ?? $"AdHoc_{DateTime.Now:yyyyMMdd}.xlsx";
+
+        return (contenido, nombreArchivo);
+    }
+
+
+    public async Task<(byte[] Contenido, string NombreArchivo)?> ExportarAdHocPdfAsync(
+        AdHocRequest request, string token, CancellationToken cancelacion)
+    {
+        using var respuesta = await EnviarJsonAsync(HttpMethod.Post, "Reportes/ExportarAdHocPdf", request, token, cancelacion);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            throw new InvalidOperationException(string.IsNullOrEmpty(error)
+                ? "Error al exportar el reporte a PDF."
+                : error.Trim('"'));
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(cancelacion);
+        var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                            ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                            ?? $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
 
         return (contenido, nombreArchivo);
     }

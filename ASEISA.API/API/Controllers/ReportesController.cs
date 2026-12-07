@@ -227,6 +227,38 @@ namespace API.Controllers
             }
         }
 
+        [HttpGet("ExportarCuentasPorPagarPdf")]
+        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        public async Task<IActionResult> ExportarCuentasPorPagarPdf([FromQuery] ReporteCuentaPorPagarRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue)
+                return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.ObtenerReporteCuentaPorPagar(contexto.Value.IdEmpresa, request);
+                if (resultado == null || resultado.Proveedores == null || !resultado.Proveedores.Any())
+                {
+                    return BadRequest(resultado?.Resumen.Mensaje ?? "No existen cuentas por pagar para exportar con los filtros seleccionados.");
+                }
+
+                var pdfBytes = ExportadorCuentasPorPagar.Pdf(resultado, request);
+                var fechaArchivo = (request.FechaCorte ?? resultado.Resumen.FechaCorte).ToString("yyyyMMdd");
+                var nombreArchivo = $"CuentasPorPagar_{fechaArchivo}_{DateTime.Now:HHmm}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
         [HttpGet("ObtenerEstadoResultados")]
         [Authorize(Roles = "Administrador,Contador,Auxiliar")]
         public async Task<IActionResult> ObtenerEstadoResultados([FromQuery] EstadoResultadosFiltro filtro)
@@ -458,6 +490,41 @@ namespace API.Controllers
                 string nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
 
                 return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error interno: {ex.Message}");
+            }
+        }
+
+
+        [HttpPost("ExportarAdHocPdf")]
+        public async Task<IActionResult> ExportarAdHocPdf([FromBody] AdHocRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (contexto == null) return Unauthorized();
+
+            var (idEmpresa, _) = contexto.Value;
+
+            try
+            {
+                var datos = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, request);
+
+                if (datos == null || !datos.Any())
+                    return BadRequest("No existen datos para exportar con las columnas seleccionadas.");
+
+                byte[] pdfBytes = ExportadorReporteAdHoc.Pdf(datos, request);
+                string nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+
+                return File(pdfBytes, "application/pdf", nombreArchivo);
             }
             catch (ValidationException ex)
             {
