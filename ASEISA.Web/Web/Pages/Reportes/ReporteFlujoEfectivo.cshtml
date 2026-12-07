@@ -94,18 +94,31 @@
                 <a href="/Reportes/ReporteFlujoEfectivo" class="btn btn-outline-secondary btn-sm mb-2">Limpiar Filtros</a>
             </form>
 
-            <form method="post" asp-page-handler="ExportarExcel" class="m-0">
-                <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
-                <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
-                <input type="hidden" name="FechaInicio" value="@(Model.FechaInicio?.ToString("yyyy-MM-dd"))" />
-                <input type="hidden" name="FechaFin" value="@(Model.FechaFin?.ToString("yyyy-MM-dd"))" />
-                <input type="hidden" name="ExcluirPendientes" value="@Model.ExcluirPendientes.ToString().ToLower()" />
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                    <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor" />
+                    <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()" />
+                    <input type="hidden" name="FechaInicio" value="@(Model.FechaInicio?.ToString("yyyy-MM-dd"))" />
+                    <input type="hidden" name="FechaFin" value="@(Model.FechaFin?.ToString("yyyy-MM-dd"))" />
+                    <input type="hidden" name="ExcluirPendientes" value="@Model.ExcluirPendientes.ToString().ToLower()" />
 
-                <button type="submit" class="btn btn-success shadow-sm d-flex align-items-center gap-2">
-                    <i class="bi bi-file-earmark-excel text-white fs-5"></i> Exportar a Excel
-                </button>
-                
-            </form>
+                    <button type="submit" class="btn btn-success shadow-sm d-flex align-items-center gap-2">
+                        <i class="bi bi-file-earmark-excel text-white fs-5"></i> Exportar a Excel
+                    </button>
+                </form>
+
+                <form method="post" asp-page-handler="ExportarPdf" class="m-0">
+                    <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor" />
+                    <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()" />
+                    <input type="hidden" name="FechaInicio" value="@(Model.FechaInicio?.ToString("yyyy-MM-dd"))" />
+                    <input type="hidden" name="FechaFin" value="@(Model.FechaFin?.ToString("yyyy-MM-dd"))" />
+                    <input type="hidden" name="ExcluirPendientes" value="@Model.ExcluirPendientes.ToString().ToLower()" />
+
+                    <button type="submit" class="btn btn-danger shadow-sm d-flex align-items-center gap-2">
+                        <i class="bi bi-file-earmark-pdf text-white fs-5"></i> Exportar a PDF
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 

@@ -17,5 +17,6 @@ namespace Abstracciones.Interfaces.Flujo
         Task<EstadoResultadosResponse> ObtenerEstadoResultados(int idEmpresa, EstadoResultadosFiltro filtro);
         Task<BalanceComprobacionResponse> ObtenerBalanceComprobacion(int idEmpresa, BalanceComprobacionFiltro filtro);
         Task<ReporteCuentaPorCobrarResponse> ObtenerReporteCuentaPorCobrar(int idEmpresa, ReporteCuentaPorCobrarRequest request);
+        Task<TablaDinamicaResponse> GenerarTablaDinamicaAsync(int idEmpresa, TablaDinamicaRequest request);
     }
 }

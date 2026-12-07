@@ -138,24 +138,45 @@
             <i class="bi bi-file-earmark-spreadsheet me-1"></i> Desglose por Clasificación Contable
         </h6>
 
-        <form method="post" asp-page-handler="ExportarExcel" class="m-0">
-            <input type="hidden" name="FechaInicio1" value="@Model.FechaInicio1.ToString("yyyy-MM-dd")" />
-            <input type="hidden" name="FechaFin1" value="@Model.FechaFin1.ToString("yyyy-MM-dd")" />
-            @if (Model.FechaInicio2.HasValue)
-            {
-                <input type="hidden" name="FechaInicio2" value="@Model.FechaInicio2.Value.ToString("yyyy-MM-dd")" />
-            }
-            @if (Model.FechaFin2.HasValue)
-            {
-                <input type="hidden" name="FechaFin2" value="@Model.FechaFin2.Value.ToString("yyyy-MM-dd")" />
-            }
-            <input type="hidden" name="IncluirSinMovimiento" value="@Model.IncluirSinMovimiento.ToString().ToLower()" />
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                <input type="hidden" name="FechaInicio1" value="@Model.FechaInicio1.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="FechaFin1" value="@Model.FechaFin1.ToString("yyyy-MM-dd")" />
+                @if (Model.FechaInicio2.HasValue)
+                {
+                    <input type="hidden" name="FechaInicio2" value="@Model.FechaInicio2.Value.ToString("yyyy-MM-dd")" />
+                }
+                @if (Model.FechaFin2.HasValue)
+                {
+                    <input type="hidden" name="FechaFin2" value="@Model.FechaFin2.Value.ToString("yyyy-MM-dd")" />
+                }
+                <input type="hidden" name="IncluirSinMovimiento" value="@Model.IncluirSinMovimiento.ToString().ToLower()" />
 
-            <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
-                <i class="bi bi-file-earmark-excel text-white fs-5"></i>
-                <span class="fw-semibold">Exportar a Excel</span>
-            </button>
-        </form>
+                <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-excel text-white fs-5"></i>
+                    <span class="fw-semibold">Exportar a Excel</span>
+                </button>
+            </form>
+
+            <form method="post" asp-page-handler="ExportarPdf" class="m-0">
+                <input type="hidden" name="FechaInicio1" value="@Model.FechaInicio1.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="FechaFin1" value="@Model.FechaFin1.ToString("yyyy-MM-dd")" />
+                @if (Model.FechaInicio2.HasValue)
+                {
+                    <input type="hidden" name="FechaInicio2" value="@Model.FechaInicio2.Value.ToString("yyyy-MM-dd")" />
+                }
+                @if (Model.FechaFin2.HasValue)
+                {
+                    <input type="hidden" name="FechaFin2" value="@Model.FechaFin2.Value.ToString("yyyy-MM-dd")" />
+                }
+                <input type="hidden" name="IncluirSinMovimiento" value="@Model.IncluirSinMovimiento.ToString().ToLower()" />
+
+                <button type="submit" class="btn btn-danger d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-pdf text-white fs-5"></i>
+                    <span class="fw-semibold">Exportar a PDF</span>
+                </button>
+            </form>
+        </div>
     </div>
 
     <!-- SECCIONES: INGRESOS, COSTOS, GASTOS -->

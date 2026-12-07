@@ -94,5 +94,29 @@ namespace Web.Pages.Reportes
                 return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
             }
         }
+
+        public async Task<IActionResult> OnPostExportarPdfAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                var archivo = await _apiService.ExportarEstadoResultadosPdfAsync(
+                    FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento, token, HttpContext.RequestAborted);
+
+                return File(archivo.Contenido, "application/pdf", archivo.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
+                return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
+            }
+        }
     }
 }
