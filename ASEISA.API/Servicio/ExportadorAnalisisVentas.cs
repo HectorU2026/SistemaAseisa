@@ -23,10 +23,10 @@ public static class ExportadorAnalisisVentas
   using var libro=new XLWorkbook(new MemoryStream(ExcelHelper.GenerarExcelGenerico(filas,"Análisis de ventas",datos.Empresa)));
   var resumen=datos.Resumen.Select(x=>new Dictionary<string,object>{["Moneda"]=x.Moneda,["Órdenes"]=x.Ordenes,
    ["Facturas"]=x.Facturas,["TotalVendido"]=(object?)x.TotalVendido??"Sin moneda documentada",["ImpuestoVendido"]=(object?)x.ImpuestoVendido??"Sin moneda documentada"}).ToList();
-  AgregarHoja(libro,resumen,"Resumen",datos.Empresa);
+  FormatoReporteExcel.AgregarHoja(libro,resumen,"Resumen",datos.Empresa);
   var filtros=Filtros(datos,filtro).Select(x=>new Dictionary<string,object>{["Filtro"]=x.Key,["Valor"]=x.Value}).ToList();
   filtros.Insert(0,new(){["Filtro"]="Órdenes únicas en todos los resultados",["Valor"]=datos.TotalOrdenes});
-  AgregarHoja(libro,filtros,"Filtros",datos.Empresa);
+  FormatoReporteExcel.AgregarHoja(libro,filtros,"Filtros",datos.Empresa);
   var reporte=libro.Worksheet("Reporte");
   double[] anchos=[25,25,14,35,21,23,15,19,24,24,24,24,24];
   for(var i=0;i<anchos.Length;i++)reporte.Column(i+1).Width=anchos[i];
@@ -47,14 +47,8 @@ public static class ExportadorAnalisisVentas
    FormatoReporteExcel.Importes(hojaResumen.Range(fila,4,fila,5),datos.Resumen[i].Moneda);
    hojaResumen.Cell(fila,4).Style.Font.Bold=true;hojaResumen.Cell(fila,4).Style.Font.FontColor=XLColor.FromHtml("#202535");
   }
-  var hojaFiltros=libro.Worksheet("Filtros");hojaFiltros.Column(1).Width=36;hojaFiltros.Column(2).Width=110;
-  hojaFiltros.Column(2).Style.Alignment.WrapText=true;hojaFiltros.Rows(5,filtros.Count+4).AdjustToContents();
+  FormatoReporteExcel.Filtros(libro.Worksheet("Filtros"),filtros.Count);
   using var salida=new MemoryStream();libro.SaveAs(salida);return salida.ToArray();
- }
- private static void AgregarHoja(XLWorkbook libro,List<Dictionary<string,object>> filas,string titulo,string empresa)
- {
-  using var hoja=new XLWorkbook(new MemoryStream(ExcelHelper.GenerarExcelGenerico(filas,titulo,empresa)));
-  hoja.Worksheet(1).CopyTo(libro,titulo);
  }
  public static byte[] Pdf(AnalisisVentasResponse datos,AnalisisVentasFiltro filtro)
  {
@@ -73,6 +67,27 @@ public static class ExportadorAnalisisVentas
 // Formato común de exportaciones, sin tocar valores, filtros ni estilos de los reportes anteriores.
 public static class FormatoReporteExcel
 {
+ public static void AgregarHoja(XLWorkbook libro,List<Dictionary<string,object>> filas,string titulo,string empresa)
+ {
+  using var hoja=new XLWorkbook(new MemoryStream(ExcelHelper.GenerarExcelGenerico(filas,titulo,empresa)));
+  hoja.Worksheet(1).CopyTo(libro,titulo);
+ }
+ public static void Filtros(IXLWorksheet hoja,int cantidad)
+ {
+  hoja.Column(1).Width=36;hoja.Column(2).Width=95;
+  hoja.Range(5,1,cantidad+4,2).Style.Alignment.WrapText=true;
+  hoja.Range(5,1,cantidad+4,2).Style.Alignment.Vertical=XLAlignmentVerticalValues.Top;
+  // AdjustToContents no siempre mide el texto ajustado: estimar líneas tras fijar anchos.
+  for(var fila=5;fila<cantidad+5;fila++){
+   var lineas=1;
+   for(var col=1;col<=2;col++){
+    var capacidad=Math.Max(1,(int)(hoja.Column(col).Width*.8));
+    var total=hoja.Cell(fila,col).GetString().Split('\n').Sum(t=>Math.Max(1,(int)Math.Ceiling(t.Length/(double)capacidad)));
+    lineas=Math.Max(lineas,total);
+   }
+   hoja.Row(fila).Height=Math.Max(30,18*lineas+12);
+  }
+ }
  public static void Importes(IXLRange rango,string moneda)
  {
   rango.Style.NumberFormat.Format=PresentacionReportes.FormatoExcel(moneda);
