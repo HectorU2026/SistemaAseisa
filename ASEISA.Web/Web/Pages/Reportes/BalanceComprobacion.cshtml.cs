@@ -100,5 +100,36 @@ namespace Web.Pages.Reportes
                 return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
             }
         }
+
+
+        public async Task<IActionResult> OnPostExportarPdfAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                var archivo = await _apiService.ExportarBalanceComprobacionPdfAsync(
+                    FechaInicio,
+                    FechaFin,
+                    CodigoCuentaInicio,
+                    CodigoCuentaFin,
+                    IncluirSinMovimiento,
+                    token,
+                    HttpContext.RequestAborted);
+
+                return File(archivo.Contenido, "application/pdf", archivo.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
+                return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
+            }
+        }
     }
 }

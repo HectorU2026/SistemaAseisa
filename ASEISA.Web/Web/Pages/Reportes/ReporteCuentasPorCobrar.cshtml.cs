@@ -116,5 +116,29 @@ namespace Web.Pages.Reportes
                 return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
             }
         }
+
+        public async Task<IActionResult> OnPostExportarPdfAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                var archivo = await _apiService.ExportarCuentasPorCobrarPdfAsync(
+                    IdCliente, SoloVencidas, FechaCorte, token, HttpContext.RequestAborted);
+
+                return File(archivo.Contenido, "application/pdf", archivo.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+            }
+        }
     }
 }
