@@ -400,3 +400,10 @@
 .reporte-operativo .rep-total {font-weight:700;color:var(--rep-texto);}
 .reporte-operativo .rep-paginacion {display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;font-size:.82rem;color:var(--rep-muted);}
 @media(max-width:767.98px){.reporte-operativo .rep-estados-grupos {grid-template-columns:1fr;}.reporte-operativo .rep-filtros-acciones {justify-content:flex-start;}.reporte-operativo .rep-filtros {padding:16px;}}
+
+/* Ajustes exclusivos de REP-004: conservar el consecutivo y compactar sin alterar otros reportes. */
+.reporte-compras .rep-tabla th,.reporte-compras .rep-tabla td {padding:12px 8px;}
+.reporte-compras .rep-tabla th:first-child,.reporte-compras .rep-tabla td:first-child {width:1%;white-space:nowrap;}
+.reporte-compras .rep-tabla td:nth-child(2) {min-width:9rem;max-width:16rem;overflow-wrap:anywhere;}
+.reporte-compras .rep-tabla th:nth-child(4),.reporte-compras .rep-tabla td:nth-child(4) {width:6rem;}
+.reporte-compras .rep-estado-advertencia {background:#fff1cf;color:#946200;}

@@ -530,3 +530,114 @@ Pendiente: ejecutar el procedimiento real y probar el recorrido Web → API → 
 | **Total** | **1086** | **0** |
 
 No hubo pruebas bloqueadas por Windows en este cierre. Las integraciones contra SQL no se ejecutaron, conforme a la restricción de no publicar ni modificar la base. No equivalen a pruebas omitidas de una suite ejecutada: requieren una siguiente validación integral autorizada. Hash SHA256 del DACPAC temporal Sql160: 4B85AD6E929F43C4CA10934F963E6B84DBA0F92349A4A8DD62F315ADD1460D4F.
+
+
+## REP-004 — Análisis de compras (2026-12-06)
+
+### Fuente y escenarios
+
+Fuente oficial: G1_SC603_K_Requerimientos (5).xlsx, hoja Reportes, filas 21–25. Roles: Administrador y Contador. Se habilita la tarjeta Análisis de Compras del Centro de Reportes, ruta /Reportes/AnalisisCompras. REP-005 permanece deshabilitado y fuera del alcance.
+
+| Escenario oficial | Implementación | Comprobación |
+|---|---|---|
+| 1. Consulta por empresa y período, cantidad de órdenes, monto comprado y proveedor | Empresa autenticada; detalle por documento, cantidad de órdenes efectivas y monto comprado facturado por moneda | Pruebas HTTP API/Flujo con DA simulado, contratos SQL y SSDT |
+| 2. Filtro por proveedor | Catálogo empresarial independiente de las operaciones; validación SQL de pertenencia | API y Razor con filtro individual y combinado |
+| 3. Filtro por estados (solicitud, enviada, orden y cancelada) | Selección múltiple, catálogo dinámico por nombre semántico del flujo e IDs obtenidos de ESTADO; incluye Facturada y estados históricos usados en la empresa | API, Razor y contratos SQL; no requiere filas asociadas para mostrar un estado válido |
+| 4. Período sin órdenes | Colección vacía, mensaje informativo, sin exportación de archivos vacíos | API y Razor |
+| 5. Fechas inconsistentes | ModelState, contrato tipado, Flujo y SQL rechazan rangos inválidos | API y Razor; validación antes de consultar datos |
+
+### Fuentes, compatibilidad y reglas
+
+- Revisión de solo lectura: localhost → JACP-DESKTOP130 / ASEISA_BD, ID 5. Se encontraron 14 documentos en ORDEN_COMPRA: 6 Cancelada, 5 Facturada, 1 Orden de compra, 1 Solicitud de cotizacion y 1 Solicitud enviada. FACTURA_PROVEEDOR contiene 5 facturas con moneda documentada. UQ_FACTURA_PROVEEDOR_ORDEN está habilitada, por lo que cada orden tiene como máximo una factura vinculada. Estas consultas no ejecutaron procedimientos ni generaron auditoría de negocio.
+- La tarjeta anterior estaba deshabilitada. ObtenerCompras y ObtenerCompra aportan referencias de estados y relaciones, pero muestran EMPRESA.moneda_base actual; además ObtenerCompras registra auditoría de consulta. No se reutilizan como fuente del nuevo reporte: se crea un procedimiento de lectura para evitar inferir moneda histórica y evitar consultas operativas con efectos laterales.
+- El período se aplica a ORDEN_COMPRA.fecha_emision, con ambos días incluidos. Es un análisis de las órdenes emitidas en ese período, no un libro contable ni un informe por fecha de recepción, pago o factura.
+- Una fila por ORDEN_COMPRA. La relación con FACTURA_PROVEEDOR es 0..1, validada por orden, empresa y proveedor. No se unen detalles, recepciones, obligaciones ni pagos, de modo que no se multiplican importes. El proveedor también se restringe a la misma empresa.
+- TotalRegistros cuenta todos los documentos filtrados (incluye solicitudes y cancelaciones). TotalOrdenes cuenta los estados Orden de compra y Facturada; no presenta solicitudes ni cancelaciones como órdenes efectivas. Ambos conceptos se mantienen separados.
+- Monto comprado (facturado) suma exclusivamente las facturas de proveedor vinculadas a documentos no cancelados. Se toman subtotal, descuento, impuesto, total y moneda de FACTURA_PROVEEDOR; no se recalculan con precios o impuestos actuales. Sin factura se muestran los valores guardados en la orden únicamente como importes del documento. No se considera llegada confirmada, una obligación o el nombre del estado como sustituto de una factura documentada.
+- ORDEN_COMPRA no almacena moneda histórica. No se agregan columnas ni se modifica el proceso de Compras: sin una factura que documente la moneda, se muestra SIN DOCUMENTAR. Sus valores individuales siguen visibles, sin símbolo atribuido, pero los consolidados de esa categoría son NULL. El reporte indica cuántos documentos tienen esta limitación. No existe un total global que sume monedas incompatibles. No se utiliza el tipo de cambio actual ni se inventa uno histórico.
+- Las monedas documentadas se consolidan por separado. Ordenar por importe agrupa primero por moneda para evitar un ranking que compare CRC con USD. Los otros órdenes son fecha, número, proveedor, estado y moneda; IdOrden resuelve empates. El nombre del proveedor es el actual del catálogo y esta limitación se declara en Web, Excel y PDF.
+- Estados: se obtienen de ESTADO por los nombres del flujo existente (Solicitud de cotizacion, Solicitud enviada, Orden de compra, Cancelada, Facturada), incluso sin documentos, y se conservan además los estados históricos usados en órdenes de la empresa. No se crean catálogos ni se codifican sus IDs. Los proveedores sin compras y los inactivos también son seleccionables para no ocultar historial.
+- Las limitaciones heredadas de facturación manual/contado no se resuelven ni se modifican aquí: una compra sin factura vinculada no se incorpora al monto facturado por inferencia. Si se desea reconstruir moneda histórica o medir compromisos en una moneda común, requerirá una decisión y un cambio independiente previamente autorizado.
+
+### Arquitectura, presentación y seguridad
+
+Se conserva Web → API → Flujo → DA → dbo.ObtenerAnalisisCompras. GET /api/Reportes/AnalisisCompras y sus rutas /Catalogos, /Excel y /Pdf requieren Administrador o Contador, sin caché. La empresa procede del usuario activo, no de un parámetro del navegador; se conserva la revalidación central existente. SQL valida proveedor y estados antes de devolver filas.
+
+Se reutilizan ReportesApiService, ValidarRespuestaAnalisis, reportes.css, _IndicadorReporte, PresentacionReportes, CantidadReporte, ExcelHelper, FormatoReporteExcel y DocumentoReportePdf. No se cambian los cálculos, SQL ni exportadores de REP-001/002/003. La búsqueda es literal por orden, factura y nombre de proveedor; no construye SQL dinámico. Los errores de validación se presentan con el manejo existente y los técnicos conservan su tratamiento centralizado (no se muestran como resultados vacíos).
+
+Excel tiene Reporte, Resumen y Filtros, importes numéricos y símbolos sólo cuando la moneda está documentada. Se ajustan texto y alturas; cada fila identifica su moneda. PDF conserva logo, empresa, indicadores, filtros, reglas, tabla con encabezados repetidos y paginación. Ambas exportaciones solicitan todos los resultados, ignorando únicamente el límite de página y manteniendo filtros y orden. Los nombres contienen reporte, empresa y fecha.
+
+### Archivos nuevos
+
+- Compartido/Reportes/AnalisisCompras.cs: filtros, catálogos, operaciones, resúmenes y presentación específica.
+- ASEISA.API/Abstracciones/Interfaces/DA/IAnalisisComprasDA.cs e Interfaces/Flujo/IAnalisisComprasFlujo.cs.
+- ASEISA.API/API/Controllers/AnalisisComprasController.cs; DA/AnalisisComprasDA.cs; Flujo/AnalisisComprasFlujo.cs; Servicio/ExportadorAnalisisCompras.cs.
+- ASEISA.API/BD/dbo/Stored Procedures/ObtenerAnalisisCompras.sql.
+- ASEISA.Web/Web/Servicios/ReportesApiService.AnalisisCompras.cs; Pages/Reportes/AnalisisCompras.cshtml y .cshtml.cs.
+- scripts/Reportes-ActualizarREP004.sql.
+- tests/ReportesVentas/API/PruebasAnalisisCompras.cs; tests/ReportesVentas/rep004-contratos.cjs.
+
+### Archivos existentes modificados
+
+- ASEISA.API/API/Program.cs: registro de DA y Flujo.
+- ASEISA.API/Abstracciones/Abstracciones.csproj y ASEISA.Web/Abstracciones/Abstracciones.csproj: enlace al contrato compartido.
+- ASEISA.API/BD/BD.sqlproj: inclusión del procedimiento nuevo.
+- Compartido/Errores/ErroresSql.cs: traducción controlada del error de validación 51801.
+- ASEISA.Web/Web/Pages/Reportes/Index.cshtml: habilitación y restricción de la tarjeta.
+- tests/ReportesVentas/API/Program.cs; tests/ReportesVentas/Web/Program.cs; tests/Ejecutar-Regresiones.ps1: pruebas nuevas junto a las anteriores.
+- tests/ReportesVentas/rep002-contratos.cjs: normaliza exclusivamente CRLF/LF al comparar la definición canónica con el script. La suite detectó una diferencia de fin de línea tras el checkout; se comprobó que instrucciones, comentarios y contenido eran idénticos. Se conserva la comparación íntegra de las definiciones y no se modifican los objetos de REP-002 ni se debilitan sus comprobaciones.
+- MODULO-REPORTES.md: documentación del cierre.
+
+### Validaciones y artefactos
+
+- API/Web Release compilan sin errores. Última compilación incremental: API 3 advertencias de paquetes/analizador existentes, Web 0 advertencias. La compilación completa inicial de API conserva 89 advertencias preexistentes; no se corrigen módulos ajenos para ocultarlas.
+- SSDT/MSBuild de Visual Studio: compilación temporal Sql160 correcta, sin errores ni advertencias. DACPAC: %TEMP%/ASEISA-REP004-Sql160/BD.dacpac. model.xml confirma Sql160 e inclusión del procedimiento; el proyecto permanente no cambia de plataforma. SHA256: B51995A9174DFCE7467397E44AB7980375B2982E8845A1E412522D24A5BA2D79.
+- ScriptDom Sql160: cero errores de sintaxis en procedimiento y actualizador. Los contratos verifican que el script incluye la definición autoritativa exacta, sin DML sobre datos de negocio ni cambios estructurales.
+- Pruebas API/Flujo y Razor usan aplicaciones reales alojadas con DA/servicios remotos simulados; los controles de cálculo del procedimiento también tienen comprobaciones estáticas. Esto no sustituye ejecutar Dapper/SQL reales. No se publicó ni se ejecutó el procedimiento nuevo en ASEISA_BD.
+- Archivos reales sintéticos: %TEMP%/ASEISA-REP004/AnalisisCompras.xlsx y AnalisisCompras.pdf. Se inspeccionaron visualmente las dos páginas del PDF. Excel abrió el XLSX en sólo lectura y exportó sus hojas Reporte y Filtros a PDF sin guardar modificaciones; las reglas extensas se leen completas y los importes conservan su moneda o la advertencia de moneda no documentada. No contienen datos extraídos de la base habitual.
+
+### Sincronización y prueba manual (no ejecutadas)
+
+1. Revise el destino y disponga de respaldo según su procedimiento habitual. Sólo se incorpora dbo.ObtenerAnalisisCompras: no hay nuevas columnas, tablas, índices, restricciones, triggers ni datos de PostDeploy.
+2. Elija Schema Compare seleccionando exclusivamente este procedimiento, o scripts/Reportes-ActualizarREP004.sql. El script exige JACP-DESKTOP130 / ASEISA_BD / ID 5, rechaza transacciones externas y mantiene @aprobar=0. Sólo después de revisar destino, contenido y respaldo, cambie personalmente @aprobar a 1 para aplicarlo. Usa CREATE OR ALTER en transacción, por lo que es idempotente y no duplica objetos ni modifica datos.
+3. No publique todo el DACPAC ni vuelva a ejecutar actualizadores anteriores sin revisar diferencias ajenas. Compile/reinicie API y Web.
+4. Ingrese como Administrador o Contador y abra Reportes → Análisis de Compras. Seleccione un rango por fecha de emisión de órdenes que contenga las compras de prueba.
+5. Coteje el detalle con ORDEN_COMPRA y el monto facturado con FACTURA_PROVEEDOR por empresa y moneda. Verifique que las solicitudes y cancelaciones permanezcan visibles según el filtro, pero no incrementen el monto facturado; las órdenes sin factura no deben adquirir la moneda actual de la empresa.
+6. Pruebe proveedor individual, proveedor sin operaciones, múltiples estados, estado sin documentos, período vacío, fechas inválidas y búsqueda combinada. Revise ordenamiento, empates, paginación y Restablecer. Compruebe que Exportar desde una página intermedia incluya todos los resultados filtrados, con idénticos importes, resumen y orden en Web/Excel/PDF.
+7. Con identidades/fixtures autorizadas en una copia aislada, pruebe roles distintos de Administrador/Contador, proveedor de otra empresa, estados no válidos, empresa manipulada y caída de API. No deben devolver información ajena ni mostrar una falla técnica como reporte vacío. Revise la presentación en escritorio y móvil y el rendimiento con el volumen real.
+8. No cree operaciones ni complete moneda histórica manualmente sólo para validar este reporte. Las pruebas integrales Web → API → Dapper → SQL quedan pendientes de la sincronización autorizada; no se declararon ejecutadas.
+
+No se modificaron datos de ASEISA_BD, no se ejecutó el actualizador, no se publicaron cambios, no se realizaron commits/push y no se avanzó con REP-005.
+
+
+### Resultados finales de REP-004
+
+| Suite | Aprobadas | Fallidas |
+|---|---:|---:|
+| ASEISA | 523 | 0 |
+| Seguridad | 121 | 0 |
+| Dapper/Bancos | 7 | 0 |
+| Filtros Cuentas por Pagar | 16 | 0 |
+| API Reportes REP-001 a REP-004 | 269 | 0 |
+| Razor Reportes REP-001 a REP-004 | 82 | 0 |
+| JavaScript Contabilidad/Compras/Mensajes/Registro/Moneda | 70 | 0 |
+| Contratos SQL REP-001/REP-002/REP-003/REP-004 | 17 / 39 / 22 / 24 | 0 |
+| **Total** | **1190** | **0** |
+
+Evidencia: %TEMP%/ASEISA-REP004-Cierre-Final/resultados.json, con logs por suite. No hubo comprobaciones bloqueadas por Smart App Control; las integraciones SQL no se ejecutaron conforme al alcance autorizado. La interrupción temporal por límite de revisión automática de permisos se resolvió antes del cierre y no dejó operaciones pendientes.
+
+
+## REP-004 — Ajustes exclusivamente visuales (2026-12-07)
+
+- Web y PDF muestran los importes sin moneda histórica únicamente con formato numérico es-CR, sin símbolos ni el texto repetido entre paréntesis. La columna Moneda muestra «Sin documentar»; los criterios originales se conservan sin cambios.
+- Sólo se omite la tarjeta de monto facturado SIN DOCUMENTAR cuando su conteo de facturas es cero. Se conserva el indicador de documentos sin moneda histórica. Si existe al menos una factura sin moneda, la tarjeta sigue visible. No se filtran operaciones ni se modifica Resumen; Excel conserva todas sus filas y valores.
+- Web reutiliza rep-documento para impedir que el consecutivo se divida. El espaciado y los anchos de las columnas se compactan con reglas CSS limitadas a reporte-compras: proveedor admite ajuste de texto y los importes/consecutivos conservan su integridad. Se mantiene el desplazamiento horizontal de seguridad en pantallas pequeñas.
+- Estados: Facturada verde, Cancelada rojo, Orden de compra azul, Solicitud enviada ámbar y Solicitud de cotización gris. Web reutiliza las clases existentes con una variante ámbar exclusiva de REP-004; PDF aplica esos colores al texto de Estado. DocumentoReportePdf incorpora una opción de color por columna, desactivada por defecto: los otros reportes conservan su apariencia.
+
+Archivos de este ajuste: Compartido/Reportes/AnalisisCompras.cs; ASEISA.Web/Web/Pages/Reportes/AnalisisCompras.cshtml; ASEISA.Web/Web/wwwroot/css/reportes.css; ASEISA.API/Servicio/ExportadorAnalisisCompras.cs; ASEISA.API/Servicio/DocumentoReportePdf.cs; tests/ReportesVentas/API/PruebasAnalisisCompras.cs; tests/ReportesVentas/Web/Program.cs; MODULO-REPORTES.md.
+
+Validaciones: 1196 comprobaciones aprobadas, cero fallidas. API Reportes: 273; Razor Reportes: 84; restantes suites: 839. Se conservaron todas las pruebas de cálculo, filtros, permisos, exportación y aislamiento; se añadieron comprobaciones de presentación, tarjeta con cero/una factura, colores y consecutivos. Evidencia en %TEMP%/ASEISA-REP004-Visual-Final/resultados.json y logs. API y Web Release compilan sin errores (última compilación incremental: API 3 advertencias existentes de paquetes/analizador, Web 0).
+
+Se regeneraron Excel y PDF sintéticos en %TEMP%/ASEISA-REP004. Se inspeccionaron visualmente ambas páginas del PDF, comprobando el nuevo texto, la ausencia de la tarjeta vacía, los colores y la alineación. Las verificaciones del XLSX mantienen sus tres hojas, importes numéricos, símbolos por moneda, conciliación y ajuste de Filtros. La Web se verificó mediante Razor real con API simulada y revisión de los estilos; queda la revisión manual en navegador con la resolución de trabajo habitual, especialmente los consecutivos largos y el comportamiento móvil.
+
+No se modificaron cálculos, filtros, reglas, permisos, datos ni objetos SQL. No se requiere sincronización SQL adicional ni ejecutar actualizadores por este ajuste. No se consultó ni modificó la base, no se hicieron commits/push y no se avanzó con REP-005.

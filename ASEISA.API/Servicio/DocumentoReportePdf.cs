@@ -4,7 +4,7 @@ using QuestPDF.Infrastructure;
 namespace Servicio;
 
 public sealed record IndicadorReportePdf(string Titulo,string Valor,string Detalle);
-public sealed record ColumnaReportePdf(string Titulo,float Ancho,bool Monetaria=false,bool Destacar=false);
+public sealed record ColumnaReportePdf(string Titulo,float Ancho,bool Monetaria=false,bool Destacar=false,Func<string,string>? ColorTexto=null);
 
 // Plantilla optativa para los reportes nuevos. No cambia generadores de otros módulos.
 public static class DocumentoReportePdf
@@ -15,7 +15,7 @@ public static class DocumentoReportePdf
    ??throw new InvalidOperationException("No se encontró el recurso gráfico del reporte.");
   using var copia=new MemoryStream();entrada.CopyTo(copia);return copia.ToArray();
  });
- public static byte[] Generar(string titulo,string empresa,IReadOnlyDictionary<string,string> filtros,IEnumerable<IndicadorReportePdf> indicadores,ColumnaReportePdf[] columnas,IEnumerable<string[]> filas,string tituloResultados="Detalle de operaciones")
+ public static byte[] Generar(string titulo,string empresa,IReadOnlyDictionary<string,string> filtros,IEnumerable<IndicadorReportePdf> indicadores,ColumnaReportePdf[] columnas,IEnumerable<string[]> filas,string tituloResultados="Detalle de operaciones",bool expandirIndicadores=false)
  {
   return Document.Create(documento=>documento.Page(pagina=>{
    pagina.Size(PageSizes.A4.Landscape());pagina.Margin(24);pagina.DefaultTextStyle(x=>x.FontSize(8).FontColor(Oscuro));
@@ -43,7 +43,7 @@ public static class DocumentoReportePdf
       c.Item().PaddingVertical(4).Text(indicador.Valor).FontSize(15).Bold().FontColor(Oscuro);
       c.Item().Text(indicador.Detalle).FontSize(8).FontColor(Gris);
      });
-     for(var i=grupo.Length;i<3;i++)row.RelativeItem();
+     if(!expandirIndicadores)for(var i=grupo.Length;i<3;i++)row.RelativeItem();
     });
     col.Item().Border(1).BorderColor(Borde).Padding(9).Column(c=>{
      c.Item().Text("FILTROS APLICADOS").FontSize(8).SemiBold().FontColor(Gris);
@@ -68,6 +68,7 @@ public static class DocumentoReportePdf
        if(columnas[i].Monetaria)celda=celda.AlignRight();
        var texto=celda.Text(fila[i]).FontSize(7.5f);
        if(columnas[i].Destacar)texto.SemiBold().FontColor(Oscuro);
+       if(columnas[i].ColorTexto is not null)texto.SemiBold().FontColor(columnas[i].ColorTexto!(fila[i]));
       }
       indice++;
      }
