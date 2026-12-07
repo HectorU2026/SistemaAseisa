@@ -138,6 +138,8 @@ builder.Services.AddScoped<IMetodoPagoDA, MetodoPagoDA>();
 builder.Services.AddScoped<ICuentaContableDA, CuentaContableDA>();
 builder.Services.AddScoped<ICuentaContableFlujo, CuentaContableFlujo>();
 
+builder.Services.AddScoped<IVentasVendedorDA, VentasVendedorDA>();
+builder.Services.AddScoped<IVentasVendedorFlujo, VentasVendedorFlujo>();
 builder.Services.AddScoped<IAnalisisVentasDA, AnalisisVentasDA>();
 builder.Services.AddScoped<IAnalisisVentasFlujo, AnalisisVentasFlujo>();
 builder.Services.AddScoped<IReportesDA, ReportesDA>();

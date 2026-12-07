@@ -1,0 +1,13 @@
+@model Web.Modelos.ResponsableVentaVista
+<div class="col-md-6">
+ <label for="ResponsableComercial" class="panel-label">Responsable comercial</label>
+ <select id="ResponsableComercial" name="Cotizacion.IdVendedorResponsable" class="form-select input-panel">
+  <option value="">@(Model.EsEdicion?"Conservar responsable actual (sin completar históricos)":"Seleccione al responsable comercial")</option>
+  @if(Model.Actual.HasValue&&!Model.Opciones.Any(x=>x.IdUsuario==Model.Actual)){
+   <option value="@Model.Actual" selected>@(Model.NombreActual??"Responsable actual (conservar)")</option>
+  }
+  @foreach(var persona in Model.Opciones){<option value="@persona.IdUsuario" selected="@(Model.Actual==persona.IdUsuario)">@persona.Nombre</option>}
+ </select>
+ @if(Model.EsEdicion){<input type="hidden" name="Cotizacion.CambiarVendedor" value="true" />}
+ <small class="text-muted">@(Model.EsAdministrador?"Seleccione un vendedor habilitado o su propia cuenta si realiza la gestión comercial.":"Sólo puede asignarse a sí mismo. La atribución existente se conserva si no la cambia.") Una vez facturada, la atribución se conserva como histórico.</small>
+</div>
