@@ -45,7 +45,7 @@
             Icono = "bi-box-seam",
             Reportes = new[]
             {
-                (Icono: "bi-cart", Nombre: "Análisis de Compras", Ruta: "/Reportes/AnalisisCompras", Disponible: false),
+                (Icono: "bi-cart", Nombre: "Análisis de Compras", Ruta: "/Reportes/AnalisisCompras", Disponible: true),
                 (Icono: "bi-boxes", Nombre: "Existencias", Ruta: "/Reportes/Existencias", Disponible: false),
                 (Icono: "bi-arrow-left-right", Nombre: "Movimientos de Inventario", Ruta: "/Reportes/MovimientosInventario", Disponible: false),
                 (Icono: "bi-search", Nombre: "Trazabilidad de Producto", Ruta: "/Reportes/TrazabilidadProducto", Disponible: false)
@@ -93,7 +93,7 @@
             <div class="row g-4">
                 @foreach (var rep in categoria.Reportes)
                 {
-                    if((rep.Ruta == "/Reportes/AnalisisVentas" || rep.Ruta == "/Reportes/VentasVendedor" || rep.Ruta == "/Reportes/VentasCliente") && !User.IsInRole("Administrador") && !User.IsInRole("Contador")){ continue; }
+                    if((rep.Ruta == "/Reportes/AnalisisVentas" || rep.Ruta == "/Reportes/VentasVendedor" || rep.Ruta == "/Reportes/VentasCliente" || rep.Ruta == "/Reportes/AnalisisCompras") && !User.IsInRole("Administrador") && !User.IsInRole("Contador")){ continue; }
                     <div class="col-md-6 col-lg-4">
                         @if (rep.Disponible)
                         {
