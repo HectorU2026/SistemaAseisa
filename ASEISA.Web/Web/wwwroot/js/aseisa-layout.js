@@ -1,4 +1,18 @@
-﻿
+// Una única opción activa; se normalizan los alias Razor /Index y las anclas.
+function seleccionarNavegacion(enlaces,ruta,hash,origen='https://aseisa.invalid'){
+ const normalizar=p=>(p.toLowerCase().replace(/\/index$/,'').replace(/\/$/,'')||'/');
+ const actual=normalizar(ruta),ancla=hash.toLowerCase();
+ const urls=enlaces.map(e=>new URL(e,origen));
+ let i=urls.findIndex(u=>u.origin===origen&&normalizar(u.pathname)===actual&&u.hash.toLowerCase()===ancla);if(i>=0)return i;
+ if(actual==='/')return urls.findIndex(u=>normalizar(u.pathname)==='/'&&!u.hash);
+ let destino=/^\/(usuarios)(\/|$)/.test(actual)?'/usuarios':/^\/(configuracion|terminopago|metodopago)(\/|$)/.test(actual)?'/configuracion':actual.startsWith('/sistema/bitacora')?'/sistema/bitacora':null;
+ if(destino)return urls.findIndex(u=>normalizar(u.pathname)===destino);
+ const grupo=/^\/(ventas|facturacion|contacto)(\/|$)/.test(actual)?'#comercial':/^\/(inventario|compras|activosfijos)(\/|$)/.test(actual)?'#operaciones':/^\/(banco|cuentasporcobrar|cuentasporpagar|contabilidad|reportes)(\/|$)/.test(actual)?'#finanzas':null;
+ return grupo?urls.findIndex(u=>normalizar(u.pathname)==='/'&&u.hash===grupo):-1;
+}
+if(typeof module==='object'&&module.exports)module.exports={seleccionarNavegacion};
+if(typeof document!=='undefined')
+
 document.addEventListener("DOMContentLoaded", () => {
 
     const toggle = document.getElementById("erpMenuToggle");
@@ -29,46 +43,10 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // Marcar la navegación activa
-    const currentPath = window.location.pathname.toLowerCase();
-    const currentHash = window.location.hash.toLowerCase();
-
-    const links = document.querySelectorAll(".erp-nav-link");
-
-    links.forEach(link => {
-        link.classList.remove("active");
-
-        const url = new URL(link.href, window.location.origin);
-
-        if (
-            url.pathname.toLowerCase() === currentPath &&
-            url.hash.toLowerCase() === currentHash
-        ) {
-            link.classList.add("active");
-            link.setAttribute("aria-current", "page");
-        } else {
-            link.removeAttribute("aria-current");
-        }
-    });
-
-    window.addEventListener("hashchange", () => {
-        const hash = window.location.hash.toLowerCase();
-
-        links.forEach(link => {
-            const url = new URL(link.href, window.location.origin);
-            const active =
-                url.pathname.toLowerCase() ===
-                    window.location.pathname.toLowerCase() &&
-                url.hash.toLowerCase() === hash;
-
-            link.classList.toggle("active", active);
-
-            if (active) {
-                link.setAttribute("aria-current", "page");
-            } else {
-                link.removeAttribute("aria-current");
-            }
-        });
-    });
-
+    const links = [...document.querySelectorAll('a.erp-nav-link[href]')];
+    function actualizar(){
+        const activo=seleccionarNavegacion(links.map(l=>l.href),window.location.pathname,window.location.hash,window.location.origin);
+        links.forEach((link,i)=>{link.classList.toggle('active',i===activo);if(i===activo)link.setAttribute('aria-current',window.location.hash?'location':'page');else link.removeAttribute('aria-current');});
+    }
+    actualizar();window.addEventListener('hashchange',actualizar);
 });

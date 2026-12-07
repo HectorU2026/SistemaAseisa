@@ -62,11 +62,7 @@
                     GENERAL
                 </div>
 
-                <nav class="erp-nav">                    @if(User.IsInRole("Administrador"))
-                    {
-                        <a asp-page="/Usuarios/Index" class="erp-nav-link"><i class="bi bi-people"></i><span>Usuarios y solicitudes</span></a>
-                    }
-
+                <nav class="erp-nav">
                     <a asp-page="/Index"
                        class="erp-nav-link"
                        data-page="dashboard">
@@ -111,62 +107,19 @@
 
                     </a>
 
-                    <a asp-page="/Index"
-                       asp-fragment="administracion"
-                       class="erp-nav-link">
 
-                        <i class="bi bi-gear"></i>
-                        <span>Administración</span>
-
-                    </a>
-
-                </nav>
-                
-                @if(User.Claims.Any(c=>c.Type==System.Security.Claims.ClaimTypes.Role&&c.Value!="Cliente")){<nav class="erp-nav"><a asp-page="/Compras/Listado" class="erp-nav-link"><i class="bi bi-truck"></i><span>Compras</span></a></nav>}
-                <div class="erp-sidebar-caption">
-                    CONFIGURACIÓN
-                </div>
-
-                <nav class="erp-nav">
-
-                    <a asp-page="/TerminoPago/Listado_TerminoPago"
-                       class="erp-nav-link"
-                       asp-route-Busqueda=""
-                       title="Administrar términos de pago">
-
-                        <i class="bi bi-calendar-check"></i>
-                        <span>Términos de pago</span>
-
-                    </a>
-
-                    <a asp-page="/MetodoPago/Listado_MetodoPago"
-                       class="erp-nav-link"
-                       asp-route-Busqueda=""
-                       title="Administrar métodos de pago">
-
-                        <i class="bi bi-credit-card"></i>
-                        <span>Métodos de pago</span>
-
-                    </a>
 
                 </nav>
 
-                <div class="erp-sidebar-caption">
-                    SISTEMA
-                </div>
 
-                <nav class="erp-nav">
+                @if(Web.Modelos.CentroConfiguracion.Visible(User)){<div class="erp-sidebar-caption">CONFIGURACIÓN</div><nav class="erp-nav"><a asp-page="/Configuracion/Index" class="erp-nav-link"><i class="bi bi-gear"></i><span>Configuración general</span></a></nav>}
 
-                    <a asp-page="/Index"
-                       asp-fragment="administracion"
-                       class="erp-nav-link">
+                @if(User.IsInRole("Administrador")||User.IsInRole("Contador")){
+                <div class="erp-sidebar-caption">SISTEMA</div><nav class="erp-nav">
+                @if(User.IsInRole("Administrador")){<a asp-page="/Usuarios/Index" class="erp-nav-link"><i class="bi bi-person-gear"></i><span>Usuarios y accesos</span></a>}
+                <a asp-page="/Sistema/Bitacora" class="erp-nav-link"><i class="bi bi-journal-text"></i><span>Bitácora de operaciones</span></a>
+                </nav>}
 
-                        <i class="bi bi-person-gear"></i>
-                        <span>Usuarios y accesos</span>
-
-                    </a>
-
-                </nav>
 
 
                 }
@@ -193,7 +146,7 @@
                 </div>
 
                 <div class="erp-version">
-                    ASEISA ERP · Versión de desarrollo
+                    ASEISA ERP<environment include="Development"> · Entorno de desarrollo</environment>
                 </div>
 
             </div>
