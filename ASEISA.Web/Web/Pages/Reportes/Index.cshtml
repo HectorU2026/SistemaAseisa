@@ -56,7 +56,7 @@
             Reportes = new[]
             {
                 (Icono: "bi-magic", Nombre: "Reportes Ad-Hoc", Ruta: "/Reportes/ReporteAdHoc", Disponible: true),
-                (Icono: "bi-pie-chart", Nombre: "Tablas Dinámicas", Ruta: "/Reportes/TablasDinamicas", Disponible: false)
+                (Icono: "bi-pie-chart", Nombre: "Tablas Dinámicas", Ruta: "/Reportes/TablasDinamicas", Disponible: true)
             }
         }
     };
@@ -92,6 +92,7 @@
                 {
                     if(rep.Ruta == "/Reportes/Existencias" && !User.IsInRole("Administrador") && !User.IsInRole("Contador") && !User.IsInRole("Auxiliar")){ continue; }
                     if((rep.Ruta == "/Reportes/AnalisisVentas" || rep.Ruta == "/Reportes/VentasVendedor" || rep.Ruta == "/Reportes/VentasCliente" || rep.Ruta == "/Reportes/AnalisisCompras") && !User.IsInRole("Administrador") && !User.IsInRole("Contador")){ continue; }
+                    if (rep.Ruta == "/Reportes/TablasDinamicas" && !User.IsInRole("Administrador") && !User.IsInRole("Contador")) { continue; }
                     <div class="col-md-6 col-lg-4">
                         @if (rep.Disponible)
                         {

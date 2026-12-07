@@ -527,6 +527,64 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         return (contenido, nombreArchivo);
     }
 
+    public async Task<TablaDinamicaResponse> GenerarTablaDinamicaAsync(
+        TablaDinamicaRequest request, string token, CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarJsonAsync(HttpMethod.Post, "Reportes/TablaDinamica", request, token, ct);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            var error = await respuesta.Content.ReadAsStringAsync(ct);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                ? "No se pudo generar la tabla dinámica."
+                : error.Trim('"'));
+        }
+
+        return await respuesta.Content.ReadFromJsonAsync<TablaDinamicaResponse>(
+                    new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct)
+                ?? new TablaDinamicaResponse();
+    }
+
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarTablaDinamicaExcelAsync(
+        TablaDinamicaRequest request, string token, CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarJsonAsync(HttpMethod.Post, "Reportes/ExportarTablaDinamicaExcel", request, token, ct);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            var error = await respuesta.Content.ReadAsStringAsync(ct);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                ? "No se pudo exportar la tabla dinámica a Excel."
+                : error.Trim('"'));
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+        var nombre = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                     ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                     ?? $"TablaDinamica_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+        return (contenido, nombre);
+    }
+
+    public async Task<(byte[] Contenido, string NombreArchivo)> ExportarTablaDinamicaPdfAsync(
+        TablaDinamicaRequest request, string token, CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarJsonAsync(HttpMethod.Post, "Reportes/ExportarTablaDinamicaPdf", request, token, ct);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            var error = await respuesta.Content.ReadAsStringAsync(ct);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                ? "No se pudo exportar la tabla dinámica a PDF."
+                : error.Trim('"'));
+        }
+
+        var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+        var nombre = respuesta.Content.Headers.ContentDisposition?.FileNameStar
+                     ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                     ?? $"TablaDinamica_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+        return (contenido, nombre);
+    }
+
 
     protected static string ConstruirQueryString(IDictionary<string, string?> parametros)
     {

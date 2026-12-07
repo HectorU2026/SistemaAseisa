@@ -569,6 +569,83 @@ namespace API.Controllers
             }
         }
 
+
+        [HttpPost("TablaDinamica")]
+        [Authorize(Roles = "Administrador,Contador")]
+        public async Task<IActionResult> GenerarTablaDinamica([FromBody] TablaDinamicaRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue) return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.GenerarTablaDinamicaAsync(contexto.Value.IdEmpresa, request);
+                return Ok(resultado);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+        [HttpPost("ExportarTablaDinamicaExcel")]
+        [Authorize(Roles = "Administrador,Contador")]
+        public async Task<IActionResult> ExportarTablaDinamicaExcel([FromBody] TablaDinamicaRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue) return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.GenerarTablaDinamicaAsync(contexto.Value.IdEmpresa, request);
+                if (!resultado.Filas.Any())
+                    return BadRequest("No existen datos para exportar con la configuración seleccionada.");
+
+                var bytes = ExportadorTablaDinamica.Excel(resultado, request);
+                return File(bytes,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"TablaDinamica_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
+        [HttpPost("ExportarTablaDinamicaPdf")]
+        [Authorize(Roles = "Administrador,Contador")]
+        public async Task<IActionResult> ExportarTablaDinamicaPdf([FromBody] TablaDinamicaRequest request)
+        {
+            var contexto = await ObtenerContextoUsuario();
+            if (!contexto.HasValue) return Unauthorized("Usuario no registrado");
+
+            try
+            {
+                var resultado = await _reportesFlujo.GenerarTablaDinamicaAsync(contexto.Value.IdEmpresa, request);
+                if (!resultado.Filas.Any())
+                    return BadRequest("No existen datos para exportar con la configuración seleccionada.");
+
+                var bytes = ExportadorTablaDinamica.Pdf(resultado, request);
+                return File(bytes, "application/pdf", $"TablaDinamica_{DateTime.Now:yyyyMMdd_HHmm}.pdf");
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+        }
+
         #region "Helpers"
         private async Task<(int IdEmpresa, int IdUsuario)?> ObtenerContextoUsuario()
         {
