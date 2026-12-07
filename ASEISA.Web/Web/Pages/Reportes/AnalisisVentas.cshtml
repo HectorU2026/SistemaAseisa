@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
 <div class="container mt-4 mb-5 reporte-container reporte-ventas reporte-operativo">
  <div class="reporte-header"><div>
-  <a asp-page="/Reportes/Index" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Centro de Reportes</a>
+  <partial name="_VolverCentroReportes" />
   <h1 class="reporte-title">Análisis de ventas</h1><p class="reporte-subtitle">Cotizaciones, órdenes y ventas facturadas de su empresa.</p>
  </div><div class="reporte-meta">@Model.Datos.Empresa<br />@Model.Filtro.Desde.ToString("dd/MM/yyyy") al @Model.Filtro.Hasta.ToString("dd/MM/yyyy")</div></div>
 
@@ -41,7 +41,7 @@
    }
   </section>
   <div class="rep-tabla-barra"><div><h2>Detalle de operaciones</h2><span>@Model.Datos.TotalRegistros resultados</span></div>
-   <div class="rep-exportaciones"><a href="@Model.UrlExportar("Excel")" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>Excel</a><a href="@Model.UrlExportar("Pdf")" class="btn btn-outline-danger"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF</a></div>
+   <div class="rep-exportaciones"><a href="@Model.UrlExportar("Excel")" class="btn btn-success rep-exportar"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>Exportar a Excel</a><a href="@Model.UrlExportar("Pdf")" class="btn btn-danger rep-exportar"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Exportar a PDF</a></div>
   </div><p class="rep-exportacion-ayuda">Las exportaciones incluyen todos los resultados filtrados, en el orden seleccionado.</p>
   <div class="rep-tabla-contenedor"><div class="table-responsive"><table class="table rep-tabla align-middle mb-0"><caption class="visually-hidden">Operaciones de ventas de la empresa y período seleccionados.</caption><thead><tr><th scope="col">Documento<span class="rep-secundario">Fecha</span></th><th scope="col">Cliente<span class="rep-secundario">Origen</span></th><th scope="col">Etapa<span class="rep-secundario">Estado</span></th><th scope="col">Moneda<span class="rep-secundario">Tipo de cambio</span></th><th scope="col" class="text-end">Subtotal</th><th scope="col" class="text-end">Descuento</th><th scope="col" class="text-end">Impuesto</th><th scope="col" class="text-end">Total documento</th></tr></thead><tbody>
    @foreach(var fila in Model.Datos.Operaciones){<tr>

@@ -142,6 +142,8 @@ builder.Services.AddScoped<IVentasClienteDA, VentasClienteDA>();
 builder.Services.AddScoped<IVentasClienteFlujo, VentasClienteFlujo>();
 builder.Services.AddScoped<IVentasVendedorDA, VentasVendedorDA>();
 builder.Services.AddScoped<IVentasVendedorFlujo, VentasVendedorFlujo>();
+builder.Services.AddScoped<IExistenciasDA, ExistenciasDA>();
+builder.Services.AddScoped<IExistenciasFlujo, ExistenciasFlujo>();
 builder.Services.AddScoped<IAnalisisComprasDA, AnalisisComprasDA>();
 builder.Services.AddScoped<IAnalisisComprasFlujo, AnalisisComprasFlujo>();
 builder.Services.AddScoped<IAnalisisVentasDA, AnalisisVentasDA>();

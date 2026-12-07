@@ -7,6 +7,7 @@ public static class ErroresSql
         var nombre=(procedimiento??"").Split('.').Last().Trim('[',']').ToUpperInvariant();
         var clave=(nombre,numero);
         return clave switch {
+            ("OBTENERREPORTEEXISTENCIAS",51901) => MensajesErrores.Codigo("DATOS_INVALIDOS",400),
             ("OBTENERANALISISCOMPRAS",51801) => MensajesErrores.Codigo("DATOS_INVALIDOS",400),
             ("OBTENERVENTASPORCLIENTE",51701) => MensajesErrores.Codigo("ACCESO_DENEGADO",403),
             ("OBTENERVENTASPORCLIENTE",51702) => MensajesErrores.Codigo("DATOS_INVALIDOS",400),
