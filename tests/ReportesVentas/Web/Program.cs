@@ -80,6 +80,24 @@ transporte.VacioVendedor=true;Check((await cliente.GetStringAsync(vendedorRuta))
 foreach(var formato in new[]{"Excel","Pdf"}){using var respuesta=await cliente.GetAsync(vendedorRuta+"?IdVendedor=6&IncluirInactivos=true&handler=Exportar&formato="+formato);Check(respuesta.IsSuccessStatusCode&&transporte.Ultima!.Query.Contains("IdVendedor=6"),"REP002 exporta "+formato+" conservando filtros");}
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Vendedor");Check((await cliente.GetAsync(vendedorRuta)).StatusCode==HttpStatusCode.Forbidden,"REP002 Vendedor no accede por URL directa");
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");Check((await cliente.GetAsync(vendedorRuta)).IsSuccessStatusCode,"REP002 Contador autorizado en Razor");
+const string comprasRuta="/Reportes/AnalisisCompras";
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
+var comprasHtml=await cliente.GetStringAsync(comprasRuta+"?IdProveedor=1&Estados=74&Estados=76&Orden=numero&Descendente=false");
+Check(comprasHtml.Contains("Análisis de compras")&&comprasHtml.Contains("Proveedor A")&&comprasHtml.Contains("Sin documentar"),"REP004 Razor presenta compras y limitación monetaria histórica");
+var comprasTexto=WebUtility.HtmlDecode(comprasHtml);
+Check(!comprasTexto.Contains("Monto comprado (facturado) · SIN DOCUMENTAR")&&!comprasTexto.Contains("(moneda sin documentar)")&&comprasTexto.Contains("documentos sin moneda histórica"),"REP004 omite tarjeta vacía y textos repetitivos, conserva indicador");
+Check(comprasHtml.Contains("class=\"rep-documento\"")&&comprasHtml.Contains("rep-estado-info"),"REP004 consecutivo sin salto y orden en azul");
+Check(transporte.Ultima!.Query.Contains("IdProveedor=1")&&transporte.Ultima.Query.Contains("Estados=74")&&transporte.Ultima.Query.Contains("Estados=76"),"REP004 proveedor y estados múltiples llegan a la API");
+Check(comprasHtml.Contains("Solicitud enviada")&&comprasHtml.Contains("Proveedor sin operaciones"),"REP004 catálogos independientes de resultados");
+Check(comprasHtml.Contains("Pagina=2")&&comprasHtml.Contains("Orden=numero"),"REP004 paginación conserva filtros y orden");
+var comprasAntes=transporte.ConsultasCompras;
+var comprasInvalidas=await cliente.GetStringAsync(comprasRuta+"?Desde=2026-12-31&Hasta=2026-01-01");
+Check(transporte.ConsultasCompras==comprasAntes&&System.Net.WebUtility.HtmlDecode(comprasInvalidas).Contains("rango de fechas válido"),"REP004 impide consulta con fechas inválidas");
+transporte.ComprasVacias=true;var comprasVaciasHtml=await cliente.GetStringAsync(comprasRuta);Check(comprasVaciasHtml.Contains("No existen operaciones")&&!comprasVaciasHtml.Contains("bi-file-earmark-excel"),"REP004 informa período vacío sin exportación");transporte.ComprasVacias=false;
+foreach(var formato in new[]{"Excel","Pdf"})Check((await cliente.GetAsync(comprasRuta+"?IdProveedor=1&Estados=74&Pagina=2&handler=Exportar&formato="+formato)).IsSuccessStatusCode&&transporte.Ultima!.Query.Contains("IdProveedor=1")&&transporte.Ultima.Query.Contains("Estados=74"),"REP004 exporta "+formato+" con filtros");
+foreach(var rol in new[]{"Cliente","Vendedor","Auxiliar","Superadministrador"}){cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol",rol);foreach(var sufijo in new[]{"","?handler=Exportar&formato=Excel","?handler=Exportar&formato=Pdf"})Check((await cliente.GetAsync(comprasRuta+sufijo)).StatusCode==HttpStatusCode.Forbidden,"REP004 URL restringida: "+rol+sufijo);}
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");Check((await cliente.GetAsync(comprasRuta)).IsSuccessStatusCode,"REP004 Contador accede");
+transporte.Error=HttpStatusCode.ServiceUnavailable;Check((await cliente.GetAsync(comprasRuta)).StatusCode==HttpStatusCode.ServiceUnavailable,"REP004 indisponibilidad no es reporte vacío");transporte.Error=null;
 const string clienteRuta="/Reportes/VentasCliente";
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
 var antesCliente=transporte.ConsultasCliente;var paginaCliente=await cliente.GetStringAsync(clienteRuta+"?IdCliente=7&Orden=monto&Descendente=true");
@@ -100,10 +118,17 @@ await app.StopAsync();Console.WriteLine("TOTAL="+total);
 
 public sealed class ApiSimulada:HttpMessageHandler
 {
- public int ConsultasCliente;public bool VacioCliente;public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
+ public int ConsultasCompras;public bool ComprasVacias;public int ConsultasCliente;public bool VacioCliente;public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
   if(request.Headers.Authorization?.Parameter!="token-ficticio")throw new Exception("token no enviado");
   if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value));
+  if(request.RequestUri!.AbsolutePath.StartsWith("/api/Reportes/AnalisisCompras")){
+   var datosCompras=new AnalisisComprasResponse{Empresa="Empresa Prueba",Estados=[new(){IdEstado=72,Nombre="Solicitud de cotización"},new(){IdEstado=73,Nombre="Solicitud enviada"},new(){IdEstado=74,Nombre="Orden de compra"},new(){IdEstado=76,Nombre="Facturada"}],Proveedores=[new(){IdProveedor=1,Nombre="Proveedor A"},new(){IdProveedor=3,Nombre="Proveedor sin operaciones"}]};
+   if(request.RequestUri.AbsolutePath.EndsWith("Catalogos"))return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(datosCompras)});
+   Ultima=request.RequestUri;
+   if(request.RequestUri.AbsolutePath.EndsWith("Excel")||request.RequestUri.AbsolutePath.EndsWith("Pdf")){var archivo=new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent([1,2,3])};archivo.Content.Headers.ContentDisposition=new("attachment"){FileNameStar="AnalisisCompras_EmpresaPrueba_20261206.pdf"};return Task.FromResult(archivo);}
+   ConsultasCompras++;if(!ComprasVacias){datosCompras.TotalRegistros=25;datosCompras.TotalOrdenes=24;datosCompras.SinMoneda=1;datosCompras.Operaciones=[new(){Numero="OC-1",IdProveedor=1,Proveedor="Proveedor A",Fecha=new(2026,1,1),Estado="Orden de compra",IdEstado=74,Moneda="SIN DOCUMENTAR",Total=1000,Subtotal=1000,EsOrden=true}];datosCompras.Resumen=[new(){Moneda="CRC",Ordenes=23,Facturas=23,TotalComprado=113000,ImpuestoComprado=13000},new(){Moneda="SIN DOCUMENTAR",Ordenes=1}];}return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(datosCompras)});
+  }
   if(request.RequestUri!.AbsolutePath.StartsWith("/api/Reportes/VentasCliente")){
    var personas=new List<ClienteReporteItem>{new(){IdCliente=6,Nombre="Cliente activo",Activo=true},new(){IdCliente=7,Nombre="Cliente inactivo",Activo=false},new(){IdCliente=3,Nombre="Cliente sin compras",Activo=true}};
    if(request.RequestUri.AbsolutePath.EndsWith("Catalogos"))return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(personas)});
