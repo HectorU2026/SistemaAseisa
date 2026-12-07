@@ -118,5 +118,46 @@ namespace Web.Pages.Reportes
                 return RedirectToPage("./ReporteAdHoc");
             }
         }
+
+        public async Task<IActionResult> OnPostExportarPdfAsync([FromForm] string columnasJson)
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            if (string.IsNullOrEmpty(columnasJson))
+            {
+                TempData["Error"] = "No hay columnas seleccionadas para exportar.";
+                return RedirectToPage("./ReporteAdHoc");
+            }
+
+            try
+            {
+                var listaDeStrings = JsonSerializer.Deserialize<List<string>>(columnasJson);
+
+                if (listaDeStrings == null || !listaDeStrings.Any())
+                {
+                    TempData["Error"] = "No se encontraron columnas válidas.";
+                    return RedirectToPage("./ReporteAdHoc");
+                }
+
+                var columnasObjetos = listaDeStrings
+                    .Select(json => JsonSerializer.Deserialize<AdHocColumnaRequest>(json))
+                    .Where(x => x != null)
+                    .ToList();
+
+                var request = new AdHocRequest { Columnas = columnasObjetos! };
+
+                var archivo = await _apiService.ExportarAdHocPdfAsync(request, token, HttpContext.RequestAborted);
+
+                if (archivo == null) return RedirectToPage("./ReporteAdHoc");
+
+                return File(archivo.Value.Contenido, "application/pdf", archivo.Value.NombreArchivo);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error al exportar a PDF: " + ex.Message;
+                return RedirectToPage("./ReporteAdHoc");
+            }
+        }
     }
 }
