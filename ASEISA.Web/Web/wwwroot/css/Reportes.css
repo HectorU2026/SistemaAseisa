@@ -407,3 +407,21 @@
 .reporte-compras .rep-tabla td:nth-child(2) {min-width:9rem;max-width:16rem;overflow-wrap:anywhere;}
 .reporte-compras .rep-tabla th:nth-child(4),.reporte-compras .rep-tabla td:nth-child(4) {width:6rem;}
 .reporte-compras .rep-estado-advertencia {background:#fff1cf;color:#946200;}
+
+/* REP-005: conservar códigos y aprovechar ancho sin afectar otros reportes. */
+.reporte-existencias .rep-tabla th,.reporte-existencias .rep-tabla td{padding:12px 8px;}
+.reporte-existencias .rep-tabla td:first-child{white-space:nowrap;width:1%;}
+.reporte-existencias .rep-tabla td:nth-child(2){min-width:10rem;max-width:18rem;overflow-wrap:anywhere;}
+.reporte-existencias .rep-tabla td:nth-child(3){max-width:12rem;overflow-wrap:anywhere;}
+
+/* Navegación común de regreso; sólo afecta el control de los reportes. */
+.rep-volver-centro {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;margin-bottom:12px;text-decoration:none;transition:background-color .18s,border-color .18s,color .18s;}
+.rep-volver-centro:focus-visible {outline:3px solid #a8c6f5;outline-offset:2px;}
+
+/* Evitar que la etiqueta del centro desborde el encabezado en pantallas estrechas. */
+.reporte-centro .reporte-header {flex-wrap:wrap;gap:16px;}
+.reporte-centro .reporte-header>div:first-child {flex:1 1 300px;min-width:0;}
+
+/* Acciones de exportación sólidas y legibles, también cuando pasan a otra fila. */
+.reporte-operativo .rep-exportaciones {flex-wrap:wrap;}
+.rep-exportar {display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;white-space:nowrap;}

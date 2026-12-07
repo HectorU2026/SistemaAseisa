@@ -11,6 +11,7 @@
 
     <div class="reporte-header mb-4">
         <div>
+            <partial name="_VolverCentroReportes" />
             <h1 class="reporte-title">Constructor de Reportes Ad-Hoc</h1>
             <p class="reporte-subtitle">Configure sus filtros a la izquierda y visualice los resultados a la derecha</p>
         </div>
@@ -83,7 +84,7 @@
                             <input type="hidden" name="columnasJson"
                                    value='@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ColumnasSeleccionadasJson))' />
                             <button type="submit" class="btn btn-success shadow-sm fw-semibold d-flex align-items-center gap-1 text-white">
-                                <i class="bi bi-file-earmark-excel"></i> Exportar Reporte
+                                <i class="bi bi-file-earmark-excel"></i> Exportar a Excel
                             </button>
                         </form>
                     }

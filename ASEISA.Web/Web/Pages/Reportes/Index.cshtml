@@ -14,14 +14,11 @@
             Reportes = new[]
             {
                 (Icono: "bi-file-earmark-bar-graph", Nombre: "Balance General", Ruta: "/Reportes/BalanceGeneral", Disponible: true),
-                (Icono: "bi-journal-text", Nombre: "Libro Mayor", Ruta: "/Reportes/ReporteLibroMayor", Disponible: true),
-                (Icono: "bi-cash-coin", Nombre: "Flujo de Efectivo", Ruta: "/Reportes/ReporteFlujoEfectivo", Disponible: true),
-                (Icono: "bi-graph-up", Nombre: "Estado de Resultados", Ruta: "/Reportes/EstadoResultados", Disponible: false),
-                (Icono: "bi-check2-square", Nombre: "Balance de Comprobación", Ruta: "/Reportes/BalanceComprobacion", Disponible: false),
-                (Icono: "bi-percent", Nombre: "Reporte Fiscal", Ruta: "/Reportes/ReporteFiscal", Disponible: false),
                 (Icono: "bi-graph-up", Nombre: "Estado de Resultados", Ruta: "/Reportes/EstadoResultados", Disponible: true),
                 (Icono: "bi-check2-square", Nombre: "Balance de Comprobación", Ruta: "/Reportes/BalanceComprobacion", Disponible: true),
-                (Icono: "bi-receipt", Nombre: "Cuentas por Cobrar", Ruta: "/Reportes/ReporteCuentasPorCobrar", Disponible: true),
+                (Icono: "bi-journal-text", Nombre: "Libro Mayor", Ruta: "/Reportes/ReporteLibroMayor", Disponible: true),
+                (Icono: "bi-cash-coin", Nombre: "Flujo de Efectivo", Ruta: "/Reportes/ReporteFlujoEfectivo", Disponible: true),
+                (Icono: "bi-percent", Nombre: "Reporte Fiscal", Ruta: "/Reportes/ReporteFiscal", Disponible: false)
             }
         },
         new
@@ -31,11 +28,10 @@
             Icono = "bi-cart-check",
             Reportes = new[]
             {
-                (Icono: "bi-wallet2", Nombre: "Cuentas por Pagar", Ruta: "/Reportes/ReporteCuentasPorPagar", Disponible: true),
-                (Icono: "bi-receipt", Nombre: "Cuentas por Cobrar", Ruta: "/Reportes/ReporteCuentasPorCobrar", Disponible: false),
                 (Icono: "bi-bar-chart", Nombre: "Análisis de Ventas", Ruta: "/Reportes/AnalisisVentas", Disponible: true),
                 (Icono: "bi-person-badge", Nombre: "Ventas por Vendedor", Ruta: "/Reportes/VentasVendedor", Disponible: true),
-                (Icono: "bi-people", Nombre: "Ventas por Cliente", Ruta: "/Reportes/VentasCliente", Disponible: true)
+                (Icono: "bi-people", Nombre: "Ventas por Cliente", Ruta: "/Reportes/VentasCliente", Disponible: true),
+                (Icono: "bi-receipt", Nombre: "Cuentas por Cobrar", Ruta: "/Reportes/ReporteCuentasPorCobrar", Disponible: true)
             }
         },
         new
@@ -46,7 +42,8 @@
             Reportes = new[]
             {
                 (Icono: "bi-cart", Nombre: "Análisis de Compras", Ruta: "/Reportes/AnalisisCompras", Disponible: true),
-                (Icono: "bi-boxes", Nombre: "Existencias", Ruta: "/Reportes/Existencias", Disponible: false),
+                (Icono: "bi-wallet2", Nombre: "Cuentas por Pagar", Ruta: "/Reportes/ReporteCuentasPorPagar", Disponible: true),
+                (Icono: "bi-boxes", Nombre: "Reporte de existencias", Ruta: "/Reportes/Existencias", Disponible: true),
                 (Icono: "bi-arrow-left-right", Nombre: "Movimientos de Inventario", Ruta: "/Reportes/MovimientosInventario", Disponible: false),
                 (Icono: "bi-search", Nombre: "Trazabilidad de Producto", Ruta: "/Reportes/TrazabilidadProducto", Disponible: false)
             }
@@ -67,7 +64,7 @@
 
 <link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
 
-<div class="container mt-4 mb-5 reporte-container">
+<div class="container mt-4 mb-5 reporte-container reporte-centro">
 
     <!-- ENCABEZADO -->
     <div class="reporte-header mb-5">
@@ -85,14 +82,15 @@
     <!-- LISTADO POR CATEGORÍAS -->
     @foreach (var categoria in categorias)
     {
-        <div class="mb-5">
-            <h5 class="fw-bold text-secondary mb-3 border-bottom pb-2">
+        <section id="reportes-@categoria.Id" class="mb-5" aria-labelledby="titulo-reportes-@categoria.Id">
+            <h5 id="titulo-reportes-@categoria.Id" class="fw-bold text-secondary mb-3 border-bottom pb-2">
                 <i class="bi @categoria.Icono me-2"></i> @categoria.Titulo
             </h5>
 
             <div class="row g-4">
                 @foreach (var rep in categoria.Reportes)
                 {
+                    if(rep.Ruta == "/Reportes/Existencias" && !User.IsInRole("Administrador") && !User.IsInRole("Contador") && !User.IsInRole("Auxiliar")){ continue; }
                     if((rep.Ruta == "/Reportes/AnalisisVentas" || rep.Ruta == "/Reportes/VentasVendedor" || rep.Ruta == "/Reportes/VentasCliente" || rep.Ruta == "/Reportes/AnalisisCompras") && !User.IsInRole("Administrador") && !User.IsInRole("Contador")){ continue; }
                     <div class="col-md-6 col-lg-4">
                         @if (rep.Disponible)
@@ -133,7 +131,7 @@
                     </div>
                 }
             </div>
-        </div>
+        </section>
     }
 
 </div>

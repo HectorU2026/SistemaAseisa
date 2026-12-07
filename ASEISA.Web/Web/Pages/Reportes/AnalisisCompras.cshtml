@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
 <div class="container mt-4 mb-5 reporte-container reporte-compras reporte-operativo">
  <div class="reporte-header"><div>
-  <a asp-page="/Reportes/Index" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Centro de Reportes</a>
+  <partial name="_VolverCentroReportes" />
   <h1 class="reporte-title">Análisis de compras</h1><p class="reporte-subtitle">Solicitudes, órdenes y compras facturadas de su empresa.</p>
  </div><div class="reporte-meta">@Model.Datos.Empresa<br />@Model.Filtro.Desde.ToString("dd/MM/yyyy") al @Model.Filtro.Hasta.ToString("dd/MM/yyyy")</div></div>
 
@@ -40,7 +40,7 @@
    }
   </section>
   <div class="rep-tabla-barra"><div><h2>Detalle de operaciones</h2><span>@Model.Datos.TotalRegistros resultados</span></div>
-   <div class="rep-exportaciones"><a href="@Model.UrlExportar("Excel")" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>Excel</a><a href="@Model.UrlExportar("Pdf")" class="btn btn-outline-danger"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF</a></div>
+   <div class="rep-exportaciones"><a href="@Model.UrlExportar("Excel")" class="btn btn-success rep-exportar"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>Exportar a Excel</a><a href="@Model.UrlExportar("Pdf")" class="btn btn-danger rep-exportar"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Exportar a PDF</a></div>
   </div><p class="rep-exportacion-ayuda">Las exportaciones incluyen todos los resultados filtrados, en el orden seleccionado.</p>
   <div class="rep-tabla-contenedor"><div class="table-responsive"><table class="table rep-tabla align-middle mb-0"><thead><tr><th>Orden / Fecha</th><th>Proveedor / Factura</th><th>Estado</th><th>Moneda</th><th class="text-end">Subtotal</th><th class="text-end">Descuento</th><th class="text-end">Impuesto</th><th class="text-end">Total documento</th></tr></thead><tbody>
    @foreach(var fila in Model.Datos.Operaciones){<tr><td><strong class="rep-documento">@fila.Numero</strong><span class="rep-secundario">@fila.Fecha.ToString("dd/MM/yyyy")</span></td><td>@fila.Proveedor<span class="rep-secundario">@(fila.Factura??"Sin factura vinculada")</span></td><td><span class="rep-estado @PresentacionComprasReporte.ClaseEstado(fila.Estado)">@fila.Estado</span></td><td>@PresentacionComprasReporte.Moneda(fila.Moneda)</td><td class="rep-importe">@PresentacionComprasReporte.Importe(fila.Subtotal,fila.Moneda)</td><td class="rep-importe">@PresentacionComprasReporte.Importe(fila.Descuento,fila.Moneda)</td><td class="rep-importe">@PresentacionComprasReporte.Importe(fila.Impuesto,fila.Moneda)</td><td class="rep-importe rep-total">@PresentacionComprasReporte.Importe(fila.Total,fila.Moneda)</td></tr>}

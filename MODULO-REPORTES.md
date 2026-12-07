@@ -641,3 +641,142 @@ Validaciones: 1196 comprobaciones aprobadas, cero fallidas. API Reportes: 273; R
 Se regeneraron Excel y PDF sintéticos en %TEMP%/ASEISA-REP004. Se inspeccionaron visualmente ambas páginas del PDF, comprobando el nuevo texto, la ausencia de la tarjeta vacía, los colores y la alineación. Las verificaciones del XLSX mantienen sus tres hojas, importes numéricos, símbolos por moneda, conciliación y ajuste de Filtros. La Web se verificó mediante Razor real con API simulada y revisión de los estilos; queda la revisión manual en navegador con la resolución de trabajo habitual, especialmente los consecutivos largos y el comportamiento móvil.
 
 No se modificaron cálculos, filtros, reglas, permisos, datos ni objetos SQL. No se requiere sincronización SQL adicional ni ejecutar actualizadores por este ajuste. No se consultó ni modificó la base, no se hicieron commits/push y no se avanzó con REP-005.
+
+
+## REP-005 — Reporte de existencias (2026-12-07)
+
+### Fuente oficial y cobertura
+
+Fuente: G1_SC603_K_Requerimientos (5).xlsx, hoja Reportes, filas 27–31, y las instrucciones adjuntas de REP-005. Actores: Administrador, Contador y Auxiliar. Se habilita Centro de Reportes → Reporte de existencias, /Reportes/Existencias.
+
+| Escenario | Implementación | Validación ejecutada |
+|---|---|---|
+| E1. Disponibilidad actual y costo registrado | Consulta de PRODUCTO, EXISTENCIA y BODEGA; una fila por producto/bodega, costo y origen explícitos | API/Flujo con DA simulado, mapeo Dapper aislado, contratos SQL y SSDT |
+| E2. Producto específico | Catálogo empresarial e IdProducto validado en SQL | HTTP API y Razor; pruebas de selección ajena |
+| E3. Productos sin existencias | Incluye inventariables sin registros, saldo cero y negativo; identifica Sin existencias | API, Razor y contratos SQL |
+| E4. Bienes, servicios y combos | Filtro de los tipos del CHECK actual; inventariable determina si corresponde stock | API y Razor; combo con registro directo y combo no inventariable |
+| E5. Actualizar tras recepción/entrega/ajuste | Sin caché; cada consulta vuelve a leer la disponibilidad registrada | Consultas HTTP repetidas con cambios sólo en el doble de datos; movimientos reales pendientes en una copia aislada |
+
+### Modelo y decisiones
+
+- Se revisaron PRODUCTO, EXISTENCIA y BODEGA y los procedimientos ObtenerExistencia, RegistrarProducto, RegistrarIngresoProducto, ConfirmarIngresoProducto, RegistrarInventarioFisico y las transiciones de cotización que actualizan disponibilidad. El reporte no llama a procedimientos operativos ni crea movimientos o auditorías con efectos laterales.
+- EXISTENCIA dispone de cantidad_disponible y cantidad_reservada. Se muestran ambas directamente, con precisión de hasta cuatro decimales: no se vuelve a restar reservas, órdenes o entregas. No existe una columna independiente de stock físico total que permita afirmarlo como disponible + reservado; no se inventa esa magnitud.
+- Por defecto se muestran las bodegas con registros de cada producto, sin generar un producto cartesiano. Un inventariable sin ningún registro válido se incluye con Disponible=0, Reservada=0, TieneRegistro=false y Sin registro de bodega. Al seleccionar una bodega, se incluyen los inventariables sin registro allí con cero y la bodega seleccionada, identificando que no hay registro. Esto no inserta ni materializa filas de EXISTENCIA.
+- Los no inventariables tienen Disponible y Reservada NULL, bodega No aplica y estado No aplica. Se muestran una sola vez por producto; un filtro por bodega los excluye porque no están asignados a ninguna. No se confunde No aplica con saldo cero.
+- No se encontró una estructura de componentes de combos en el modelo SQL. Los combos inventariables usan exclusivamente su registro directo en EXISTENCIA; los no inventariables muestran No aplica. No se calcula disponibilidad por componentes, ni se modifica el tratamiento operativo de combos.
+- Costo registrado: cuando existe una fila de EXISTENCIA, se muestra exclusivamente su costo_promedio (incluido NULL). No se rellena un costo desconocido de bodega con el costo global ni con precio_venta. Sin registro, se puede mostrar PRODUCTO.costo_promedio, identificado expresamente como Catálogo, nunca como costo de una bodega. El costo cero guardado es válido y se distingue de NULL (Sin costo registrado).
+- Ni PRODUCTO ni EXISTENCIA documentan moneda del costo. Los costos se presentan con cuatro decimales, sin símbolos monetarios atribuidos. No hay promedio de bodegas, suma de costos, conversión monetaria ni valoración total. Excel conserva los costos como números y declara MonedaCosto=Sin documentar. El nombre, unidad, tipo e inventariable son datos actuales del catálogo: no se simula información histórica.
+- Sin existencias significa que el producto inventariable no tiene disponibilidad positiva en ninguna bodega del alcance. Sin filtro de bodega, un producto con saldo positivo en una y cero en otra no se incluye al marcar Sólo sin existencias. Al seleccionar una bodega, se evalúa únicamente esa bodega. Los saldos negativos reales se conservan y se identifican como Sin existencias, sin convertirlos en cero.
+- Indicadores de productos distintos: Con existencias, Sin existencias y No aplica son excluyentes dentro del alcance. TotalFilas cuenta combinaciones producto/bodega, no productos. No se suman cantidades de productos con unidades distintas. No existe alerta de stock bajo porque el modelo no registra un umbral.
+- Se incluyen productos y bodegas inactivos: el reporte no oculta cantidades registradas por su vigencia actual. La búsqueda usa código o nombre (CHARINDEX literal), sin SQL dinámico. No existen filtros de fechas ni se reconstruyen saldos pasados. El orden se aplica antes de paginar, con desempate por IdProducto/IdBodega.
+
+### Arquitectura, seguridad y componentes reutilizados
+
+Web → ReportesApiService.Existencias → ExistenciasController → ExistenciasFlujo → ExistenciasDA → dbo.ObtenerReporteExistencias. GET /api/Reportes/Existencias y /Catalogos, /Excel, /Pdf requieren exactamente Administrador, Contador o Auxiliar. La empresa se obtiene del usuario activo; se conserva la revalidación central de identidad. Los IDs de producto y bodega se validan contra la empresa antes de consultar. El JOIN también restringe la bodega de cada existencia a esa misma empresa, incluso ante datos inconsistentes.
+
+No se amplían los permisos de Inventario ni de REP-001 a REP-004. Auxiliar puede consultar esta página y sus exportaciones, pero continúa recibiendo 403 en los reportes de ventas/compras reservados a Administrador/Contador.
+
+Se reutilizan contratos enlazados de Abstracciones, ReportesApiService, manejo centralizado de errores, Reportes.css, _IndicadorReporte, ExcelHelper, FormatoReporteExcel y DocumentoReportePdf (incluidos colores por columna y distribución completa de tarjetas). Verde: Con existencias; rojo: Sin existencias; gris: No aplica. Códigos sin saltos y estilos limitados a reporte-existencias. Los nulos se conservan como texto No aplica / Sin costo registrado, nunca como ceros numéricos en exportación.
+
+### Archivos nuevos
+
+- Compartido/Reportes/ExistenciasReporte.cs.
+- ASEISA.API/Abstracciones/Interfaces/DA/IExistenciasDA.cs e Interfaces/Flujo/IExistenciasFlujo.cs.
+- ASEISA.API/API/Controllers/ExistenciasController.cs; Flujo/ExistenciasFlujo.cs; DA/ExistenciasDA.cs; Servicio/ExportadorExistencias.cs.
+- ASEISA.API/BD/dbo/Stored Procedures/ObtenerReporteExistencias.sql.
+- ASEISA.Web/Web/Servicios/ReportesApiService.Existencias.cs; Pages/Reportes/Existencias.cshtml y .cshtml.cs.
+- scripts/Reportes-ActualizarREP005.sql.
+- tests/ReportesVentas/API/PruebasExistencias.cs; tests/ReportesVentas/rep005-contratos.cjs.
+
+### Archivos existentes modificados
+
+- ASEISA.API/API/Program.cs: registro DA/Flujo.
+- ASEISA.API/Abstracciones/Abstracciones.csproj y ASEISA.Web/Abstracciones/Abstracciones.csproj: enlace al contrato compartido.
+- ASEISA.API/BD/BD.sqlproj: inclusión del nuevo procedimiento.
+- Compartido/Errores/ErroresSql.cs: traducción controlada de 51901.
+- ASEISA.Web/Web/Pages/Reportes/Index.cshtml: tarjeta y roles de REP-005, conservando restricciones anteriores.
+- ASEISA.Web/Web/wwwroot/css/Reportes.css: ajustes específicos de ancho/códigos de REP-005.
+- tests/ReportesVentas/API/Program.cs, tests/ReportesVentas/Web/Program.cs y tests/Ejecutar-Regresiones.ps1: incorporación de pruebas a las suites existentes.
+- MODULO-REPORTES.md: documentación.
+
+### Validaciones y límites de la evidencia
+
+- API y Web Release compilan con cero errores. Compilación incremental final: API 3 advertencias existentes de paquetes/analizador; Web 0. Las compilaciones completas conservan 89/48 advertencias preexistentes, sin modificar módulos ajenos para ocultarlas.
+- SSDT/MSBuild de Visual Studio, plataforma temporal Sql160: cero errores/advertencias, sin cambiar la plataforma permanente. Artefacto: %TEMP%/ASEISA-REP005-Sql160/BD.dacpac; model.xml confirma Sql160 y ObtenerReporteExistencias. SHA256: F433BD87BC7E41D711DA8E38B7F3E9D915F33C37A6B0037EF572BEA8B4994F9F.
+- Procedimiento y actualizador pasan ScriptDom Sql160 sin errores. Los contratos verifican definición canónica exacta, seguridad, conservación de nulos, costos y cantidades, ausencia de DML y de cambios estructurales.
+- Las pruebas de API/Flujo y Razor usan aplicaciones reales alojadas con DA/servicios simulados. El test Dapper usa un lector en memoria para conservar nulos. Los cambios de disponibilidad de E5 sólo ocurren en el doble de datos. No se ejecutó el procedimiento ni se conectaron estas suites a SQL. Los contratos SQL son pruebas estáticas complementarias, no sustituyen la integración real.
+- Artefactos sintéticos reales: %TEMP%/ASEISA-REP005/Existencias.xlsx, Existencias.pdf y Existencias-extenso.pdf. Se inspeccionaron ambas páginas del PDF estándar y el final del caso extenso (9 páginas, 45 filas, sin corte de las últimas filas). Excel abrió Reporte y Filtros en sólo lectura y los exportó a PDF sin guardar cambios; texto de reglas completo, costos numéricos sin símbolo inventado y No aplica / Sin costo registrado preservados. No se extrajeron datos personales ni de ASEISA_BD para esas muestras.
+- Las comprobaciones aisladas de REP-004 verifican además su exportador PDF actual y el caso de dos tarjetas, conservando los cambios ya confirmados por el usuario tras reiniciar la API. No se reimplementó ni modificó REP-004 durante esta etapa.
+
+| Suite | Aprobadas | Fallidas |
+|---|---:|---:|
+| ASEISA | 523 | 0 |
+| Seguridad | 121 | 0 |
+| Dapper/Bancos | 7 | 0 |
+| Filtros Cuentas por Pagar | 16 | 0 |
+| API Reportes REP-001 a REP-005 | 364 | 0 |
+| Razor Reportes REP-001 a REP-005 | 107 | 0 |
+| JavaScript Contabilidad/Compras/Mensajes/Registro/Moneda | 70 | 0 |
+| Contratos SQL REP-001/REP-002/REP-003/REP-004/REP-005 | 17 / 39 / 22 / 24 / 30 | 0 |
+| **Total** | **1340** | **0** |
+
+Evidencia final: %TEMP%/ASEISA-REP005-Cierre/resultados.json y logs. No hubo bloqueos de Smart App Control. Quedan pendientes las integraciones contra SQL real, la prueba visual Web en el navegador/resoluciones del usuario y la evaluación de rendimiento con el volumen habitual.
+
+### Sincronización manual (no ejecutada)
+
+1. Revise destino y respaldo conforme al procedimiento habitual. No hay cambios de tablas, índices, restricciones, catálogos ni movimientos. Único objeto nuevo: dbo.ObtenerReporteExistencias.
+2. Elija Schema Compare seleccionando exclusivamente ese procedimiento, o scripts/Reportes-ActualizarREP005.sql. El script mantiene @aprobar=0, valida JACP-DESKTOP130 / ASEISA_BD / ID 5 y rechaza transacciones externas. Sólo después de revisar contenido, destino y respaldo, cambie personalmente @aprobar a 1. CREATE OR ALTER en transacción permite repetir la instalación sin duplicar objetos ni modificar existencias.
+3. No publique todo el DACPAC ni vuelva a ejecutar actualizadores de reportes anteriores por REP-005. Detenga y compile/reinicie ASEISA.API y ASEISA.Web en la configuración que utilice Visual Studio; las compilaciones de validación de Codex son Release y no sustituyen reiniciar una API Debug que siga cargada.
+4. Con Administrador, Contador y Auxiliar, abra Reportes → Reporte de existencias. Compare Disponible, Reservada y Costo contra el registro de EXISTENCIA de la misma empresa/producto/bodega. Si no hay fila, verifique el cero de disponibilidad y el origen Catálogo del costo, cuando exista.
+5. Pruebe producto específico, los tres tipos, bodega individual, Sólo sin existencias y búsqueda combinada. Compruebe un producto con dos bodegas/costos diferentes, uno con cantidad cero, uno sin registros, un costo NULL y un costo cero guardado. Los servicios no inventariables y combos no inventariables deben mostrar No aplica; un combo inventariable sólo usa su stock directo.
+6. Ordene y pagine; exporte desde una página intermedia. Excel debe contener Reporte/Resumen/Filtros y todos los resultados en el mismo orden; PDF debe mantener logo, indicadores, criterios, colores y encabezados repetidos. No compare cantidades o costos sumados entre productos de unidades/monedas desconocidas.
+7. En una copia sintética aislada previamente autorizada, registre una recepción, entrega y ajuste por los flujos normales de Inventario y actualice el reporte. Debe leer el saldo resultante, sin ejecutar movimientos propios ni aplicar descuentos adicionales. No realice movimientos artificiales en ASEISA_BD para validar E5.
+8. En esa copia, pruebe selección de producto/bodega de otra empresa, IDs inválidos y roles Vendedor/Cliente/Superadministrador en consulta, catálogo y exportaciones. Deben rechazarse sin datos ajenos. Auxiliar debe seguir sin acceso a los reportes restringidos ni adquirir permisos operativos de Inventario. Revise también indisponibilidad de API y comportamiento en escritorio/móvil.
+
+No se modificó ASEISA_BD ni Aseisa_Pruebas, no se ejecutaron actualizadores, publicaciones o movimientos, no se crearon tablas ni dependencias externas y no se hicieron commits/push. No se avanzó con otras historias.
+
+
+## Revisión del Centro de Reportes y navegación (2026-12-07)
+
+### Hallazgos y correcciones
+
+- El catálogo visual tenía tarjetas repetidas de Estado de Resultados, Balance de Comprobación y Cuentas por Cobrar: aparecían tanto disponibles como pendientes. Se eliminaron únicamente las entradas duplicadas desactualizadas, conservando las páginas y accesos disponibles existentes.
+- Finanzas y Contabilidad: Balance General, Estado de Resultados, Balance de Comprobación, Libro Mayor, Flujo de Efectivo y Reporte Fiscal (pendiente).
+- Ventas y Cuentas por Cobrar: REP-001, REP-002, REP-003 y Cuentas por Cobrar. Se retiró Cuentas por Pagar de esta categoría.
+- Compras e Inventario: REP-004, Cuentas por Pagar, REP-005, Movimientos de Inventario (pendiente) y Trazabilidad de Producto (pendiente).
+- Herramientas Avanzadas: Reportes Ad-Hoc y Tablas Dinámicas (pendiente).
+- Resultado: 17 tarjetas únicas, 13 disponibles y 4 pendientes, cada una en una sola categoría. Reporte Fiscal, Movimientos de Inventario, Trazabilidad de Producto y Tablas Dinámicas conservan Próximamente y no generan enlaces activos. No se implementaron funcionalidades pendientes del compañero.
+- Cinco páginas carecían de regreso al centro: Balance General, Libro Mayor, Flujo de Efectivo, Cuentas por Pagar y Reportes Ad-Hoc. Se agregó el control común y se unificaron los regresos existentes en las otras ocho páginas.
+- Las 13 páginas de reportes existentes utilizan una única instancia de _VolverCentroReportes. El botón es un enlace local generado por Razor hacia /Reportes/Index (ruta canónica /Reportes), independiente del historial del navegador y sin JavaScript. Mantiene foco visible, separación entre icono/texto y estilo secundario consistente.
+- Se mantienen roles, rutas, servicios, cálculos, exportaciones y criterios de disponibilidad monetaria. Los enlaces de REP-001 a REP-004 continúan limitados en el centro a Administrador/Contador y REP-005 a Administrador/Contador/Auxiliar. No se añaden políticas globales ni se aborda SES-008.
+- Ajuste responsivo exclusivo del encabezado del centro: permite que la etiqueta Reportes disponibles pase a otra línea sin desbordar el texto en pantallas estrechas. No se rediseña el layout global.
+
+### Archivos de esta revisión
+
+- ASEISA.Web/Web/Pages/Reportes/Index.cshtml: catálogo sin duplicados, ubicación y orden; secciones identificables por categoría.
+- ASEISA.Web/Web/Pages/Shared/_VolverCentroReportes.cshtml (nuevo): navegación reutilizable.
+- ASEISA.Web/Web/Pages/Reportes/AnalisisVentas.cshtml, VentasVendedor.cshtml, VentasCliente.cshtml, AnalisisCompras.cshtml y Existencias.cshtml: regreso mediante el componente compartido.
+- ASEISA.Web/Web/Pages/Reportes/BalanceGeneral.cshtml, EstadoResultados.cshtml, BalanceComprobacion.cshtml, ReporteLibroMayor.cshtml, ReporteFlujoEfectivo.cshtml, ReporteCuentasPorCobrar.cshtml, ReporteCuentasPorPagar.cshtml y ReporteAdHoc.cshtml: mismo componente, sin cambios de modelos o negocio.
+- ASEISA.Web/Web/wwwroot/css/Reportes.css: estilos del botón común y encabezado del centro.
+- tests/ReportesVentas/Web/Program.cs: comprobaciones HTTP/Razor de tarjetas, categorías, pendientes, regresos y permisos existentes.
+- tests/ReportesVentas/navegacion-reportes.cjs (nuevo) y tests/Ejecutar-Regresiones.ps1: verificación de unicidad, categorías, páginas disponibles, presencia única del componente y opciones pendientes.
+- MODULO-REPORTES.md: esta documentación.
+
+### Validaciones
+
+- Suite general: 1391 comprobaciones aprobadas, cero fallidas. Incluye las regresiones previas (API 364, Razor 117), 41 comprobaciones nuevas de catálogo/navegación y las restantes suites de seguridad, cálculos y contratos. Evidencia: %TEMP%/ASEISA-Reportes-Navegacion-Cierre/resultados.json y logs. Tras el último ajuste CSS del encabezado se repitió la suite Razor (117 aprobadas).
+- Web Release compila sin errores; compilación incremental final sin advertencias. No se modificó SQL y no fue necesario recompilar/publicar la base de datos por esta revisión.
+- Se verificó que los trece enlaces disponibles apunten a páginas Razor existentes; todas tienen exactamente un regreso. Los nuevos tests HTTP alojan Razor real con servicios ficticios para REP-001 a REP-005; no conectan a las API habituales ni a SQL.
+- Revisión visual en Chrome headless con un perfil temporal y servidor loopback de prueba, usando sólo datos simulados: centro de reportes en escritorio y ancho reducido, y botón de regreso en REP-004. Capturas en %TEMP%/ASEISA-Reportes-Vista-b5dc01e33b4c409a82aa27bab88f12a6/. Se conservó el diseño y la distribución de tarjetas.
+- Los otros ocho reportes tienen revisión estática de ruta/control y compilación de sus vistas; no se volvieron a validar sus cálculos o consultas reales de los compañeros. Se recomienda recorrer los trece reportes con las sesiones habituales y comprobar el regreso al centro, especialmente páginas sin resultados o con filtros aplicados.
+
+No hay cambios SQL que sincronizar por este trabajo. Basta recompilar/reiniciar ASEISA.Web y recargar el navegador. Para futuros reportes, reutilice _VolverCentroReportes, registre una sola tarjeta en la categoría correspondiente y cambie su disponibilidad sólo después de implementar y validar la funcionalidad, actualizando las comprobaciones del catálogo.
+
+No se modificaron bases, configuraciones permanentes, API, permisos ni procesos operativos; no se hicieron commits ni push y se conservó el trabajo local previo de REP-005.
+
+
+### Botones de exportación uniformes (2026-12-07)
+
+REP-001 a REP-005 utilizan fondo sólido verde para «Exportar a Excel» y rojo ASEISA para «Exportar a PDF», con texto/iconos claros, separación y peso de letra consistentes. La barra admite ajuste a otra fila en espacios estrechos. Los otros reportes ya tenían Excel sólido; en Ad-Hoc se cambia «Exportar Reporte» por «Exportar a Excel». No cambian rutas, handlers, filtros, permisos ni archivos exportados.
+
+Archivos: Pages/Reportes/AnalisisVentas.cshtml, VentasVendedor.cshtml, VentasCliente.cshtml, AnalisisCompras.cshtml, Existencias.cshtml y ReporteAdHoc.cshtml; wwwroot/css/Reportes.css; MODULO-REPORTES.md (dentro de ASEISA.Web/Web salvo este documento). Validación: 117 pruebas Razor aprobadas y compilación Web Release correcta, cero advertencias/errores. Logs: %TEMP%/ASEISA-Reportes-Botones-Web.log y ASEISA-Reportes-Botones-build.log. Sin cambios SQL, datos, commits o push.
