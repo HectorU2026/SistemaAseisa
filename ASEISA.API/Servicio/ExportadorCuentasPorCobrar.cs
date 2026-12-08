@@ -10,6 +10,7 @@ public static class ExportadorCuentasPorCobrar
     public static byte[] Pdf(ReporteCuentaPorCobrarResponse datos, ReporteCuentaPorCobrarRequest request, string empresa = "ASEISA")
     {
         var res = datos.Resumen;
+        var cantidadClientes=datos.Clientes.Select(c=>c.IdCliente).Distinct().Count();
         DateTime fechaCorte = request.FechaCorte ?? res.FechaCorte;
 
         string clienteFiltro = "Todos los clientes";
@@ -21,34 +22,20 @@ public static class ExportadorCuentasPorCobrar
 
         var filtros = new Dictionary<string, string>
         {
-            ["Fecha de corte"] = fechaCorte.ToString("dd/MM/yyyy"),
+            ["Referencia de vencimiento"] = fechaCorte.ToString("dd/MM/yyyy"),
             ["Cliente"] = clienteFiltro,
+            ["Criterio"] = "Saldos actuales; la fecha sólo calcula vencimientos y atraso. No reconstruye saldos históricos.",
             ["Solo facturas vencidas"] = request.SoloVencidas ? "Sí" : "No",
-            ["Resumen"] = $"{datos.Clientes.Count:N0} clientes · {res.CantidadFacturas:N0} facturas pendientes"
+            ["Resumen"] = $"{cantidadClientes:N0} {(cantidadClientes==1?"cliente":"clientes")} · {res.CantidadFacturas:N0} {(res.CantidadFacturas==1?"factura pendiente":"facturas pendientes")}"
         };
 
-        var indicadores = new List<IndicadorReportePdf>
-        {
-            new(
-                "Total por Cobrar",
-                FormatearMoneda(res.TotalPorCobrar),
-                $"{res.CantidadFacturas:N0} facturas pendientes"
-            ),
-            new(
-                "Saldo Vigente",
-                FormatearMoneda(res.TotalVigente),
-                $"Al {fechaCorte:dd/MM/yyyy}"
-            ),
-            new(
-                "Total Vencido",
-                FormatearMoneda(res.TotalVencido),
-                $"{datos.Clientes.Count(c => c.TotalVencido > 0m):N0} clientes con saldo vencido"
-            )
-        };
-
+        var indicadores=datos.Resumen.TotalesPorMoneda.SelectMany(t=>new[]{
+            new IndicadorReportePdf("Total por cobrar · "+t.Moneda,ConsolidacionCuentasPorCobrar.Importe(t.TotalPorCobrar,t.Moneda),$"{t.CantidadFacturas} {(t.CantidadFacturas==1?"factura":"facturas")}"),
+            new IndicadorReportePdf("Saldo vigente · "+t.Moneda,ConsolidacionCuentasPorCobrar.Importe(t.TotalVigente,t.Moneda),"Vencimiento de referencia"),
+            new IndicadorReportePdf("Total vencido · "+t.Moneda,ConsolidacionCuentasPorCobrar.Importe(t.TotalVencido,t.Moneda),"Saldo actual vencido")}).ToList();
         ColumnaReportePdf[] columnas =
         [
-            new("Cliente", 1.85f, Destacar: true),
+            new("Cliente / Moneda", 1.85f, Destacar: true),
             new("Factura", 1.05f),
             new("Emisión / Venc.", 1.2f),
             new("Monto Original", 1.15f, Monetaria: true),
@@ -70,39 +57,31 @@ public static class ExportadorCuentasPorCobrar
                     : "Vigente";
 
                 filas.Add([
-                    cli.NombreCliente,
+                    cli.NombreCliente+" · "+cli.Moneda,
                     fac.NumeroFactura,
                     $"{fac.FechaEmision:dd/MM/yyyy}\nVenc: {fac.FechaVencimiento:dd/MM/yyyy}",
-                    FormatearMoneda(fac.MontoOriginal),
-                    FormatearMoneda(fac.MontoPagado),
-                    FormatearMoneda(fac.SaldoPendiente),
+                    ConsolidacionCuentasPorCobrar.Importe(fac.MontoOriginal,fac.Moneda),
+                    ConsolidacionCuentasPorCobrar.Importe(fac.MontoPagado,fac.Moneda),
+                    ConsolidacionCuentasPorCobrar.Importe(fac.SaldoPendiente,fac.Moneda),
                     estadoTexto
                 ]);
             }
 
             // Fila de subtotal por cliente
             filas.Add([
-                $"SUBTOTAL · {cli.NombreCliente}",
+                $"SUBTOTAL · {cli.NombreCliente} · {cli.Moneda}",
                 $"{cli.Facturas.Count} fac.",
                 "—",
-                FormatearMoneda(cli.Facturas.Sum(f => f.MontoOriginal)),
-                FormatearMoneda(cli.Facturas.Sum(f => f.MontoPagado)),
-                FormatearMoneda(cli.TotalAdeudado),
-                cli.TotalVencido > 0m ? $"Venc: {FormatearMoneda(cli.TotalVencido)}" : "Al día"
+                ConsolidacionCuentasPorCobrar.Importe(cli.Facturas.Sum(f => f.MontoOriginal),cli.Moneda),
+                ConsolidacionCuentasPorCobrar.Importe(cli.Facturas.Sum(f => f.MontoPagado),cli.Moneda),
+                ConsolidacionCuentasPorCobrar.Importe(cli.TotalAdeudado,cli.Moneda),
+                cli.TotalVencido > 0m ? $"Venc: {ConsolidacionCuentasPorCobrar.Importe(cli.TotalVencido,cli.Moneda)}" : "Al día"
             ]);
         }
 
-        // Fila final de totales generales
-        filas.Add([
-            "TOTAL GENERAL",
-            $"{res.CantidadFacturas} fac.",
-            "—",
-            FormatearMoneda(datos.Clientes.SelectMany(c => c.Facturas).Sum(f => f.MontoOriginal)),
-            FormatearMoneda(datos.Clientes.SelectMany(c => c.Facturas).Sum(f => f.MontoPagado)),
-            FormatearMoneda(res.TotalPorCobrar),
-            $"Venc: {FormatearMoneda(res.TotalVencido)}"
-        ]);
-
+        // No existe un total monetario general entre monedas distintas.
+        foreach(var t in datos.Resumen.TotalesPorMoneda)
+            filas.Add(["TOTAL · "+t.Moneda,t.CantidadFacturas+" fac.","—","—","—",ConsolidacionCuentasPorCobrar.Importe(t.TotalPorCobrar,t.Moneda),"—"]);
         return DocumentoReportePdf.Generar(
             "Reporte de Cuentas por Cobrar",
             empresa,
@@ -114,6 +93,4 @@ public static class ExportadorCuentasPorCobrar
         );
     }
 
-    private static string FormatearMoneda(decimal valor) =>
-        $"₡{valor.ToString("N2", CulturaCr)}";
 }

@@ -6,7 +6,8 @@ CREATE   PROCEDURE dbo.RegistrarCuentaBancaria
     @moneda             VARCHAR(10),
     @saldo_actual       DECIMAL(18,2),
     @id_cuenta_contable INT,
-    @id_estado          INT
+    @id_estado          INT,
+    @actor              INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -14,6 +15,12 @@ BEGIN
 
     BEGIN TRY
         BEGIN TRANSACTION;
+
+        EXEC dbo.ValidarActorContable @empresa=@id_empresa,@actor=@actor,@administrar=1;
+        IF NOT EXISTS(SELECT 1 FROM dbo.CUENTA_CONTABLE c JOIN dbo.ESTADO e ON e.id_estado=c.id_estado
+                      WHERE c.id_cuenta_contable=@id_cuenta_contable AND c.id_empresa=@id_empresa
+                        AND e.nombre_estado='Activo' AND c.permite_movimientos=1)
+            THROW 51502,'Seleccione una cuenta contable activa de su empresa que permita movimientos.',1;
 
         IF @saldo_actual < 0
         BEGIN

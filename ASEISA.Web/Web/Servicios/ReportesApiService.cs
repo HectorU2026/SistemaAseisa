@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -23,7 +23,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(error);
             }
             respuesta.EnsureSuccessStatusCode();
@@ -43,7 +43,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                     ? "No existen datos para exportar el Libro Mayor."
                     : error.Trim('"'));
@@ -71,7 +71,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(error);
             }
             respuesta.EnsureSuccessStatusCode();
@@ -93,7 +93,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                     ? "No hay movimientos de efectivo en el período seleccionado."
                     : error.Trim('"'));
@@ -110,9 +110,10 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
     }
 
     public async Task<ReporteCuentaPorPagarResponse> ObtenerCuentasPorPagarAsync(
-        bool soloVencidas, string token, CancellationToken cancelacion)
+        bool soloVencidas, string token, CancellationToken cancelacion, DateTime? fechaCorte = null)
     {
         string ruta = $"Reportes/ObtenerReporteCuentaPorPagar?soloVencidas={soloVencidas.ToString().ToLower()}";
+        if (fechaCorte.HasValue) ruta += "&FechaCorte=" + fechaCorte.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
         using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, cancelacion);
         respuesta.EnsureSuccessStatusCode();
@@ -123,16 +124,18 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
     public async Task<(byte[] Contenido, string NombreArchivo)> ExportarCuentasPorPagarPdfAsync(
         bool soloVencidas,
         string token,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        DateTime? fechaCorte = null)
     {
         var ruta = $"Reportes/ExportarCuentasPorPagarPdf?SoloVencidas={soloVencidas.ToString().ToLower()}";
+        if (fechaCorte.HasValue) ruta += "&FechaCorte=" + fechaCorte.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         using var respuesta = await EnviarAsync(HttpMethod.Get, ruta, token, ct);
 
         if (!respuesta.IsSuccessStatusCode)
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                     ? "No existen cuentas por pagar para exportar con los filtros seleccionados."
                     : error.Trim('"'));
@@ -143,7 +146,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
         var nombreArchivo = respuesta.Content.Headers.ContentDisposition?.FileNameStar
                             ?? respuesta.Content.Headers.ContentDisposition?.FileName?.Trim('"')
-                            ?? $"CuentasPorPagar_{DateTime.Today:yyyyMMdd}.pdf";
+                            ?? $"CuentasPorPagar_{(fechaCorte ?? DateTime.Today):yyyyMMdd}.pdf";
 
         return (contenido, nombreArchivo);
     }
@@ -176,7 +179,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                     ? "No existen datos para exportar el Balance General."
                     : error.Trim('"'));
@@ -251,7 +254,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                     ? "No existen datos para exportar el Estado de Resultados."
                     : error.Trim('"'));
@@ -318,7 +321,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                     ? "No existen datos para exportar el Balance de Comprobación."
                     : error.Trim('"'));
@@ -376,7 +379,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                     ? "No existen cuentas por cobrar para exportar con los filtros seleccionados."
                     : error.Trim('"'));
@@ -409,7 +412,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(error);
             }
             respuesta.EnsureSuccessStatusCode();
@@ -443,7 +446,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             if (respuesta.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                var error = await respuesta.Content.ReadAsStringAsync(ct);
+                var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
                 throw new InvalidOperationException(
                     string.IsNullOrWhiteSpace(error)
                         ? "No hay datos disponibles para exportar a PDF."
@@ -478,7 +481,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
 
         if (!respuesta.IsSuccessStatusCode)
         {
-            var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
             throw new InvalidOperationException(error);
         }
 
@@ -492,7 +495,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
 
         if (!respuesta.IsSuccessStatusCode)
         {
-            var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
             throw new InvalidOperationException(string.IsNullOrEmpty(error)
                 ? "Error al exportar el reporte."
                 : error);
@@ -513,7 +516,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
 
         if (!respuesta.IsSuccessStatusCode)
         {
-            var error = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
             throw new InvalidOperationException(string.IsNullOrEmpty(error)
                 ? "Error al exportar el reporte a PDF."
                 : error.Trim('"'));
@@ -534,7 +537,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
 
         if (!respuesta.IsSuccessStatusCode)
         {
-            var error = await respuesta.Content.ReadAsStringAsync(ct);
+            var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                 ? "No se pudo generar la tabla dinámica."
                 : error.Trim('"'));
@@ -552,7 +555,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
 
         if (!respuesta.IsSuccessStatusCode)
         {
-            var error = await respuesta.Content.ReadAsStringAsync(ct);
+            var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                 ? "No se pudo exportar la tabla dinámica a Excel."
                 : error.Trim('"'));
@@ -572,7 +575,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
 
         if (!respuesta.IsSuccessStatusCode)
         {
-            var error = await respuesta.Content.ReadAsStringAsync(ct);
+            var error = await ASEISA.Errores.MensajesErrores.Leer(respuesta);
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
                 ? "No se pudo exportar la tabla dinámica a PDF."
                 : error.Trim('"'));
@@ -604,7 +607,9 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         using var solicitud = new HttpRequestMessage(metodo, $"{baseApi.TrimEnd('/')}/{ruta.TrimStart('/')}");
         solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        return await cliente.SendAsync(solicitud, cancelacion);
+        var respuesta=await cliente.SendAsync(solicitud,cancelacion);
+        if((int)respuesta.StatusCode is 401 or 403 or 404 or >=500){var estado=respuesta.StatusCode;respuesta.Dispose();throw new HttpRequestException("No fue posible completar la solicitud al servicio.",null,estado);}
+        return respuesta;
     }
 
     private async Task<HttpResponseMessage> EnviarJsonAsync<T>(HttpMethod metodo, string ruta, T cuerpo,
@@ -617,7 +622,9 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         solicitud.Content = JsonContent.Create(cuerpo);
 
-        return await cliente.SendAsync(solicitud, cancelacion);
+        var respuesta=await cliente.SendAsync(solicitud,cancelacion);
+        if((int)respuesta.StatusCode is 401 or 403 or 404 or >=500){var estado=respuesta.StatusCode;respuesta.Dispose();throw new HttpRequestException("No fue posible completar la solicitud al servicio.",null,estado);}
+        return respuesta;
     }
 
     public static bool EsErrorDeCarga(Exception ex, CancellationToken ct) =>

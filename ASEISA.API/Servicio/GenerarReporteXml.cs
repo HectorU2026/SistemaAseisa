@@ -17,7 +17,7 @@ namespace Flujo.Helpers
             string nombreReporte,
             string nombreEmpresa)
         {
-            if (filas == null || filas.Count == 0) return Array.Empty<byte>();
+            filas ??= new List<Dictionary<string, object>>();
 
             using var workbook = new XLWorkbook();
             var worksheet = workbook.Worksheets.Add("Reporte");
@@ -25,13 +25,25 @@ namespace Flujo.Helpers
             worksheet.TabColor = Rojo;
 
             // FILTRAMOS LAS COLUMNAS: Ignoramos las que empiezan con "Id" o terminan en "Id"
-            var columnas = filas.First().Keys
+            var columnas = filas.FirstOrDefault()?.Keys
                 .Where(c => !c.StartsWith("Id", StringComparison.OrdinalIgnoreCase) &&
                             !c.EndsWith("Id", StringComparison.OrdinalIgnoreCase))
-                .ToList();
+                .ToList() ?? new List<string>();
+
+                        if (columnas.Count == 0)
+                        {
+                            columnas.Add("Información");
+
+                            filas = new List<Dictionary<string, object>>
+                {
+                    new Dictionary<string, object>
+                    {
+                        ["Información"] = "No existen registros para los filtros seleccionados."
+                    }
+                };
+            }
 
             int totalColumnas = columnas.Count;
-            if (totalColumnas == 0) return Array.Empty<byte>(); // Si por alguna razón quedó vacío
 
             int anchoBanner = Math.Max(totalColumnas, 4);
 
@@ -167,9 +179,9 @@ namespace Flujo.Helpers
 
         // Reutiliza los formatos existentes, incluyendo números decimales como celdas numéricas.
         public static byte[] GenerarExcelContable(List<Dictionary<string,object>> filas,
-            List<Dictionary<string,object>> resumen,Dictionary<string,string> filtros,string titulo)
+            List<Dictionary<string,object>> resumen,Dictionary<string,string> filtros,string titulo,string subtitulo="ASEISA · importes en moneda base")
         {
-            using var libro=new XLWorkbook(new MemoryStream(GenerarExcelGenerico(filas,titulo,"ASEISA · importes en moneda base")));
+            using var libro=new XLWorkbook(new MemoryStream(GenerarExcelGenerico(filas,titulo,subtitulo)));
             if(resumen.Count>0){
                 using var totales=new XLWorkbook(new MemoryStream(GenerarExcelGenerico(resumen,"Resumen — "+titulo,"ASEISA")));
                 totales.Worksheet(1).CopyTo(libro,"Resumen");
@@ -177,7 +189,12 @@ namespace Flujo.Helpers
             var valores=filtros.Select(x=>new Dictionary<string,object>{{"Filtro",x.Key},{"Valor",x.Value}}).ToList();
             if(valores.Count>0){
                 using var opciones=new XLWorkbook(new MemoryStream(GenerarExcelGenerico(valores,"Filtros aplicados","ASEISA")));
-                opciones.Worksheet(1).CopyTo(libro,"Filtros");
+                var hojaFiltros=opciones.Worksheet(1).CopyTo(libro,"Filtros");
+                hojaFiltros.Column(2).Width=80;
+                foreach(var fila in hojaFiltros.RowsUsed().Where(r=>r.RowNumber()>=5)){
+                    fila.Cell(2).Style.Alignment.WrapText=true;
+                    fila.Height=Math.Max(18,14*fila.Cell(2).GetString().Split('\n').Sum(t=>Math.Max(1,Math.Ceiling(t.Length/75d))));
+                }
             }
             using var salida=new MemoryStream();libro.SaveAs(salida);return salida.ToArray();
         }

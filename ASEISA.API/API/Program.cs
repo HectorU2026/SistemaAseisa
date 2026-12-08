@@ -28,7 +28,7 @@ builder.Logging.AddFilter("System.Net.Http.HttpClient",LogLevel.Warning);
 // Add services to the container.
 
 builder.Services.AddProblemDetails();
-builder.Services.AddControllers(o=>o.Filters.Add<ASEISA.Errores.Api.FiltroErroresApi>());
+builder.Services.AddControllers(o=>{o.Filters.Add<ASEISA.Errores.Api.FiltroErroresApi>();o.Filters.Add(new ASEISA.Autorizacion.FiltroPermisosApi(false));});
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -76,7 +76,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.IncludeErrorDetails = false;
         options.EventsType = typeof(RevalidacionJwtEvents);
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(o=>o.FallbackPolicy=new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddScoped<IContabilidadDA, ContabilidadDA>();
 builder.Services.AddScoped<IContabilidadFlujo, ContabilidadFlujo>();
 builder.Services.AddScoped<IContextoUsuarioDA, ContextoUsuarioDA>();

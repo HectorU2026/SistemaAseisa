@@ -425,3 +425,15 @@
 /* Acciones de exportación sólidas y legibles, también cuando pasan a otra fila. */
 .reporte-operativo .rep-exportaciones {flex-wrap:wrap;}
 .rep-exportar {display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;white-space:nowrap;}
+
+/* CxC: grupos por moneda sin desbordar los controles en pantallas pequeñas. */
+.reporte-cxc .btn-sort{white-space:nowrap}
+@media(max-width:767px){
+ .reporte-cxc .reporte-header{flex-direction:column;align-items:stretch;gap:12px}
+ .reporte-cxc .reporte-meta{text-align:left}
+ .reporte-cxc .proveedor-header{flex-wrap:wrap;gap:10px;padding:16px}
+ .reporte-cxc .proveedor-title{flex-wrap:wrap;min-width:0;max-width:100%;margin-bottom:0}
+ .reporte-cxc .proveedor-header>.d-flex{flex-wrap:wrap;min-width:0}
+ .reporte-cxc .kpi-card>div:last-child{min-width:0}
+ .reporte-cxc .kpi-value{overflow-wrap:anywhere}
+}

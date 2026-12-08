@@ -16,7 +16,7 @@ namespace API.Controllers
             _empresaFlujo = empresaFlujo;
         }
 
-        [HttpGet("ObtenerNombreEmpresa")]
+        [HttpGet("ObtenerNombreEmpresa"), Microsoft.AspNetCore.Authorization.AllowAnonymous]
         public async Task<IActionResult> ObtenerNombreEmpresa()
         {
             var empresa = await _empresaFlujo.ObtenerNombreEmpresa();

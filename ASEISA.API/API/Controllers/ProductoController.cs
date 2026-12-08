@@ -193,6 +193,8 @@ namespace API.Controllers
                 return Forbid();
 
             var resultado = await productoFlujo.ObtenerProductos(filtro);
+            if(!ASEISA.Autorizacion.PermisosSistema.Tiene(User,"inventario.costos"))
+                return Ok(new {resultado.Pagina,resultado.TamanoPagina,resultado.Total,Items=resultado.Items.Select(p=>new{p.IdProducto,p.Codigo,p.Nombre,p.TipoProducto,p.PoliticaFacturacion,p.PrecioVenta,p.PorcentajeImpuestoVenta,p.Descripcion,p.Peso,p.Volumen,p.TiempoEntrega,p.IdEstado,p.Estado})});
             return Ok(resultado);
         }
 

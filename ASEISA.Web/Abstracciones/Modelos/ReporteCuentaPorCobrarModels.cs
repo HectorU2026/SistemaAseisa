@@ -19,9 +19,10 @@ namespace Abstracciones.Modelos
     public class ReporteCuentaPorCobrarResumen
     {
         public DateTime FechaCorte { get; set; }
-        public decimal TotalPorCobrar { get; set; }
-        public decimal TotalVencido { get; set; }
-        public decimal TotalVigente { get; set; }
+        public decimal? TotalPorCobrar { get; set; }
+        public decimal? TotalVencido { get; set; }
+        public decimal? TotalVigente { get; set; }
+        public List<ReporteCuentaPorCobrarTotalMoneda> TotalesPorMoneda {get;set;} = new();
         public int CantidadFacturas { get; set; }
         public string? Mensaje { get; set; }
     }
@@ -30,6 +31,7 @@ namespace Abstracciones.Modelos
     {
         public int IdCliente { get; set; }
         public string NombreCliente { get; set; } = string.Empty;
+        public string Moneda {get;set;}="SIN DOCUMENTAR";
         public decimal TotalAdeudado { get; set; }
         public decimal TotalVencido { get; set; }
         public decimal TotalVigente { get; set; }
@@ -42,6 +44,7 @@ namespace Abstracciones.Modelos
         public string Cliente { get; set; } = string.Empty;
         public int IdCuentaCobrar { get; set; }
         public int IdFactura { get; set; }
+        public string Moneda {get;set;}="SIN DOCUMENTAR";
         public string NumeroFactura { get; set; } = string.Empty;
         public DateTime FechaEmision { get; set; }
         public DateTime FechaVencimiento { get; set; }

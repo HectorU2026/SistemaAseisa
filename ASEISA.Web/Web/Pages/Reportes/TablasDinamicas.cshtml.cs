@@ -36,7 +36,7 @@ namespace Web.Pages.Reportes
                 Diccionario = await _apiService.ObtenerDiccionarioAdHocAsync(token, HttpContext.RequestAborted);
                 return Page();
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
                 MensajeError = "No se pudo cargar el diccionario de fuentes de datos.";
                 return Page();
@@ -65,9 +65,9 @@ namespace Web.Pages.Reportes
                 Resultado = await _apiService.GenerarTablaDinamicaAsync(request, token, HttpContext.RequestAborted);
                 return Page();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
-                MensajeError = ex.Message;
+                MensajeError = (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
                 return Page();
             }
         }
@@ -88,9 +88,9 @@ namespace Web.Pages.Reportes
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     archivo.NombreArchivo);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
-                TempData["Error"] = ex.Message;
+                TempData["Error"] = (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
                 return RedirectToPage("./TablasDinamicas");
             }
         }
@@ -109,9 +109,9 @@ namespace Web.Pages.Reportes
                 var archivo = await _apiService.ExportarTablaDinamicaPdfAsync(request, token, HttpContext.RequestAborted);
                 return File(archivo.Contenido, "application/pdf", archivo.NombreArchivo);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
-                TempData["Error"] = ex.Message;
+                TempData["Error"] = (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
                 return RedirectToPage("./TablasDinamicas");
             }
         }

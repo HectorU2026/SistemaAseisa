@@ -100,7 +100,8 @@ namespace Web.Pages.Banco
             if (contexto != null && !string.IsNullOrWhiteSpace(endpointCxc))
             {
                 var (idEmpresa, idUsuario) = contexto.Value;
-                string urlCxc = $"{endpointCxc}/{idEmpresa}/usuario/{idUsuario}";
+                string cuentasBase=_configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerCuentasBancarias");
+                string urlCxc=new Uri(new Uri(cuentasBase),"catalogo-cobros").AbsoluteUri;
                 var respCxc = await cliente.GetAsync(urlCxc);
                 if (respCxc.IsSuccessStatusCode)
                 {

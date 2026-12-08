@@ -141,7 +141,7 @@ namespace Web.Pages.Ventas
             var opciones = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             int idEmpresa = ObtenerIdEmpresa();
 
-            string endpointContactos = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerContactos");
+            string endpointContactos = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerContactos").TrimEnd('/')+"/catalogo-ventas";
             string endpointProductos = $"{_configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerProductos")}?IdEmpresa={idEmpresa}&Pagina=1&TamanoPagina=500";
 
             Responsables=await Web.Servicios.CatalogoResponsablesVenta.Cargar(cliente,_configuracion,HttpContext.RequestAborted);

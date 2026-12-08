@@ -4,7 +4,8 @@ CREATE PROCEDURE [dbo].[ObtenerCotizaciones]
     @pagina INT = 1,
     @tamano_pagina INT = 10,
     @busqueda VARCHAR(150) = NULL,
-    @id_estado_cotizacion INT = NULL
+    @id_estado_cotizacion INT = NULL,
+    @solo_ordenes_facturables BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -49,6 +50,7 @@ BEGIN
     INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK)
         ON e.id_estado_cotizacion = c.id_estado_cotizacion
     WHERE c.id_empresa = @id_empresa
+      AND (@solo_ordenes_facturables=0 OR e.nombre_estado=N'Orden de Venta')
       AND (
           @id_estado_cotizacion IS NOT NULL
           OR (
@@ -90,6 +92,7 @@ BEGIN
     INNER JOIN dbo.ESTADO_COTIZACION e WITH (NOLOCK)
         ON e.id_estado_cotizacion = c.id_estado_cotizacion
     WHERE c.id_empresa = @id_empresa
+      AND (@solo_ordenes_facturables=0 OR e.nombre_estado=N'Orden de Venta')
       AND (
           @id_estado_cotizacion IS NOT NULL
           OR (
