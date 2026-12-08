@@ -1,12 +1,14 @@
 ﻿using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Microsoft.AspNetCore.Http;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers
 {
     [Route("api/[controller]")]
-    [ApiController]
+    [ApiController, Authorize]
     public class ActivoFijoController : Controller
     {
         private IActivoFijoFlujo _activoFijoFlujo;
@@ -16,9 +18,12 @@ namespace API.Controllers
             _activoFijoFlujo = activoFijoFlujo;
         }
 
+        private bool Contexto(out int empresa,out int actor){empresa=actor=0;return int.TryParse(User.FindFirstValue("Empresa"),out empresa)&&empresa>0&&int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&actor>0;}
         [HttpPost("RegistrarActivoFijo")]
         public async Task<ActionResult> RegistrarActivoFijo(ActivoFijoRequest activo)
         {
+            if(!Contexto(out var empresa,out var actor))return Unauthorized();
+            activo.IdEmpresa=empresa;activo.IdUsuario=actor;
             var resultado = await _activoFijoFlujo.RegistrarActivoFijo(activo);
 
             if (resultado == 0)
@@ -47,6 +52,8 @@ namespace API.Controllers
         [HttpPost("CalcularDepreciacion")]
         public async Task<ActionResult> CalcularDepreciacion(CalcularDepreciacionRequest request)
         {
+            if(!Contexto(out var empresa,out var actor))return Unauthorized();
+            request.IdEmpresa=empresa;request.IdUsuario=actor;
             var resultado = await _activoFijoFlujo.CalcularDepreciacionActivo(request);
 
             if (resultado == 0)
@@ -85,7 +92,9 @@ namespace API.Controllers
                 return BadRequest("Los identificadores de empresa y activo fijo son inválidos.");
             }
 
-            var resultado = await _activoFijoFlujo.ObtenerHistorialDepreciacion(idEmpresa, idActivoFijo);
+            if(!Contexto(out var empresa,out _))return Unauthorized();
+            if(idEmpresa!=empresa)return NotFound();
+            var resultado = await _activoFijoFlujo.ObtenerHistorialDepreciacion(empresa, idActivoFijo);
 
             return Ok(resultado);
         }

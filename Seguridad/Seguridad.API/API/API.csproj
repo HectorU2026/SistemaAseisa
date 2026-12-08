@@ -24,4 +24,4 @@
   <ItemGroup><Compile Include="../../../ASEISA.API/API/Seguridad/ImpedirAutoadministracionAttribute.cs" Link="Seguridad/ImpedirAutoadministracionAttribute.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../../Compartido/Errores/ErroresApi.cs" Link="Errores/ErroresApi.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../../Compartido/Errores/ErroresSql.cs" Link="Errores/ErroresSql.cs" /></ItemGroup>
-</Project>
+<ItemGroup><Compile Include="../../../Compartido/Seguridad/FiltroPermisosApi.cs" Link="Seguridad/FiltroPermisosApi.cs"/></ItemGroup></Project>

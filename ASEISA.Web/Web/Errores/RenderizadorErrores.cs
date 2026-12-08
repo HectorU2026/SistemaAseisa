@@ -25,7 +25,7 @@ public sealed class RenderizadorErrores
         var vista=vistas.GetView(null,"/Pages/Shared/_PantallaError.cshtml",false);
         if(!vista.Success)throw new InvalidOperationException("Plantilla de error no disponible.");
         using var writer=new StringWriter();var action=new ActionContext(context,context.GetRouteData(),new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
-        var datos=new ViewDataDictionary<ErrorPaginaVista>(metadata,new ModelStateDictionary()){Model=new(){Error=error,Sesion=sesion,Retorno=RutasError.Local(retorno),Referencia=context.TraceIdentifier}};
+        var datos=new ViewDataDictionary<ErrorPaginaVista>(metadata,new ModelStateDictionary()){Model=new(){Error=error,Sesion=sesion,Retorno=RutasError.Local(retorno),Referencia=context.TraceIdentifier,Consulta=HttpMethods.IsGet(context.Request.Method)}};
         await vista.View.RenderAsync(new ViewContext(action,vista.View,datos,temp.GetTempData(context),writer,new HtmlHelperOptions()));
         if(!HttpMethods.IsHead(context.Request.Method))await context.Response.WriteAsync(writer.ToString(),context.RequestAborted);
     }

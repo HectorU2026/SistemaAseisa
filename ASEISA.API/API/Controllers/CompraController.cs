@@ -93,6 +93,7 @@ namespace API.Controllers
 
             var (idEmpresa, idUsuario) = contexto.Value;
             var resultado = await _compraFlujo.ObtenerCatalogos(idEmpresa, idUsuario);
+            if(!ASEISA.Autorizacion.PermisosSistema.Tiene(User,"compras.gestionar"))resultado.Productos=[];
 
             return Ok(resultado);
         }

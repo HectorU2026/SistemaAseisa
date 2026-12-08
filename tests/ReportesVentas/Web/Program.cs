@@ -90,9 +90,12 @@ Check(!existenciasHtml.Contains("type=\"date\"")&&existenciasHtml.Contains("rep-
 Check(existenciasHtml.Contains("rep-estado-exito")&&existenciasHtml.Contains("rep-estado-peligro")&&existenciasHtml.Contains("rep-estado-neutro"),"REP005 disponibilidad con verde/rojo/gris");
 Check(transporte.Ultima!.Query.Contains("IdProducto=1")&&transporte.Ultima.Query.Contains("IdBodega=2")&&transporte.Ultima.Query.Contains("Tipo=bienes"),"REP005 filtros combinados llegan tipados");
 Check(existenciasHtml.Contains("Pagina=2")&&existenciasHtml.Contains("Orden=nombre"),"REP005 paginación conserva filtros");
+Check(!System.Text.RegularExpressions.Regex.IsMatch(existenciasHtml,"href=\"[^\"]*handler=Exportar"),"Auxiliar no recibe enlaces de exportación en Razor");
 var llamadasExistencias=transporte.ConsultasExistencias;
 await cliente.GetAsync(existenciasRuta+"?Tipo=no-valido");Check(transporte.ConsultasExistencias==llamadasExistencias,"REP005 tipo inválido no consulta");
 transporte.ExistenciasVacias=true;var noExistencias=await cliente.GetStringAsync(existenciasRuta);Check(noExistencias.Contains("No existen productos")&&!noExistencias.Contains("bi-file-earmark-excel"),"REP005 resultados vacíos informativos");transporte.ExistenciasVacias=false;
+foreach(var f in new[]{"Excel","Pdf"})Check((await cliente.GetAsync(existenciasRuta+"?handler=Exportar&formato="+f)).StatusCode==HttpStatusCode.Forbidden,"Auxiliar no exporta "+f);
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");
 foreach(var f in new[]{"Excel","Pdf"})Check((await cliente.GetAsync(existenciasRuta+"?IdProducto=1&SinExistencias=true&handler=Exportar&formato="+f)).IsSuccessStatusCode&&transporte.Ultima!.Query.Contains("SinExistencias=True"),"REP005 exportación con filtros "+f);
 foreach(var rol in new[]{"Administrador","Contador","Auxiliar"}){cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol",rol);Check((await cliente.GetAsync(existenciasRuta)).IsSuccessStatusCode,"REP005 rol autorizado "+rol);}
 Check((await cliente.GetAsync("/Reportes/AnalisisVentas")).StatusCode==HttpStatusCode.Forbidden&&(await cliente.GetAsync("/Reportes/AnalisisCompras")).StatusCode==HttpStatusCode.Forbidden,"Auxiliar no obtiene acceso a REP001/REP004");

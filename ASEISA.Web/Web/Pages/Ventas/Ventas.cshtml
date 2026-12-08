@@ -155,7 +155,7 @@
                                                 <div class="col-md-auto">
                                                     <form method="post" asp-page-handler="Cancelar" class="form-cancelar">
                                                         <input type="hidden" name="idCotizacion" value="@item.IdCotizacion" />
-                                                        <button type="button" class="btn-venta-outline text-danger btn-confirmar-cancelar" onclick="event.stopPropagation();">
+                                                        <button type="button" class="btn-venta-outline text-danger btn-confirmar-cancelar" permiso-requerido="ventas.gestionar" onclick="event.stopPropagation();">
                                                             Cancelar
                                                         </button>
                                                     </form>
@@ -190,7 +190,7 @@
                                                 </form>
                                                 <form method="post" asp-page-handler="Aceptar" class="form-aceptar">
                                                     <input type="hidden" name="idCotizacion" value="@item.IdCotizacion" />
-                                                    <button type="button" class="btn-venta-primary btn-confirmar-aceptar" style="background: #198754; border-color: #198754;" onclick="event.stopPropagation();">
+                                                    <button type="button" class="btn-venta-primary btn-confirmar-aceptar" permiso-requerido="ventas.gestionar" style="background: #198754; border-color: #198754;" onclick="event.stopPropagation();">
                                                         <i class="bi bi-check-circle"></i> Cliente Aceptó (Crear Orden)
                                                     </button>
                                                 </form>
@@ -202,7 +202,7 @@
                                                 <div class="col-md-auto">
                                                     <form method="post" asp-page-handler="Cancelar" class="form-cancelar">
                                                         <input type="hidden" name="idCotizacion" value="@item.IdCotizacion" />
-                                                        <button type="button" class="btn-venta-outline text-danger btn-confirmar-cancelar" onclick="event.stopPropagation();">
+                                                        <button type="button" class="btn-venta-outline text-danger btn-confirmar-cancelar" permiso-requerido="ventas.gestionar" onclick="event.stopPropagation();">
                                                             Cancelar Cotización
                                                         </button>
                                                     </form>
@@ -216,7 +216,7 @@
                                             <div class="row g-3 align-items-end">
                                                 <div class="col-md-auto">
                                                     <button type="button" class="btn-venta-primary"
-                                                            onclick="abrirModalFacturar(
+                                                            permiso-requerido="ventas.facturar" onclick="abrirModalFacturar(
                                                         '@item.IdCotizacion',
                                                         '@item.NumeroCotizacion',
                                                         '@item.NombreCliente',
@@ -237,7 +237,7 @@
                                                 <div class="col-md-auto">
                                                     <form method="post" asp-page-handler="Retroceder" class="form-retroceder">
                                                         <input type="hidden" name="idCotizacion" value="@item.IdCotizacion" />
-                                                        <button type="button" class="btn-venta-outline text-secondary btn-confirmar-retroceder" onclick="event.stopPropagation();">
+                                                        <button type="button" class="btn-venta-outline text-secondary btn-confirmar-retroceder" permiso-requerido="ventas.gestionar" onclick="event.stopPropagation();">
                                                             <i class="bi bi-arrow-return-left"></i> Retroceder a Cotización Enviada
                                                         </button>
                                                     </form>
@@ -266,7 +266,7 @@
 </div>
 
 <!-- MODAL DE FACTURACIÓN -->
-<div class="modal fade" id="modalFacturar" tabindex="-1" aria-labelledby="modalFacturarLabel" aria-hidden="true">
+<div class="modal fade" id="modalFacturar" permiso-requerido="ventas.facturar" tabindex="-1" aria-labelledby="modalFacturarLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <div class="modal-header border-bottom-0 pb-0">

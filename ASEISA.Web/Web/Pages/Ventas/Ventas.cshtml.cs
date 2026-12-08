@@ -17,7 +17,7 @@ namespace Web.Pages.Ventas
         public List<CotizacionResponse> items { get; set; } = new();
     }
 
-    [Authorize(Roles = "Administrador,Vendedor")]
+    [Authorize(Roles = "Administrador,Vendedor,Contador")]
     public class VentasModel : PageModel
     {
         private readonly IConfiguracion _configuracion;
@@ -48,7 +48,7 @@ namespace Web.Pages.Ventas
                 queryParams.Add($"idEstado={idEstado}");
 
             string url = $"{endpointBase}?{string.Join("&", queryParams)}";
-            string endpointTerminos = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerTerminosPago");
+            string endpointTerminos = _configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerTerminosPago").TrimEnd('/')+"/catalogo-facturacion";
 
             var tareaCotizaciones = cliente.GetAsync(url);
             var tareaTerminos = cliente.GetAsync(endpointTerminos);
