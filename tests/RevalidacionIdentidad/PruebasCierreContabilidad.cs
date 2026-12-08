@@ -16,7 +16,7 @@ internal static class PruebasCierreContabilidad
     Caso(ContabilidadVista.Errores(estado).SequenceEqual(new[]{"Seleccione el diario contable."}),"resumen conserva explicación específica sin repetición");
     foreach(var accion in new[]{"ObtenerFlujoEfectivo","ObtenerBalanceGeneral","ObtenerLibroMayor","ObtenerReporteCuentaPorPagar"}){
       var permiso=Attribute.GetCustomAttribute(typeof(API.Controllers.ReportesController).GetMethod(accion)!,typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute)) as Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
-      Caso(permiso?.Roles=="Administrador,Contador,Auxiliar","permiso empresarial explícito en "+accion);
+      Caso(permiso?.Roles=="Administrador,Contador","permiso empresarial explícito en "+accion);
     }
     var da=new Datos();var flujo=new ReportesFlujo(da);
     var filtros=new Dictionary<string,string>{{"id_cuenta_contable","4"},{"fecha_inicio","2026-12-01"},{"fecha_fin","2026-12-05"},{"ordenar_por","Debito"},{"ascendente","false"}};
@@ -44,7 +44,7 @@ internal static class PruebasCierreContabilidad
     var fechas=new Dictionary<string,string>(filtros);fechas["fecha_inicio"]="2026-12-06";int previas=da.Consultas;bool rechazada=false;try{await flujo.ExportarExcelAsync("libromayor",8,fechas);}catch(ValidationException){rechazada=true;}Caso(rechazada&&da.Consultas==previas,"exportación valida rango antes del DA");
     foreach(var accion in new[]{"ObtenerEstadoResultados","ObtenerBalanceComprobacion","ObtenerReporteCuentaPorCobrar"}){
       var permiso=Attribute.GetCustomAttribute(typeof(API.Controllers.ReportesController).GetMethod(accion)!,typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute)) as Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
-      Caso(permiso?.Roles=="Administrador,Contador,Auxiliar","permiso contable en reporte integrado "+accion);
+      Caso(permiso?.Roles=="Administrador,Contador","permiso contable en reporte integrado "+accion);
     }
     using(var libro=new XLWorkbook(new MemoryStream(await flujo.ExportarExcelAsync("estadoresultados",8,new(){{"fecha_inicio_1","2026-12-01"},{"fecha_fin_1","2026-12-05"},{"fecha_inicio_2","2026-11-01"},{"fecha_fin_2","2026-11-30"},{"incluir_sin_mov","true"}})))){
       Caso(da.Empresa==8&&da.Resultados?.FechaFin2==new DateTime(2026,11,30)&&da.Resultados.IncluirSinMovimiento,"Resultados exporta comparación y empresa vigente");

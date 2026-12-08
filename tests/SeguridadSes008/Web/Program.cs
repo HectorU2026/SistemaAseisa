@@ -40,6 +40,9 @@ foreach(var pagina in new[]{"/Reportes/Existencias","/Reportes/AnalisisVentas","
 foreach(var caso in new[]{("/Compras/Detalle/1?handler=Estado","Auxiliar",403),("/Compras/Detalle/1?handler=Anular","Comprador",403),("/Compras/Detalle/1?handler=Anular","Contador",200),("/Contabilidad/Catalogos/impuestos?handler=Actividad","Auxiliar",403),("/Contabilidad/Detalle_Asiento/1?handler=Correccion","Auxiliar",403),("/Ventas/Ventas?handler=Aceptar","Contador",403),("/Ventas/Ventas?handler=Facturar","Contador",200)}){
  cliente.DefaultRequestHeaders.Remove("X-Roles");cliente.DefaultRequestHeaders.Add("X-Roles",caso.Item2);using var r=await cliente.PostAsync(caso.Item1,null);Caso((int)r.StatusCode==caso.Item3,"handler manipulado "+caso);
 }
+foreach(var pagina in new[]{"BalanceGeneral","BalanceComprobacion","EstadoResultados","ReporteLibroMayor","ReporteFlujoEfectivo","ReporteCuentasPorCobrar","ReporteCuentasPorPagar","ReporteAdHoc","TablasDinamicas"})foreach(var rol in new[]{"Auxiliar","Vendedor","Comprador","Vendedor|Comprador","Cliente","Administrador","Contador","Vendedor|Contador","Administrador|Superadministrador"}){
+ cliente.DefaultRequestHeaders.Remove("X-Roles");cliente.DefaultRequestHeaders.Add("X-Roles",rol);foreach(var handler in new[]{"ExportarExcel","ExportarPdf"}){using var r=await cliente.PostAsync("/Reportes/"+pagina+"?handler="+handler,null);Caso(r.StatusCode==(rol is "Administrador" or "Contador" or "Vendedor|Contador"?HttpStatusCode.OK:HttpStatusCode.Forbidden),"exportación incorporada de main "+pagina+handler+rol);}
+}
 cliente.DefaultRequestHeaders.Remove("X-Roles");
 foreach(var codigo in new[]{400,401,403,404,405,409,429,500,503,504}){
  using var r=await cliente.GetAsync("/Error/"+codigo);var html=System.Net.WebUtility.HtmlDecode(await r.Content.ReadAsStringAsync());

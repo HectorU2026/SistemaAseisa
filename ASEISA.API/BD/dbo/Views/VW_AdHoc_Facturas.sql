@@ -19,7 +19,7 @@ SELECT
     f.total AS Total,
     f.saldo_pendiente AS SaldoPendiente
 FROM dbo.FACTURA f
-INNER JOIN dbo.VENTAS v          ON v.id_venta = f.id_venta
-INNER JOIN dbo.CLIENTE cl        ON cl.id_cliente = v.id_cliente
+INNER JOIN dbo.VENTAS v          ON v.id_venta = f.id_venta AND v.id_empresa=f.id_empresa
+INNER JOIN dbo.CLIENTE cl        ON cl.id_cliente = v.id_cliente AND cl.id_empresa=v.id_empresa
 INNER JOIN dbo.ESTADO_FACTURA ef ON ef.id_estado_factura = f.id_estado_factura
-LEFT  JOIN dbo.USUARIO u         ON u.id_usuario = f.id_usuario;
+LEFT  JOIN dbo.USUARIO u         ON u.id_usuario = f.id_usuario AND u.id_empresa=f.id_empresa;

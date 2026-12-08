@@ -177,6 +177,8 @@ namespace Flujo
 
             DateTime? Fecha(string clave, bool requerida = false)
             {
+                if (clave == "fecha_corte" && f.TryGetValue(clave, out var referencia) && string.IsNullOrWhiteSpace(referencia))
+                    throw new ValidationException("Indique una fecha de referencia completa y válida.");
                 if (!f.TryGetValue(clave, out var valor) ||
                     string.IsNullOrWhiteSpace(valor))
                 {
@@ -569,6 +571,7 @@ namespace Flujo
 
                 // 7. CUENTAS POR COBRAR
                 case "cuentasporcobrar":
+                        f["Criterio"]="Saldos actuales; fecha de referencia de vencimiento. No reconstruye saldos históricos.";
                     {
                         var r = await ObtenerReporteCuentaPorCobrar(
                             idEmpresa, new()
@@ -584,6 +587,7 @@ namespace Flujo
                             .SelectMany(c => c.Facturas.Select(x => Fila(
                                 ("Cliente", c.NombreCliente),
                                 ("Factura", x.NumeroFactura),
+                                ("Moneda", x.Moneda),
                                 ("Emisión", x.FechaEmision),
                                 ("Vencimiento", x.FechaVencimiento),
                                 ("Monto original", x.MontoOriginal),
@@ -594,19 +598,11 @@ namespace Flujo
                                 ("Porcentaje pagado (%)", x.PorcentajePagado))))
                             .ToList();
 
-                        resumen =
-                        [
-                            Fila(("Concepto", "Fecha de corte"),
-                    ("Valor", r.Resumen.FechaCorte)),
-                Fila(("Concepto", "Total por cobrar"),
-                    ("Valor", r.Resumen.TotalPorCobrar)),
-                Fila(("Concepto", "Total vencido"),
-                    ("Valor", r.Resumen.TotalVencido)),
-                Fila(("Concepto", "Total vigente"),
-                    ("Valor", r.Resumen.TotalVigente)),
-                Fila(("Concepto", "Cantidad de facturas"),
-                    ("Valor", r.Resumen.CantidadFacturas))
-                        ];
+                        resumen=r.Resumen.TotalesPorMoneda.SelectMany(t=>new[]{
+                            Fila(("Moneda",t.Moneda),("Concepto","Total por cobrar"),("Valor",t.TotalPorCobrar)),
+                            Fila(("Moneda",t.Moneda),("Concepto","Total vencido"),("Valor",t.TotalVencido)),
+                            Fila(("Moneda",t.Moneda),("Concepto","Total vigente"),("Valor",t.TotalVigente)),
+                            Fila(("Moneda",t.Moneda),("Concepto","Cantidad de facturas"),("Valor",t.CantidadFacturas))}).ToList();
 
                         titulo = "Cuentas por Cobrar";
                         break;
@@ -617,12 +613,8 @@ namespace Flujo
                         "El tipo de reporte no es válido.");
             }
 
-            if (filas.Count == 0)
-                throw new ValidationException(
-                    "No existen datos para exportar con los filtros seleccionados.");
-
             return ExcelHelper.GenerarExcelContable(
-                filas, resumen, f, titulo);
+                filas, resumen, f, titulo,tipo=="cuentasporcobrar"?"ASEISA · importes por moneda, sin conversión":"ASEISA · importes en moneda base");
         }
 
         private static Dictionary<string,object> Fila(params (string Nombre,object? Valor)[] campos)=>campos.ToDictionary(x=>x.Nombre,x=>x.Valor??"");
@@ -636,7 +628,8 @@ namespace Flujo
         {
             ValidarContextoYPermisosFiltro(idEmpresa);
 
-            if (request.Columnas == null || !request.Columnas.Any())
+            if(request is null || request.Limite<1 || request.Limite>10000) throw new ValidationException("Revise la configuración y el límite (1 a 10000).");
+            if (request.Columnas == null || !request.Columnas.Any() || request.Columnas.Count>64 || request.Columnas.Any(c=>c is null || string.IsNullOrWhiteSpace(c.Vista)||string.IsNullOrWhiteSpace(c.Columna)))
                 throw new ValidationException("Debe seleccionar al menos una columna.");
 
             var diccionario = await _reportesDA.ObtenerDiccionarioAsync();
@@ -655,7 +648,7 @@ namespace Flujo
             {
                 return await _reportesDA.EjecutarAsync(idEmpresa, request);
             }
-            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50001)
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 50001 or 50002 or 50004)
             {
                 throw new ValidationException("Una de las columnas seleccionadas no es válida. Recargue la página e intente de nuevo.");
             }
@@ -679,6 +672,9 @@ namespace Flujo
             if ((request.Filas == null || !request.Filas.Any()) && (request.Columnas == null || !request.Columnas.Any()))
                 throw new ValidationException("Configuración incompleta: asigne al menos un campo en Filas o en Columnas.");
 
+            if(request.Limite<1||request.Limite>10000)throw new ValidationException("El límite debe estar entre 1 y 10000.");
+            if(request.Filtros?.Any(f=>f is null||string.IsNullOrWhiteSpace(f.Columna)||!new[]{"=","!=","contiene",">","<",">=","<="}.Contains(f.Operador))==true)
+                throw new ValidationException("Revise los campos y operadores de los filtros.");
             var diccionario = await _reportesDA.ObtenerDiccionarioAsync();
             var vistaMeta = diccionario.FirstOrDefault(v =>
                 v.Vista.Equals(request.Vista, StringComparison.OrdinalIgnoreCase))
@@ -721,7 +717,7 @@ namespace Flujo
             {
                 registros = await _reportesDA.EjecutarAsync(idEmpresa, adHocReq);
             }
-            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50001)
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 50001 or 50002 or 50004)
             {
                 throw new ValidationException("Uno de los campos seleccionados no es válido. Recargue la página e intente de nuevo.");
             }
@@ -892,7 +888,7 @@ namespace Flujo
                     "!=" => !textoCelda.Equals(criterio, StringComparison.OrdinalIgnoreCase),
                     "contiene" => textoCelda.Contains(criterio, StringComparison.OrdinalIgnoreCase),
                     ">" or "<" or ">=" or "<=" => CompararValores(crudo, criterio, filtro.Operador),
-                    _ => true
+                    _ => false
                 };
 
                 if (!coincide) return false;
@@ -938,6 +934,8 @@ namespace Flujo
 
         private static void ValidarFechas(DateTime fecha1, DateTime? fecha2)
         {
+            FechasReporte.Validar(fecha1);
+            FechasReporte.Validar(fecha2);
             if (fecha1 == default(DateTime))
                 throw new ValidationException("La fecha de corte es obligatoria");
 
@@ -957,20 +955,13 @@ namespace Flujo
             }
         }
 
-        private static void ValidarFechaCorte(DateTime? fecha)
-        {
-            if (fecha.HasValue)
-            {
-                if (fecha.Value == default(DateTime))
-                    throw new ValidationException("La fecha de corte no es válida.");
-
-                if (fecha.Value.Date > DateTime.Today)
-                    throw new ValidationException("La fecha de corte no puede ser posterior a la fecha actual.");
-            }
-        }
+        // Referencia de vencimiento de CxC/CxP: admite fechas futuras, no reconstruye saldos.
+        private static void ValidarFechaCorte(DateTime? fecha) => FechasReporte.Validar(fecha);
 
         private static void ValidarRangoFechas(DateTime inicio, DateTime fin)
         {
+            FechasReporte.Validar(inicio);
+            FechasReporte.Validar(fin);
             if (inicio == default(DateTime) || fin == default(DateTime))
                 throw new ValidationException("Debe indicar la fecha de inicio y la fecha de fin");
 

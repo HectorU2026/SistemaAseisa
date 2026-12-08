@@ -35,7 +35,7 @@ namespace Web.Pages.Reportes
                 Diccionario = await _apiService.ObtenerDiccionarioAdHocAsync(token, HttpContext.RequestAborted);
                 return Page();
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
                 MensajeError = "No se pudo cargar el diccionario de datos.";
                 return Page();
@@ -69,9 +69,9 @@ namespace Web.Pages.Reportes
 
                 return Page();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
-                MensajeError = "Error al ejecutar el reporte: " + ex.Message;
+                MensajeError = "Error al ejecutar el reporte: " + (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
                 return Page();
             }
         }
@@ -112,9 +112,9 @@ namespace Web.Pages.Reportes
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     archivo.Value.NombreArchivo);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
-                TempData["Error"] = "Error al exportar: " + ex.Message;
+                TempData["Error"] = "Error al exportar: " + (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
                 return RedirectToPage("./ReporteAdHoc");
             }
         }
@@ -153,9 +153,9 @@ namespace Web.Pages.Reportes
 
                 return File(archivo.Value.Contenido, "application/pdf", archivo.Value.NombreArchivo);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
             {
-                TempData["Error"] = "Error al exportar a PDF: " + ex.Message;
+                TempData["Error"] = "Error al exportar a PDF: " + (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
                 return RedirectToPage("./ReporteAdHoc");
             }
         }

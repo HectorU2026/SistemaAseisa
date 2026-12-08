@@ -30,6 +30,7 @@ public static class PermisosSistema{
   if(c is "plataforma" or "superadministradores")return "plataforma";
   if(c=="sesion")return "sesion";
   if(seguridad)return c=="administracionusuarios"?"usuarios":c=="usuario"&&a=="obtenerusuario"?"sesion":"denegado";
+  if(c is "reportes" or "analisisventas" or "ventasvendedor" or "ventascliente" or "analisiscompras" && (a.StartsWith("exportar")||a is "excel" or "pdf"))return "reportes.exportar";
   return c switch{
    "responsablesventa"=>"ventas.gestionar","catalogofacturacion"=>"ventas.detalle.facturar","catalogocobros"=>"bancos.cobrar","catalogoventas"=>"ventas.gestionar","panelprincipal"=>"sesion","bitacoraoperaciones"=>"bitacora","bitacora"=>"denegado",
    "usuario"=>"usuarios","empresa"=>"denegado","contacto"=>a=="catalogoventas"?"ventas.gestionar":"contactos",

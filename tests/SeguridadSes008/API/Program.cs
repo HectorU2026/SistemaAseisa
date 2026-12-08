@@ -38,6 +38,7 @@ System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),
 foreach(var p in PermisosSistema.Matriz){var u=Identidad.Principal(string.Join('|',p.Value));Caso(PermisosSistema.Tiene(u,p.Key),"unión de roles: "+p.Key);Caso(!PermisosSistema.Tiene(Identidad.Principal("Cliente"),p.Key),"Cliente sin permiso empresarial: "+p.Key);}
 Caso(!PermisosSistema.Tiene(Identidad.Principal("Superadministrador|Administrador"),"usuarios"),"prohibición de ámbito prevalece");
 total+=await PruebasDatos.Ejecutar();
+total+=await PruebasIntegracionMain.Ejecutar();
 // Oráculo independiente de la matriz: decisiones oficiales y excepciones aprobadas.
 foreach(var caso in new[]{("Auxiliar","compras.gestionar",false),("Comprador","compras.gestionar",true),("Cliente","compras.consultar",false),("Auxiliar","inventario.costos",false),("Vendedor","inventario.costos",false),("Auxiliar","reportes.existencias",true),("Auxiliar","reportes.exportar",false),("Vendedor|Contador","reportes.exportar",true),("Administrador","facturas.gestionar",false),("Administrador","bancos.cobrar",true),("Administrador|Superadministrador","compras.consultar",false)})Caso(PermisosSistema.Tiene(Identidad.Principal(caso.Item1),caso.Item2)==caso.Item3,"decisión oficial "+caso);
 Console.WriteLine("ENDPOINTS="+acciones.Length);Console.WriteLine("TOTAL="+total);await app.StopAsync();

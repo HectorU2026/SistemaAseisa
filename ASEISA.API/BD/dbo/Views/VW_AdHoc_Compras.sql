@@ -17,6 +17,6 @@ SELECT
     oc.total AS Total,
     oc.confirmacion_llegada AS LlegadaConfirmada
 FROM dbo.ORDEN_COMPRA oc
-INNER JOIN dbo.PROVEEDOR pr ON pr.id_proveedor = oc.id_proveedor
+INNER JOIN dbo.PROVEEDOR pr ON pr.id_proveedor = oc.id_proveedor AND pr.id_empresa=oc.id_empresa
 INNER JOIN dbo.ESTADO e     ON e.id_estado = oc.id_estado
-LEFT  JOIN dbo.USUARIO u    ON u.id_usuario = oc.id_usuario_solicitante;
+LEFT  JOIN dbo.USUARIO u    ON u.id_usuario = oc.id_usuario_solicitante AND u.id_empresa=oc.id_empresa;

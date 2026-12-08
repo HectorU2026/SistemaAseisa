@@ -15,7 +15,7 @@
             <p class="reporte-subtitle">Obligaciones pendientes con proveedores</p>
         </div>
         <div class="reporte-meta">
-            <div><strong>Fecha de Corte:</strong> @Model.Reporte.Resumen.FechaCorte.ToString("dd/MM/yyyy")</div>
+            <div><strong>Fecha de Corte:</strong> @(ViewData.ModelState.IsValid ? Model.Reporte.Resumen.FechaCorte.ToString("dd/MM/yyyy") : "Sin aplicar")</div>
             <div><strong>Generado:</strong> @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
         </div>
     </div>
@@ -28,6 +28,12 @@
         </div>
     }
 
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-warning" role="alert">@Model.MensajeError</div>
+    }
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <p class="alert alert-info">Saldos actuales. La fecha de corte sólo clasifica vencimientos y calcula días de atraso; no reconstruye saldos históricos.</p>
     <!-- TARJETAS KPI -->
     <div class="row g-4 mb-4">
         <div class="col-md-4">
@@ -62,22 +68,29 @@
     <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;">
         <div class="card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
 
-            <form method="get" class="d-flex align-items-center gap-3 m-0">
+            <form method="get" class="d-flex align-items-end gap-3 m-0 flex-wrap">
                 <input type="hidden" name="ordenarPor" value="@Model.OrdenarPor" />
                 <input type="hidden" name="ascendente" value="@Model.Ascendente.ToString().ToLower()" />
 
-                <div class="form-check form-switch mb-0">
+                <div>
+                    <label asp-for="FechaCorte" class="form-label small fw-bold text-muted mb-1">Fecha de corte</label>
+                    <input asp-for="FechaCorte" type="date" min="1753-01-01" class="form-control" required />
+                    <span asp-validation-for="FechaCorte" class="text-danger small"></span>
+                </div>
+                <div class="form-check form-switch mb-2">
                     <input class="form-check-input" type="checkbox" name="soloVencidas" value="true" id="chkVencidas"
-                    @(Model.SoloVencidas ? "checked" : "") onchange="this.form.submit()">
+                    @(Model.SoloVencidas ? "checked" : "")>
                     <label class="form-check-label fw-semibold text-secondary" for="chkVencidas">Solo mostrar facturas vencidas</label>
                 </div>
 
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros</button>
                 <a href="/Reportes/ReporteCuentasPorPagar" class="btn-sort btn-sm ms-3">Limpiar Filtros</a>
             </form>
 <div class="d-flex align-items-center gap-2 flex-wrap">
                 <form method="post" asp-page-handler="ExportarExcel" class="m-0">
                     <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
                     <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
                     <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
 
                     <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
@@ -89,6 +102,7 @@
                 <form method="post" asp-page-handler="ExportarPdf" class="m-0">
                     <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
                     <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
                     <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
 
                     <button type="submit" class="btn btn-danger d-flex align-items-center gap-2">
@@ -111,6 +125,7 @@
             <a asp-page="./ReporteCuentasPorPagar"
                asp-route-ordenarPor="FechaVencimiento"
                asp-route-ascendente="@(Model.OrdenarPor == "FechaVencimiento" ? !Model.Ascendente : true)"
+               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
                asp-route-soloVencidas="@Model.SoloVencidas"
                class="btn-sort @(Model.OrdenarPor == "FechaVencimiento" || string.IsNullOrEmpty(Model.OrdenarPor) ? "active" : "")">
                 Fecha
@@ -123,6 +138,7 @@
             <a asp-page="./ReporteCuentasPorPagar"
                asp-route-ordenarPor="MontoTotal"
                asp-route-ascendente="@(Model.OrdenarPor == "MontoTotal" ? !Model.Ascendente : true)"
+               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
                asp-route-soloVencidas="@Model.SoloVencidas"
                class="btn-sort @(Model.OrdenarPor == "MontoTotal" ? "active" : "")">
                 Monto
@@ -135,6 +151,7 @@
             <a asp-page="./ReporteCuentasPorPagar"
                asp-route-ordenarPor="SaldoPendiente"
                asp-route-ascendente="@(Model.OrdenarPor == "SaldoPendiente" ? !Model.Ascendente : true)"
+               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
                asp-route-soloVencidas="@Model.SoloVencidas"
                class="btn-sort @(Model.OrdenarPor == "SaldoPendiente" ? "active" : "")">
                 Saldo

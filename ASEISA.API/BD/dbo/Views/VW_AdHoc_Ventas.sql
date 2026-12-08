@@ -17,6 +17,6 @@ SELECT
     e.nombre_estado AS Estado,
     u.nombre + ' ' + u.primer_apellido AS Vendedor
 FROM VENTAS v
-INNER JOIN CLIENTE c ON v.id_cliente = c.id_cliente
+INNER JOIN CLIENTE c ON v.id_cliente = c.id_cliente AND c.id_empresa=v.id_empresa
 INNER JOIN ESTADO e ON v.id_estado = e.id_estado
-INNER JOIN USUARIO u ON v.id_usuario = u.id_usuario;
+INNER JOIN USUARIO u ON v.id_usuario = u.id_usuario AND u.id_empresa=v.id_empresa;

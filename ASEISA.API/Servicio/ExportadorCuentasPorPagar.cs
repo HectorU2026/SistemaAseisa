@@ -92,6 +92,19 @@ public static class ExportadorCuentasPorPagar
             ]);
         }
 
+        // Mensaje informativo cuando no existen facturas
+        if (filas.Count == 0)
+        {
+            filas.Add([
+                "No existen cuentas por pagar para los filtros seleccionados.",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+            ]);
+        }
         // Fila final de totales generales
         filas.Add([
             "TOTAL GENERAL",
@@ -110,7 +123,8 @@ public static class ExportadorCuentasPorPagar
             indicadores,
             columnas,
             filas,
-            "Detalle de obligaciones pendientes por proveedor"
+            "Detalle de obligaciones pendientes por proveedor",
+            modoCompacto: true
         );
     }
 

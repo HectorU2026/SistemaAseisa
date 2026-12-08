@@ -15,4 +15,4 @@ SELECT
     ex.fecha_actualizacion AS FechaActualizacion
 FROM dbo.EXISTENCIA ex
 INNER JOIN dbo.PRODUCTO p ON p.id_producto = ex.id_producto
-INNER JOIN dbo.BODEGA b   ON b.id_bodega = ex.id_bodega;
+INNER JOIN dbo.BODEGA b   ON b.id_bodega = ex.id_bodega AND b.id_empresa=p.id_empresa;
