@@ -85,5 +85,30 @@ namespace Web.Pages.Reportes
                 return RedirectToPage("./BalanceGeneral", new { FechaCorte1, FechaCorte2, IncluirSinMovimiento });
             }
         }
+
+
+        public async Task<IActionResult> OnPostExportarPdfAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            try
+            {
+                var archivo = await _apiService.ExportarBalanceGeneralPdfAsync(
+                    FechaCorte1, FechaCorte2, IncluirSinMovimiento, token, HttpContext.RequestAborted);
+
+                return File(archivo.Contenido, "application/pdf", archivo.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToPage("./BalanceGeneral", new { FechaCorte1, FechaCorte2, IncluirSinMovimiento });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
+                return RedirectToPage("./BalanceGeneral", new { FechaCorte1, FechaCorte2, IncluirSinMovimiento });
+            }
+        }
     }
 }

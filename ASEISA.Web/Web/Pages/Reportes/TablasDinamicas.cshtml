@@ -1,0 +1,409 @@
+﻿@page
+@model Web.Pages.Reportes.TablasDinamicasModel
+@{
+    ViewData["Title"] = "Tablas Dinámicas";
+    bool esConteo = Model.Resultado?.FuncionResumen?.Equals("Conteo", StringComparison.OrdinalIgnoreCase) == true;
+}
+
+<link rel="stylesheet" href="~/css/reporte-adhoc.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+
+<div class="container-fluid mt-4 mb-4" style="max-width: 1600px;">
+
+    <div class="reporte-header mb-4">
+        <div>
+            <partial name="_VolverCentroReportes" />
+            <h1 class="reporte-title">Tablas Dinámicas</h1>
+            <p class="reporte-subtitle">Resuma, cruce y analice datos del ERP por filas, columnas y funciones de agregación</p>
+        </div>
+        @if (Model.Resultado != null)
+        {
+            <div class="reporte-meta">
+                <div><strong>Fuente:</strong> @Model.Resultado.Modulo · @Model.Resultado.Vista.Replace("VW_AdHoc_", "")</div>
+                <div><strong>Actualizado:</strong> @Model.Resultado.FechaGeneracion.ToString("dd/MM/yyyy HH:mm:ss")</div>
+            </div>
+        }
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger shadow-sm mb-4">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.MensajeError))
+    {
+        <div class="alert alert-warning shadow-sm mb-4" id="alertaValidacion">
+            <i class="bi bi-exclamation-circle-fill me-2"></i> @Model.MensajeError
+        </div>
+    }
+    <div id="alertaCliente" class="alert alert-warning shadow-sm mb-4 d-none">
+        <i class="bi bi-exclamation-circle-fill me-2"></i> <span id="alertaClienteTexto"></span>
+    </div>
+
+    <div class="adhoc-layout">
+
+        <!-- PANEL IZQUIERDO: CONFIGURACIÓN -->
+        <div class="adhoc-sidebar">
+            <form method="post" id="formTablaDinamica" asp-page-handler="Generar" onsubmit="return prepararEnvioTablaDinamica(true)">
+                <input type="hidden" name="ConfiguracionJson" id="ConfiguracionJson" value="@Model.ConfiguracionJson" />
+
+                <h6 class="fw-bold mb-3" style="color: #202535;">Configuración de Tabla</h6>
+
+                <!-- 1. FUENTE DE DATOS -->
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">1. Fuente de Datos</label>
+                    <select id="selectVista" class="form-select shadow-sm" onchange="alCambiarFuente()">
+                        <option value="">-- Seleccione una fuente --</option>
+                        @foreach (var vista in Model.Diccionario)
+                        {
+                            <option value="@vista.Vista">@vista.Modulo — @vista.Vista.Replace("VW_AdHoc_", "")</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- 2. FILAS (AGRUPACIÓN VERTICAL) -->
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">2. Filas (Agrupar por)</label>
+                    <div id="contenedorFilas" class="adhoc-checkbox-group p-2 bg-light rounded border" style="max-height: 150px; overflow-y: auto;">
+                        <span class="text-muted small">Seleccione una fuente primero...</span>
+                    </div>
+                </div>
+
+                <!-- 3. COLUMNAS (CRUCE HORIZONTAL OPCIONAL) -->
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">3. Columnas (Opcional)</label>
+                    <select id="selectColumna" class="form-select shadow-sm" disabled>
+                        <option value="">-- Sin desglose en columnas --</option>
+                    </select>
+                </div>
+
+                <!-- 4. VALORES Y FUNCIÓN DE RESUMEN -->
+                <div class="mb-3 p-3 rounded border" style="background: #fff8f8; border-color: #f5c2c0 !important;">
+                    <label class="form-label small fw-bold text-danger text-uppercase mb-1">4. Valores (Obligatorio) *</label>
+                    <select id="selectCampoValor" class="form-select shadow-sm mb-2" disabled>
+                        <option value="">-- Seleccione campo a calcular --</option>
+                    </select>
+
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">Función de Resumen</label>
+                    <select id="selectFuncion" class="form-select shadow-sm" onchange="alCambiarFuncionResumen()">
+                        <option value="Suma">Suma</option>
+                        <option value="Conteo">Conteo</option>
+                        <option value="Promedio">Promedio</option>
+                        <option value="Minimo">Mínimo</option>
+                        <option value="Maximo">Máximo</option>
+                    </select>
+                </div>
+
+                <!-- 5. FILTROS -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-bold text-muted text-uppercase mb-0">5. Filtros</label>
+                        <button type="button" id="btnAgregarFiltro" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="agregarFilaFiltro()" disabled>
+                            <i class="bi bi-plus"></i> Agregar
+                        </button>
+                    </div>
+                    <div id="contenedorFiltros" class="d-flex flex-column gap-2"></div>
+                </div>
+            </form>
+        </div>
+
+        <!-- PANEL DERECHO: RESULTADOS -->
+        <div class="adhoc-main">
+            <div class="d-flex justify-content-between align-items-center p-3 border-bottom flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h6 class="fw-bold mb-0 text-dark">Tabla Resultante</h6>
+                    @if (Model.Resultado != null)
+                    {
+                        <span class="badge bg-light text-dark border ms-1">
+                            @Model.Resultado.FuncionResumen de @Model.Resultado.EtiquetaValor
+                        </span>
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary border">
+                            @Model.Resultado.RegistrosProcesados reg.
+                        </span>
+                    }
+                </div>
+
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="/Reportes/TablasDinamicas" class="btn btn-light border shadow-sm fw-semibold d-flex align-items-center gap-1">
+                        <i class="bi bi-eraser"></i> Limpiar
+                    </a>
+
+                    <button type="submit" form="formTablaDinamica" class="btn btn-danger shadow-sm fw-semibold d-flex align-items-center gap-1">
+                        <i class="bi bi-play-fill fs-5"></i> @(Model.Resultado != null ? "Actualizar Datos" : "Generar Tabla")
+                    </button>
+
+                    @if (Model.Resultado != null && Model.Resultado.Filas.Any())
+                    {
+                        <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                            <input type="hidden" name="configExportJson" value="@Model.ConfiguracionJson" />
+                            <button type="submit" class="btn btn-success shadow-sm fw-semibold d-flex align-items-center gap-1 text-white">
+                                <i class="bi bi-file-earmark-excel"></i> Exportar a Excel
+                            </button>
+                        </form>
+
+                        <form method="post" asp-page-handler="ExportarPdf" class="m-0">
+                            <input type="hidden" name="configExportJson" value="@Model.ConfiguracionJson" />
+                            <button type="submit" class="btn btn-danger shadow-sm fw-semibold d-flex align-items-center gap-1 text-white">
+                                <i class="bi bi-file-earmark-pdf"></i> Exportar a PDF
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+
+            <div class="adhoc-table-container">
+                @if (Model.Resultado != null && Model.Resultado.Filas.Any())
+                {
+                    <table class="table table-reporte table-hover mb-0">
+                        <thead>
+                            <tr>
+                                @foreach (var encFila in Model.Resultado.EncabezadosFilas)
+                                {
+                                    <th class="bg-light text-nowrap">@encFila</th>
+                                }
+                                @if (!Model.Resultado.EncabezadosFilas.Any())
+                                {
+                                    <th class="bg-light text-nowrap">Agrupación</th>
+                                }
+                                @foreach (var encCol in Model.Resultado.EncabezadosColumnas)
+                                {
+                                    <th class="bg-light text-end text-nowrap">@encCol</th>
+                                }
+                                @if (Model.Resultado.EncabezadosColumnas.Count > 1 || Model.Resultado.EncabezadosColumnas.FirstOrDefault() != "Total")
+                                {
+                                    <th class="bg-light text-end text-nowrap fw-bold">Total (@Model.Resultado.FuncionResumen)</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fila in Model.Resultado.Filas)
+                            {
+                                <tr>
+                                    @foreach (var etq in fila.EtiquetasFila)
+                                    {
+                                        <td class="fw-semibold text-nowrap">@etq</td>
+                                    }
+                                    @foreach (var col in Model.Resultado.EncabezadosColumnas)
+                                    {
+                                        var tieneDato = fila.Celdas.TryGetValue(col, out var val) && val.HasValue;
+                                        <td class="text-end text-nowrap">
+                                            @(tieneDato ? (esConteo ? val!.Value.ToString("N0") : val!.Value.ToString("N2")) : "—")
+                                        </td>
+                                    }
+                                    @if (Model.Resultado.EncabezadosColumnas.Count > 1 || Model.Resultado.EncabezadosColumnas.FirstOrDefault() != "Total")
+                                    {
+                                        <td class="text-end fw-bold text-nowrap">
+                                            @(esConteo ? fila.TotalFila.ToString("N0") : fila.TotalFila.ToString("N2"))
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-light fw-bold">
+                                <td colspan="@Math.Max(1, Model.Resultado.EncabezadosFilas.Count)">
+                                    TOTAL GENERAL (@Model.Resultado.FuncionResumen.ToUpperInvariant())
+                                </td>
+                                @foreach (var col in Model.Resultado.EncabezadosColumnas)
+                                {
+                                    var tot = Model.Resultado.TotalesPorColumna.TryGetValue(col, out var v) ? v : 0m;
+                                    <td class="text-end text-nowrap">
+                                        @(esConteo ? tot.ToString("N0") : tot.ToString("N2"))
+                                    </td>
+                                }
+                                @if (Model.Resultado.EncabezadosColumnas.Count > 1 || Model.Resultado.EncabezadosColumnas.FirstOrDefault() != "Total")
+                                {
+                                    <td class="text-end text-danger text-nowrap">
+                                        @(esConteo ? Model.Resultado.TotalGeneral.ToString("N0") : Model.Resultado.TotalGeneral.ToString("N2"))
+                                    </td>
+                                }
+                            </tr>
+                        </tfoot>
+                    </table>
+                }
+                else
+                {
+                    <div class="adhoc-empty-state">
+                        <i class="bi bi-pie-chart"></i>
+                        <h5 class="fw-bold">Sin datos resumidos</h5>
+                        <p class="text-center small mb-0">Seleccione una fuente, asigne Filas y Valores, y haga clic en "Generar Tabla".</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const diccionario = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Diccionario));
+        const configPreviaRaw = document.getElementById("ConfiguracionJson").value;
+        const hayResultadoPrevio = @(Model.Resultado != null ? "true" : "false");
+
+        function obtenerVistaActual() {
+            const vistaNombre = document.getElementById("selectVista").value;
+            return diccionario.find(v => v.Vista === vistaNombre) || null;
+        }
+
+        function alCambiarFuente(configRestaurar = null) {
+            const vista = obtenerVistaActual();
+            const contFilas = document.getElementById("contenedorFilas");
+            const selCol = document.getElementById("selectColumna");
+            const selVal = document.getElementById("selectCampoValor");
+            const btnFiltro = document.getElementById("btnAgregarFiltro");
+            const contFiltros = document.getElementById("contenedorFiltros");
+
+            contFilas.innerHTML = "";
+            selCol.innerHTML = '<option value="">-- Sin desglose en columnas --</option>';
+            selVal.innerHTML = '<option value="">-- Seleccione campo a calcular --</option>';
+            contFiltros.innerHTML = "";
+
+            if (!vista) {
+                contFilas.innerHTML = '<span class="text-muted small">Seleccione una fuente primero...</span>';
+                selCol.disabled = true;
+                selVal.disabled = true;
+                btnFiltro.disabled = true;
+                return;
+            }
+
+            selCol.disabled = false;
+            selVal.disabled = false;
+            btnFiltro.disabled = false;
+
+            vista.Columnas.forEach(col => {
+                // Checkbox para Filas
+                const checked = configRestaurar?.Filas?.includes(col.Columna) ? "checked" : "";
+                const div = document.createElement("div");
+                div.className = "form-check";
+                div.innerHTML = `
+                    <input class="form-check-input chk-fila" type="checkbox" value="${col.Columna}" id="fila_${col.Columna}" ${checked} />
+                    <label class="form-check-label small" for="fila_${col.Columna}">${col.NombreAmigable}</label>
+                `;
+                contFilas.appendChild(div);
+
+                // Opción para Columnas
+                const optCol = document.createElement("option");
+                optCol.value = col.Columna;
+                optCol.textContent = col.NombreAmigable;
+                selCol.appendChild(optCol);
+
+                // Opción para Valores (priorizando medidas numéricas arriba)
+                const optVal = document.createElement("option");
+                optVal.value = col.Columna;
+                optVal.textContent = col.EsMedida ? `${col.NombreAmigable} (Numérico)` : col.NombreAmigable;
+                selVal.appendChild(optVal);
+            });
+
+            if (configRestaurar) {
+                if (configRestaurar.Columnas?.length > 0) selCol.value = configRestaurar.Columnas[0];
+                if (configRestaurar.CampoValor) selVal.value = configRestaurar.CampoValor;
+                if (configRestaurar.FuncionResumen) document.getElementById("selectFuncion").value = configRestaurar.FuncionResumen;
+                if (configRestaurar.Filtros?.length > 0) {
+                    configRestaurar.Filtros.forEach(f => agregarFilaFiltro(f));
+                }
+            }
+        }
+
+        function agregarFilaFiltro(filtroInicial = null) {
+            const vista = obtenerVistaActual();
+            if (!vista) return;
+
+            const cont = document.getElementById("contenedorFiltros");
+            const row = document.createElement("div");
+            row.className = "d-flex gap-1 align-items-center filtro-item";
+
+            const opcionesCampos = vista.Columnas
+                .map(c => `<option value="${c.Columna}" ${filtroInicial?.Columna === c.Columna ? "selected" : ""}>${c.NombreAmigable}</option>`)
+                .join("");
+
+            const ops = [
+                { val: "=", txt: "=" },
+                { val: "!=", txt: "≠" },
+                { val: "contiene", txt: "Contiene" },
+                { val: ">", txt: ">" },
+                { val: "<", txt: "<" },
+                { val: ">=", txt: "≥" },
+                { val: "<=", txt: "≤" }
+            ].map(o => `<option value="${o.val}" ${filtroInicial?.Operador === o.val ? "selected" : ""}>${o.txt}</option>`).join("");
+
+            row.innerHTML = `
+                <select class="form-select form-select-sm filtro-col">${opcionesCampos}</select>
+                <select class="form-select form-select-sm filtro-op" style="max-width: 85px;">${ops}</select>
+                <input type="text" class="form-control form-control-sm filtro-val" placeholder="Valor" value="${filtroInicial?.Valor ?? ""}" />
+                <button type="button" class="btn btn-sm btn-outline-danger px-2" onclick="this.parentElement.remove()" title="Quitar filtro">
+                    <i class="bi bi-x"></i>
+                </button>
+            `;
+            cont.appendChild(row);
+        }
+
+        function mostrarAlertaCliente(mensaje) {
+            const box = document.getElementById("alertaCliente");
+            document.getElementById("alertaClienteTexto").textContent = mensaje;
+            box.classList.remove("d-none");
+        }
+
+        function prepararEnvioTablaDinamica(mostrarErrores) {
+            document.getElementById("alertaCliente").classList.add("d-none");
+
+            const vista = document.getElementById("selectVista").value;
+            const filas = Array.from(document.querySelectorAll(".chk-fila:checked")).map(x => x.value);
+            const colSel = document.getElementById("selectColumna").value;
+            const columnas = colSel ? [colSel] : [];
+            const campoValor = document.getElementById("selectCampoValor").value;
+            const funcionResumen = document.getElementById("selectFuncion").value;
+
+            const filtros = Array.from(document.querySelectorAll(".filtro-item")).map(item => ({
+                Columna: item.querySelector(".filtro-col").value,
+                Operador: item.querySelector(".filtro-op").value,
+                Valor: item.querySelector(".filtro-val").value
+            })).filter(f => f.Valor.trim() !== "");
+
+            if (!vista) {
+                if (mostrarErrores) mostrarAlertaCliente("Configuración incompleta: seleccione una fuente de datos.");
+                return false;
+            }
+            if (!campoValor) {
+                if (mostrarErrores) mostrarAlertaCliente("Configuración incompleta: debe seleccionar un campo en Valores.");
+                return false;
+            }
+            if (filas.length === 0 && columnas.length === 0) {
+                if (mostrarErrores) mostrarAlertaCliente("Configuración incompleta: asigne al menos un campo en Filas o en Columnas.");
+                return false;
+            }
+
+            const payload = {
+                Vista: vista,
+                Filas: filas,
+                Columnas: columnas,
+                CampoValor: campoValor,
+                FuncionResumen: funcionResumen,
+                Filtros: filtros,
+                Limite: 5000
+            };
+
+            document.getElementById("ConfiguracionJson").value = JSON.stringify(payload);
+            return true;
+        }
+
+        // Criterio 2: Al cambiar la función de resumen con tabla ya generada, recalcula automáticamente
+        function alCambiarFuncionResumen() {
+            if (hayResultadoPrevio && prepararEnvioTablaDinamica(false)) {
+                document.getElementById("formTablaDinamica").submit();
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            if (configPreviaRaw) {
+                try {
+                    const cfg = JSON.parse(configPreviaRaw);
+                    if (cfg.Vista) {
+                        document.getElementById("selectVista").value = cfg.Vista;
+                        alCambiarFuente(cfg);
+                    }
+                } catch (e) { }
+            }
+        });
+    </script>
+}

@@ -88,6 +88,25 @@
                             </button>
                         </form>
                     }
+                    @if (Model.Resultados != null && Model.Resultados.Any())
+                    {
+                        <form method="post" asp-page-handler="ExportarExcel" class="m-0">
+                            <input type="hidden" name="columnasJson"
+                                   value='@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ColumnasSeleccionadasJson))' />
+                            <button type="submit" class="btn btn-success shadow-sm fw-semibold d-flex align-items-center gap-1 text-white">
+                                <i class="bi bi-file-earmark-excel"></i> Exportar a Excel
+                            </button>
+                        </form>
+
+                        <form method="post" asp-page-handler="ExportarPdf" class="m-0">
+                            <input type="hidden" name="columnasJson"
+                                   value='@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ColumnasSeleccionadasJson))' />
+                            <button type="submit" class="btn btn-danger shadow-sm fw-semibold d-flex align-items-center gap-1 text-white">
+                                <i class="bi bi-file-earmark-pdf"></i> Exportar a PDF
+                            </button>
+                        </form>
+                    }
+
                 </div>
             </div>
 

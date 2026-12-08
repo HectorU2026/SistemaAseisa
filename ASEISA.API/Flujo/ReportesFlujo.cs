@@ -665,6 +665,272 @@ namespace Flujo
             }
         }
 
+        public async Task<TablaDinamicaResponse> GenerarTablaDinamicaAsync(int idEmpresa, TablaDinamicaRequest request)
+        {
+            ValidarContextoYPermisosFiltro(idEmpresa);
+            ArgumentNullException.ThrowIfNull(request);
+
+            if (string.IsNullOrWhiteSpace(request.Vista))
+                throw new ValidationException("Seleccione una fuente de datos para generar la tabla dinámica.");
+
+            if (string.IsNullOrWhiteSpace(request.CampoValor))
+                throw new ValidationException("Configuración incompleta: debe seleccionar al menos un campo en Valores.");
+
+            if ((request.Filas == null || !request.Filas.Any()) && (request.Columnas == null || !request.Columnas.Any()))
+                throw new ValidationException("Configuración incompleta: asigne al menos un campo en Filas o en Columnas.");
+
+            var diccionario = await _reportesDA.ObtenerDiccionarioAsync();
+            var vistaMeta = diccionario.FirstOrDefault(v =>
+                v.Vista.Equals(request.Vista, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ValidationException("La fuente de datos seleccionada no es válida.");
+
+            var filasConfig = (request.Filas ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var colsConfig = (request.Columnas ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var filtrosConfig = (request.Filtros ?? new()).Where(f => !string.IsNullOrWhiteSpace(f.Columna) && !string.IsNullOrWhiteSpace(f.Valor)).ToList();
+
+            var camposSolicitados = filasConfig
+                .Concat(colsConfig)
+                .Append(request.CampoValor)
+                .Concat(filtrosConfig.Select(f => f.Columna))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (var campo in camposSolicitados)
+            {
+                if (!vistaMeta.Columnas.Any(c => c.Columna.Equals(campo, StringComparison.OrdinalIgnoreCase)))
+                    throw new ValidationException($"El campo '{campo}' no pertenece a la fuente seleccionada.");
+            }
+
+            var funcionesValidas = new[] { "Suma", "Conteo", "Promedio", "Minimo", "Maximo" };
+            var funcion = funcionesValidas.FirstOrDefault(f => f.Equals(request.FuncionResumen, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ValidationException("La función de resumen seleccionada no es válida.");
+
+            // Consultar registros crudos desde la vista Ad-Hoc existente
+            var adHocReq = new AdHocRequest
+            {
+                Limite = Math.Clamp(request.Limite, 1, 10000),
+                Columnas = camposSolicitados.Select(c => new AdHocColumnaRequest
+                {
+                    Vista = vistaMeta.Vista,
+                    Columna = c
+                }).ToList()
+            };
+
+            List<Dictionary<string, object>> registros;
+            try
+            {
+                registros = await _reportesDA.EjecutarAsync(idEmpresa, adHocReq);
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50001)
+            {
+                throw new ValidationException("Uno de los campos seleccionados no es válido. Recargue la página e intente de nuevo.");
+            }
+
+            // Diccionario de nombres amigables
+            string Etiqueta(string col) =>
+                vistaMeta.Columnas.FirstOrDefault(c => c.Columna.Equals(col, StringComparison.OrdinalIgnoreCase))?.NombreAmigable ?? col;
+
+            object? LeerCelda(Dictionary<string, object> fila, string col)
+            {
+                var kv = fila.FirstOrDefault(k => k.Key.Equals(col, StringComparison.OrdinalIgnoreCase)
+                                               || k.Key.Equals(Etiqueta(col), StringComparison.OrdinalIgnoreCase));
+                return kv.Value;
+            }
+
+            // Aplicar filtros de usuario (Criterio 3)
+            var filtrados = registros.Where(reg => CumpleFiltrosTablaDinamica(reg, filtrosConfig, LeerCelda)).ToList();
+
+            var metaValor = vistaMeta.Columnas.First(c => c.Columna.Equals(request.CampoValor, StringComparison.OrdinalIgnoreCase));
+            var response = new TablaDinamicaResponse
+            {
+                Vista = vistaMeta.Vista,
+                Modulo = vistaMeta.Modulo,
+                CampoValor = metaValor.Columna,
+                EtiquetaValor = metaValor.NombreAmigable,
+                FuncionResumen = funcion,
+                EncabezadosFilas = filasConfig.Select(Etiqueta).ToList(),
+                RegistrosProcesados = filtrados.Count,
+                FechaGeneracion = DateTime.Now
+            };
+
+            if (filtrados.Count == 0)
+                return response;
+
+            // Determinar columnas dinámicas (eje X)
+            const string ColumnaUnica = "Total";
+            List<string> clavesColumna;
+
+            if (colsConfig.Any())
+            {
+                clavesColumna = filtrados
+                    .Select(reg => string.Join(" · ", colsConfig.Select(c => FormatearTextoDimension(LeerCelda(reg, c)))))
+                    .Distinct()
+                    .OrderBy(x => x)
+                    .ToList();
+            }
+            else
+            {
+                clavesColumna = [ColumnaUnica];
+            }
+
+            response.EncabezadosColumnas = clavesColumna;
+
+            // Agrupar por filas dinámicas (eje Y)
+            var gruposFila = filasConfig.Any()
+                ? filtrados.GroupBy(reg => string.Join("\u001F", filasConfig.Select(f => FormatearTextoDimension(LeerCelda(reg, f)))))
+                : filtrados.GroupBy(_ => "General");
+
+            foreach (var grupo in gruposFila.OrderBy(g => g.Key))
+            {
+                var etiquetas = filasConfig.Any()
+                    ? grupo.Key.Split('\u001F').ToList()
+                    : new List<string> { "Todos los registros" };
+
+                var filaSalida = new TablaDinamicaFila { EtiquetasFila = etiquetas };
+                var valoresFilaCompleta = new List<decimal>();
+
+                foreach (var colClave in clavesColumna)
+                {
+                    var subRegistros = colsConfig.Any()
+                        ? grupo.Where(reg => string.Join(" · ", colsConfig.Select(c => FormatearTextoDimension(LeerCelda(reg, c)))) == colClave).ToList()
+                        : grupo.ToList();
+
+                    if (subRegistros.Count == 0)
+                    {
+                        filaSalida.Celdas[colClave] = null;
+                        continue;
+                    }
+
+                    var numeros = subRegistros
+                        .Select(reg => ExtraerNumeroTablaDinamica(LeerCelda(reg, request.CampoValor), funcion == "Conteo"))
+                        .Where(v => v.HasValue)
+                        .Select(v => v!.Value)
+                        .ToList();
+
+                    if (numeros.Count == 0)
+                    {
+                        filaSalida.Celdas[colClave] = null;
+                        continue;
+                    }
+
+                    valoresFilaCompleta.AddRange(numeros);
+                    filaSalida.Celdas[colClave] = CalcularAgregacion(numeros, funcion);
+                }
+
+                filaSalida.TotalFila = valoresFilaCompleta.Any() ? CalcularAgregacion(valoresFilaCompleta, funcion) : 0m;
+                response.Filas.Add(filaSalida);
+            }
+
+            // Totales por columna y total general
+            foreach (var colClave in clavesColumna)
+            {
+                var valoresCol = filtrados
+                    .Where(reg => !colsConfig.Any() || string.Join(" · ", colsConfig.Select(c => FormatearTextoDimension(LeerCelda(reg, c)))) == colClave)
+                    .Select(reg => ExtraerNumeroTablaDinamica(LeerCelda(reg, request.CampoValor), funcion == "Conteo"))
+                    .Where(v => v.HasValue)
+                    .Select(v => v!.Value)
+                    .ToList();
+
+                response.TotalesPorColumna[colClave] = valoresCol.Any() ? CalcularAgregacion(valoresCol, funcion) : 0m;
+            }
+
+            var todosValores = filtrados
+                .Select(reg => ExtraerNumeroTablaDinamica(LeerCelda(reg, request.CampoValor), funcion == "Conteo"))
+                .Where(v => v.HasValue)
+                .Select(v => v!.Value)
+                .ToList();
+
+            response.TotalGeneral = todosValores.Any() ? CalcularAgregacion(todosValores, funcion) : 0m;
+            return response;
+        }
+
+        private static decimal CalcularAgregacion(List<decimal> valores, string funcion) => funcion switch
+        {
+            "Suma" => Math.Round(valores.Sum(), 2),
+            "Conteo" => valores.Count,
+            "Promedio" => Math.Round(valores.Average(), 2),
+            "Minimo" => Math.Round(valores.Min(), 2),
+            "Maximo" => Math.Round(valores.Max(), 2),
+            _ => 0m
+        };
+
+        private static string FormatearTextoDimension(object? valor)
+        {
+            if (valor is null || valor == DBNull.Value) return "(Sin asignar)";
+            if (valor is DateTime dt) return dt.ToString("dd/MM/yyyy");
+            if (valor is bool b) return b ? "Sí" : "No";
+            var txt = valor.ToString()?.Trim();
+            return string.IsNullOrEmpty(txt) ? "(Sin asignar)" : txt;
+        }
+
+        private static decimal? ExtraerNumeroTablaDinamica(object? valor, bool esConteo)
+        {
+            if (valor is null || valor == DBNull.Value) return esConteo ? null : 0m;
+            if (esConteo) return string.IsNullOrWhiteSpace(valor.ToString()) ? null : 1m;
+            if (valor is decimal d) return d;
+            if (decimal.TryParse(valor.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsedInv))
+                return parsedInv;
+            if (decimal.TryParse(valor.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.GetCultureInfo("es-CR"), out var parsedCr))
+                return parsedCr;
+            return null;
+        }
+
+        private static bool CumpleFiltrosTablaDinamica(
+            Dictionary<string, object> registro,
+            List<TablaDinamicaFiltro> filtros,
+            Func<Dictionary<string, object>, string, object?> leerCelda)
+        {
+            foreach (var filtro in filtros)
+            {
+                var crudo = leerCelda(registro, filtro.Columna);
+                var textoCelda = FormatearTextoDimension(crudo);
+                var criterio = filtro.Valor.Trim();
+
+                bool coincide = filtro.Operador switch
+                {
+                    "=" => textoCelda.Equals(criterio, StringComparison.OrdinalIgnoreCase),
+                    "!=" => !textoCelda.Equals(criterio, StringComparison.OrdinalIgnoreCase),
+                    "contiene" => textoCelda.Contains(criterio, StringComparison.OrdinalIgnoreCase),
+                    ">" or "<" or ">=" or "<=" => CompararValores(crudo, criterio, filtro.Operador),
+                    _ => true
+                };
+
+                if (!coincide) return false;
+            }
+            return true;
+        }
+
+        private static bool CompararValores(object? celda, string criterio, string operador)
+        {
+            if (celda is DateTime dt && DateTime.TryParse(criterio, out var dtCriterio))
+            {
+                return operador switch
+                {
+                    ">" => dt.Date > dtCriterio.Date,
+                    "<" => dt.Date < dtCriterio.Date,
+                    ">=" => dt.Date >= dtCriterio.Date,
+                    "<=" => dt.Date <= dtCriterio.Date,
+                    _ => false
+                };
+            }
+
+            var numCelda = ExtraerNumeroTablaDinamica(celda, false);
+            var numCriterio = ExtraerNumeroTablaDinamica(criterio, false);
+            if (numCelda.HasValue && numCriterio.HasValue)
+            {
+                return operador switch
+                {
+                    ">" => numCelda.Value > numCriterio.Value,
+                    "<" => numCelda.Value < numCriterio.Value,
+                    ">=" => numCelda.Value >= numCriterio.Value,
+                    "<=" => numCelda.Value <= numCriterio.Value,
+                    _ => false
+                };
+            }
+
+            return false;
+        }
+
         #region "Helpers"
 
         private static string? Limpiar(string? valor) =>

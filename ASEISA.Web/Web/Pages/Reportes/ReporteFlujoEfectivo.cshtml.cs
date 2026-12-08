@@ -114,5 +114,39 @@ namespace Web.Pages.Reportes
                 return RedirectToPage("./ReporteFlujoEfectivo", rutaVolver);
             }
         }
+
+        public async Task<IActionResult> OnPostExportarPdfAsync()
+        {
+            var token = User.FindFirst("Token")?.Value;
+            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            var inicio = (FechaInicio ?? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)).Date;
+            var fin = (FechaFin ?? DateTime.Today).Date;
+            var rutaVolver = new { fechaInicio = inicio.ToString("yyyy-MM-dd"), fechaFin = fin.ToString("yyyy-MM-dd"), excluirPendientes = ExcluirPendientes };
+
+            if (inicio > fin)
+            {
+                MensajeExportacion = "La fecha de inicio no puede ser posterior a la fecha de fin.";
+                return RedirectToPage("./ReporteFlujoEfectivo", rutaVolver);
+            }
+
+            try
+            {
+                var archivo = await _apiService.ExportarFlujoEfectivoPdfAsync(
+                    inicio, fin, !ExcluirPendientes, token, HttpContext.RequestAborted);
+
+                return File(archivo.Contenido, "application/pdf", archivo.NombreArchivo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MensajeExportacion = ex.Message;
+                return RedirectToPage("./ReporteFlujoEfectivo", rutaVolver);
+            }
+            catch (Exception)
+            {
+                MensajeExportacion = "Ocurrió un error al generar el archivo PDF.";
+                return RedirectToPage("./ReporteFlujoEfectivo", rutaVolver);
+            }
+        }
     }
 }
