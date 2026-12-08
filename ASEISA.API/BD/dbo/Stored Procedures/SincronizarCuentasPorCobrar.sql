@@ -1,78 +1,38 @@
-﻿
-/* ============================================================================
-   2. PROCEDIMIENTO DE SINCRONIZACIÓN AUTOMÁTICA DE FACTURAS A CRÉDITO -> CXC
-   ============================================================================ */
-CREATE   PROCEDURE [dbo].[SincronizarCuentasPorCobrar]
-    @id_empresa INT
+-- Reparación histórica EXPLÍCITA. Nunca invocar desde una consulta, reporte o exportación.
+CREATE PROCEDURE dbo.SincronizarCuentasPorCobrar
+ @id_empresa INT,
+ @id_usuario INT=NULL,
+ @id_factura INT=NULL,
+ @aprobar BIT=0
 AS
 BEGIN
-    SET NOCOUNT ON;
-
-    DECLARE @id_estado_activo INT = COALESCE(
-        (SELECT TOP 1 id_estado FROM dbo.ESTADO WHERE nombre_estado = 'Activo' ORDER BY id_estado),
-        (SELECT TOP 1 id_estado FROM dbo.ESTADO ORDER BY id_estado)
-    );
-
-    -- 2.1 Registrar en CUENTA_POR_COBRAR las facturas emitidas a crédito que aún no existan en CxC
-    INSERT INTO dbo.CUENTA_POR_COBRAR (
-        id_venta,
-        id_cliente,
-        fecha_emision,
-        fecha_vencimiento,
-        monto_original,
-        saldo_pendiente,
-        id_estado
-    )
-    SELECT
-        v.id_venta,
-        v.id_cliente,
-        f.fecha_emision,
-        COALESCE(
-            f.fecha_vencimiento,
-            DATEADD(DAY, ISNULL(tp.dias_credito, 30), f.fecha_emision)
-        ) AS fecha_vencimiento,
-        f.total,
-        f.saldo_pendiente,
-        @id_estado_activo
-    FROM dbo.FACTURA f
-    INNER JOIN dbo.ESTADO_FACTURA ef
-        ON ef.id_estado_factura = f.id_estado_factura
-    INNER JOIN dbo.VENTAS v
-        ON v.id_venta = f.id_venta
-       AND v.id_empresa = f.id_empresa
-    INNER JOIN dbo.CLIENTE c
-        ON c.id_cliente = v.id_cliente
-       AND c.id_empresa = v.id_empresa
-    LEFT JOIN dbo.TERMINO_PAGO tp
-        ON tp.id_termino_pago = f.id_termino_pago
-    WHERE f.id_empresa = @id_empresa
-      AND ef.nombre_estado IN ('Emitida', 'Pagada Parcial')
-      AND (
-            LTRIM(RTRIM(ISNULL(v.condicion_venta, ''))) COLLATE Latin1_General_CI_AI LIKE 'Credito%'
-            OR LTRIM(RTRIM(ISNULL(v.condicion_venta, ''))) = '02'
-          )
-      AND f.saldo_pendiente > 0
-      AND NOT EXISTS (
-            SELECT 1
-            FROM dbo.CUENTA_POR_COBRAR cxc
-            WHERE cxc.id_venta = v.id_venta
-          );
-
-    -- 2.2 Mantener sincronizado el saldo pendiente y vencimiento si la factura cambió
-    UPDATE cxc
-    SET cxc.saldo_pendiente   = f.saldo_pendiente,
-        cxc.monto_original    = f.total,
-        cxc.fecha_vencimiento = COALESCE(
-            f.fecha_vencimiento,
-            cxc.fecha_vencimiento,
-            DATEADD(DAY, 30, f.fecha_emision)
-        )
-    FROM dbo.CUENTA_POR_COBRAR cxc
-    INNER JOIN dbo.VENTAS v
-        ON v.id_venta = cxc.id_venta
-    INNER JOIN dbo.FACTURA f
-        ON f.id_venta = v.id_venta
-       AND f.id_empresa = v.id_empresa
-    WHERE v.id_empresa = @id_empresa
-      AND (cxc.saldo_pendiente <> f.saldo_pendiente OR cxc.monto_original <> f.total);
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ EXEC dbo.ValidarActorContable @empresa=@id_empresa,@actor=@id_usuario,@administrar=1;
+ IF @@TRANCOUNT<>0 THROW 51500,'Ejecute la reparación sin otra transacción.',1;
+ IF @aprobar=0
+ BEGIN
+  -- Previsualización sin escrituras, sin valores inferidos ni modificación de cuentas existentes.
+  SELECT f.id_factura,f.numero_factura,f.id_venta,f.moneda,f.total,f.saldo_pendiente,e.nombre_estado,
+         (SELECT COUNT(*) FROM dbo.CUENTA_POR_COBRAR c WHERE c.id_venta=f.id_venta) AS CuentasExistentes
+  FROM dbo.FACTURA f JOIN dbo.ESTADO_FACTURA e ON e.id_estado_factura=f.id_estado_factura
+  WHERE f.id_empresa=@id_empresa AND (@id_factura IS NULL OR f.id_factura=@id_factura);
+  RETURN;
+ END;
+ IF @aprobar IS NULL OR @aprobar<>1 OR @id_factura IS NULL OR @id_factura<=0
+  THROW 51502,'Indique una única factura revisada y apruebe expresamente la reparación.',1;
+ BEGIN TRY
+  BEGIN TRANSACTION;
+  DECLARE @cuenta INT;
+  -- Reutiliza conciliación, unicidad, orden de bloqueos, crédito, fechas y reconocimiento contable.
+  -- Ante abonos/ajustes o diferencias existentes falla; nunca sobrescribe saldos ni vencimientos.
+  EXEC dbo.AsegurarCuentaPorCobrarFactura @id_factura=@id_factura,@id_empresa=@id_empresa,
+       @id_usuario=@id_usuario,@id_cuenta_cobrar=@cuenta OUTPUT;
+  IF @cuenta IS NULL THROW 51502,'La factura no requiere una cuenta por cobrar a crédito.',1;
+  COMMIT TRANSACTION;
+  SELECT @cuenta AS IdCuentaCobrar;
+ END TRY
+ BEGIN CATCH
+  IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+  THROW;
+ END CATCH;
 END;

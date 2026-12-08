@@ -30,6 +30,7 @@ public static class ErroresSql
             ("REGISTRARPAGOCLIENTE",51506) => MensajesErrores.Codigo("REGISTRO_DUPLICADO",409),
             ("REGISTRARPAGOFACTURA",51506) => MensajesErrores.Codigo("REGISTRO_DUPLICADO",409),
             ("REGISTRARPAGOFACTURA",51502) => MensajesErrores.Codigo("DATOS_INVALIDOS",400),
+            ("OBTENERCUENTASPORCOBRAR",51506) => MensajesErrores.Codigo("REGISTRO_DUPLICADO",409),
             ("OBTENERREPORTECUENTASPORCOBRAR",51506) => MensajesErrores.Codigo("REGISTRO_DUPLICADO",409),
             ("OBTENERREPORTECUENTASPORCOBRAR",51501) => MensajesErrores.Codigo("ACCESO_DENEGADO",403),
             ("REGISTRARCUENTABANCARIA",51502) => MensajesErrores.Codigo("DATOS_INVALIDOS",400),
