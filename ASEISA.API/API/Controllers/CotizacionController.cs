@@ -100,7 +100,8 @@ namespace API.Controllers
                     return NotFound("Cotización no encontrada.");
 
                 if (result.IdEmpresa != idEmpresa)
-                    return Forbid();
+                    return NotFound();
+                if(!ASEISA.Autorizacion.PermisosSistema.Tiene(User,"ventas.consultar")&&!string.Equals(result.NombreEstado?.Trim(),"Orden de Venta",StringComparison.OrdinalIgnoreCase))return NotFound();
 
                 return Ok(result);
             }
@@ -123,7 +124,7 @@ namespace API.Controllers
             {
                 var cotizacion = await _cotizacionFlujo.ObtenerCotizacionPorId(idCotizacion);
                 if (cotizacion == null) return NotFound("Cotización no encontrada.");
-                if (cotizacion.IdEmpresa != idEmpresa) return Forbid();
+                if (cotizacion.IdEmpresa != idEmpresa) return NotFound();
 
                 var result = await _cotizacionFlujo.EnviarCotizacionPorCorreo(idCotizacion, correo);
                 return result;
@@ -147,7 +148,7 @@ namespace API.Controllers
             {
                 var cotizacion = await _cotizacionFlujo.ObtenerCotizacionPorId(idCotizacion);
                 if (cotizacion == null) return NotFound("Cotización no encontrada.");
-                if (cotizacion.IdEmpresa != idEmpresa) return Forbid();
+                if (cotizacion.IdEmpresa != idEmpresa) return NotFound();
 
                 var result = await _cotizacionFlujo.RetrocederCotizacionEnviada(idCotizacion);
                 return Ok(result);
@@ -171,7 +172,7 @@ namespace API.Controllers
             {
                 var cotizacion = await _cotizacionFlujo.ObtenerCotizacionPorId(idCotizacion);
                 if (cotizacion == null) return NotFound("Cotización no encontrada.");
-                if (cotizacion.IdEmpresa != idEmpresa) return Forbid();
+                if (cotizacion.IdEmpresa != idEmpresa) return NotFound();
 
                 var result = await _cotizacionFlujo.AvanzarCotizacionAOrdenDeVenta(idCotizacion);
                 return result;
@@ -223,7 +224,7 @@ namespace API.Controllers
             }
         }
 
-        [Authorize(Roles = "Administrador,Vendedor")]
+        [Authorize(Roles = "Administrador,Vendedor,Contador")]
         [HttpGet("ObtenerCotizacionesFlujo")]
         public async Task<ActionResult> ObtenerCotizaciones([FromQuery] CotizacionFiltro filtro)
         {
@@ -234,6 +235,8 @@ namespace API.Controllers
 
             filtro ??= new CotizacionFiltro();
             filtro.IdEmpresa = idEmpresa;
+            filtro.SoloOrdenesFacturables=!ASEISA.Autorizacion.PermisosSistema.Tiene(User,"ventas.consultar");
+            if(filtro.SoloOrdenesFacturables)filtro.IdEstado=null;
 
             try
             {
@@ -263,7 +266,8 @@ namespace API.Controllers
                 if(!User.IsInRole("Administrador")&&cotizacion.CambiarVendedor&&cotizacion.IdVendedorResponsable.HasValue&&cotizacion.IdVendedorResponsable!=idUsuario){
                     var actual=await _cotizacionFlujo.ObtenerCotizacionPorId(cotizacion.IdCotizacion);
                     if(actual==null)return NotFound("Cotización no encontrada.");
-                    if(actual.IdEmpresa!=idEmpresa||actual.IdVendedorResponsable!=cotizacion.IdVendedorResponsable)return Forbid();
+                    if(actual.IdEmpresa!=idEmpresa)return NotFound();
+                    if(actual.IdVendedorResponsable!=cotizacion.IdVendedorResponsable)return Forbid();
                 }
                 var result = await _cotizacionFlujo.EditarCotizacionFlujo(idEmpresa, idUsuario, cotizacion);
                 return Ok(result);
@@ -308,7 +312,7 @@ namespace API.Controllers
             {
                 var cotizacion = await _cotizacionFlujo.ObtenerCotizacionPorId(idCotizacion);
                 if (cotizacion == null) return NotFound("Cotización no encontrada.");
-                if (cotizacion.IdEmpresa != idEmpresa) return Forbid();
+                if (cotizacion.IdEmpresa != idEmpresa) return NotFound();
 
                 var result = await _cotizacionFlujo.RetrocederAEnviada(idCotizacion);
                 return Ok(result);

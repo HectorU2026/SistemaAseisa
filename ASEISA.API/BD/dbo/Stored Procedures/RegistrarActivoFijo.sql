@@ -15,6 +15,7 @@
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC dbo.ValidarActorContable @id_empresa,@id_usuario,1;
 
     BEGIN TRY
         BEGIN TRANSACTION;

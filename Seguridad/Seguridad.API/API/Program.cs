@@ -57,7 +57,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddScoped<IContextoUsuarioDA, ContextoUsuarioDA>();
 builder.Services.AddScoped<IContextoUsuarioFlujo, ContextoUsuarioFlujo>();
 builder.Services.AddScoped<RevalidacionJwtEvents>();
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(o=>o.FallbackPolicy=new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddRateLimiter(options=>
 {
     options.RejectionStatusCode=429;
@@ -66,7 +66,7 @@ builder.Services.AddRateLimiter(options=>
         _=>new FixedWindowRateLimiterOptions {PermitLimit=5,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));
 });
 builder.Services.AddProblemDetails();
-builder.Services.AddControllers(o=>o.Filters.Add<ASEISA.Errores.Api.FiltroErroresApi>());
+builder.Services.AddControllers(o=>{o.Filters.Add<ASEISA.Errores.Api.FiltroErroresApi>();o.Filters.Add(new ASEISA.Autorizacion.FiltroPermisosApi(true));});
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

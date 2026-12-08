@@ -6,7 +6,7 @@
 
 <link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
 
-<div class="container mt-4 mb-5 reporte-container">
+<div class="container mt-4 mb-5 reporte-container reporte-cxc">
 
     <!-- ENCABEZADO -->
     <div class="reporte-header">
@@ -16,7 +16,7 @@
             <p class="reporte-subtitle">Facturas de venta a crédito pendientes de cobro por cliente</p>
         </div>
         <div class="reporte-meta">
-            <div><strong>Fecha de Corte:</strong> @Model.Reporte.Resumen.FechaCorte.ToString("dd/MM/yyyy")</div>
+            <div><strong>Referencia de vencimiento:</strong> @Model.Reporte.Resumen.FechaCorte.ToString("dd/MM/yyyy")</div>
             <div><strong>Generado:</strong> @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
         </div>
     </div>
@@ -36,37 +36,15 @@
         </div>
     }
 
+    <p class="alert alert-info">Saldos actuales. La fecha seleccionada sólo calcula vencimientos y días de atraso; no reconstruye saldos históricos.</p>
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     <!-- TARJETAS KPI -->
+    @foreach(var total in Model.Reporte.Resumen.TotalesPorMoneda){
     <div class="row g-4 mb-4">
-        <div class="col-md-4">
-            <div class="kpi-card">
-                <div class="kpi-icon brand"><i class="bi bi-cash-stack"></i></div>
-                <div>
-                    <p class="kpi-label">Total por Cobrar</p>
-                    <h4 class="kpi-value">@Model.Reporte.Resumen.TotalPorCobrar.ToString("C")</h4>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="kpi-card">
-                <div class="kpi-icon success"><i class="bi bi-check2-circle"></i></div>
-                <div>
-                    <p class="kpi-label">Saldo Vigente</p>
-                    <h4 class="kpi-value">@Model.Reporte.Resumen.TotalVigente.ToString("C")</h4>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="kpi-card">
-                <div class="kpi-icon danger"><i class="bi bi-exclamation-triangle"></i></div>
-                <div>
-                    <p class="kpi-label">Total Vencido</p>
-                    <h4 class="kpi-value" style="color: #a64d42;">@Model.Reporte.Resumen.TotalVencido.ToString("C")</h4>
-                </div>
-            </div>
-        </div>
-    </div>
-
+      <div class="col-md-4"><div class="kpi-card"><div class="kpi-icon brand"><i class="bi bi-cash-stack"></i></div><div><p class="kpi-label">Total por cobrar · @total.Moneda</p><h4 class="kpi-value">@Abstracciones.Modelos.ConsolidacionCuentasPorCobrar.Importe(total.TotalPorCobrar,total.Moneda)</h4></div></div></div>
+      <div class="col-md-4"><div class="kpi-card"><div class="kpi-icon success"><i class="bi bi-check2-circle"></i></div><div><p class="kpi-label">Saldo vigente · @total.Moneda</p><h4 class="kpi-value">@Abstracciones.Modelos.ConsolidacionCuentasPorCobrar.Importe(total.TotalVigente,total.Moneda)</h4></div></div></div>
+      <div class="col-md-4"><div class="kpi-card"><div class="kpi-icon danger"><i class="bi bi-exclamation-triangle"></i></div><div><p class="kpi-label">Total vencido · @total.Moneda</p><h4 class="kpi-value">@Abstracciones.Modelos.ConsolidacionCuentasPorCobrar.Importe(total.TotalVencido,total.Moneda)</h4></div></div></div>
+    </div>}
     <!-- BARRA DE FILTROS Y EXPORTACIÓN -->
     <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;">
         <div class="card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
@@ -77,7 +55,7 @@
 
                 <div>
                     <label class="form-label small fw-bold text-muted mb-1">Cliente</label>
-                    <select name="idCliente" class="form-select" style="min-width: 240px;" onchange="this.form.submit()">
+                    <select name="idCliente" class="form-select" style="min-width: 240px;">
                         <option value="">-- Todos los clientes --</option>
                         @foreach (var cli in Model.ListaClientes)
                         {
@@ -89,16 +67,18 @@
                 </div>
 
                 <div>
-                    <label class="form-label small fw-bold text-muted mb-1">Fecha de Corte</label>
-                    <input type="date" name="fechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" class="form-control" onchange="this.form.submit()" />
+                    <label class="form-label small fw-bold text-muted mb-1">Referencia de vencimiento</label>
+                    <input asp-for="FechaCorte" type="date" min="1753-01-01" class="form-control" required />
+                    <span asp-validation-for="FechaCorte" class="text-danger small"></span>
                 </div>
 
                 <div class="form-check form-switch mb-2 ms-2">
                     <input class="form-check-input" type="checkbox" name="soloVencidas" value="true" id="chkVencidas"
-                           @(Model.SoloVencidas ? "checked" : "") onchange="this.form.submit()">
+                           @(Model.SoloVencidas ? "checked" : "")>
                     <label class="form-check-label fw-semibold text-secondary" for="chkVencidas">Solo facturas vencidas</label>
                 </div>
 
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros</button>
                 <a href="/Reportes/ReporteCuentasPorCobrar" class="btn-sort btn-sm mb-1">Limpiar Filtros</a>
             </form>
 
@@ -136,12 +116,12 @@
     </div>
 
     <!-- PANEL DE ORDENAMIENTO -->
-    <div class="d-flex justify-content-between align-items-end mb-3 mt-4">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-3 mt-4">
         <h6 class="fw-bold text-muted mb-0 text-uppercase">
             <i class="bi bi-people me-1"></i> Clientes con Saldo Pendiente (@Model.Reporte.Resumen.CantidadFacturas facturas)
         </h6>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
             <span class="text-muted small fw-bold text-uppercase me-1">Ordenar por:</span>
 
             <a asp-page="./ReporteCuentasPorCobrar"
@@ -192,20 +172,21 @@
     @if (Model.Reporte.Clientes != null && Model.Reporte.Clientes.Any())
     {
         <div class="accordion" id="accordionClientes">
+            @{var indiceCliente=0;}
             @foreach (var cli in Model.Reporte.Clientes)
             {
-                var idCollapse = $"collapse-cli-{cli.IdCliente}";
+                var idCollapse = $"collapse-cli-{cli.IdCliente}-{indiceCliente++}";
                 var hasVencidas = cli.TotalVencido > 0;
 
                 <div class="proveedor-card">
                     <div class="proveedor-header" data-bs-toggle="collapse" data-bs-target="#@idCollapse" aria-expanded="true" role="button">
                         <h5 class="proveedor-title">
-                            <i class="bi bi-person-badge text-muted"></i> @cli.NombreCliente
+                            <i class="bi bi-person-badge text-muted"></i> @cli.NombreCliente · @cli.Moneda
                             <span class="badge bg-light text-secondary border ms-1">@cli.Facturas.Count fac.</span>
                         </h5>
                         <div class="d-flex align-items-center gap-3">
                             <span class="proveedor-total @(hasVencidas ? "has-debt" : "no-debt")">
-                                Total por Cobrar: @cli.TotalAdeudado.ToString("C")
+                                Total por Cobrar: @Abstracciones.Modelos.ConsolidacionCuentasPorCobrar.Importe(cli.TotalAdeudado,cli.Moneda)
                             </span>
                             <i class="bi bi-chevron-down text-muted"></i>
                         </div>
@@ -232,9 +213,9 @@
                                             <td class="fw-semibold text-dark">@fac.NumeroFactura</td>
                                             <td class="text-muted">@fac.FechaEmision.ToString("dd/MM/yyyy")</td>
                                             <td class="text-muted">@fac.FechaVencimiento.ToString("dd/MM/yyyy")</td>
-                                            <td class="text-end">@fac.MontoOriginal.ToString("C")</td>
-                                            <td class="text-end text-success fw-semibold">@fac.MontoPagado.ToString("C")</td>
-                                            <td class="text-end fw-bold text-danger">@fac.SaldoPendiente.ToString("C")</td>
+                                            <td class="text-end">@Abstracciones.Modelos.ConsolidacionCuentasPorCobrar.Importe(fac.MontoOriginal,fac.Moneda)</td>
+                                            <td class="text-end text-success fw-semibold">@Abstracciones.Modelos.ConsolidacionCuentasPorCobrar.Importe(fac.MontoPagado,fac.Moneda)</td>
+                                            <td class="text-end fw-bold text-danger">@Abstracciones.Modelos.ConsolidacionCuentasPorCobrar.Importe(fac.SaldoPendiente,fac.Moneda)</td>
                                             <td class="text-center">
                                                 @if (fac.EstadoVencimiento == "Vencida")
                                                 {

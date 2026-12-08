@@ -14,7 +14,7 @@ builder.Services.AddScoped<RenderizadorErrores>();
 builder.Services.AddScoped<EventosCookieErrores>();
 builder.Services.AddRazorPages(options =>
 {
-    options.Conventions.AuthorizeFolder("/");
+    options.Conventions.AuthorizeFolder("/", "SES008");
     options.Conventions.AllowAnonymousToPage("/Seguridad/AccesoDenegado");
 
     options.Conventions.AllowAnonymousToPage("/Seguridad/Login");
@@ -23,8 +23,10 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/Seguridad/Cambiar_Contrasena");
     options.Conventions.AllowAnonymousToPage("/Seguridad/Restablecer_Contrasena");
     options.Conventions.AllowAnonymousToPage("/Error");
-}).AddMvcOptions(o=>o.Filters.Add<FiltroErroresPagina>());
+}).AddMvcOptions(o=>{o.Filters.Add<FiltroErroresPagina>();o.Filters.Add<FiltroPermisosPagina>();});
 
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler,Web.Seguridad.ManejadorPermisoPagina>();
+builder.Services.AddAuthorization(o=>o.AddPolicy("SES008",p=>p.RequireAuthenticatedUser().AddRequirements(new Web.Seguridad.RequisitoPermisoPagina())));
 builder.Services.AddScoped<IConfiguracion, Configuracion>();
 builder.Services.AddHttpClient<ContabilidadApiService>();
 

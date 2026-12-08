@@ -17,6 +17,6 @@ SELECT
     e.nombre_estado AS Estado
 FROM dbo.MOVIMIENTO_INVENTARIO mi
 INNER JOIN dbo.PRODUCTO p ON p.id_producto = mi.id_producto
-INNER JOIN dbo.BODEGA b   ON b.id_bodega = mi.id_bodega
-LEFT  JOIN dbo.USUARIO u  ON u.id_usuario = mi.id_usuario
+INNER JOIN dbo.BODEGA b   ON b.id_bodega = mi.id_bodega AND b.id_empresa=p.id_empresa
+LEFT  JOIN dbo.USUARIO u  ON u.id_usuario = mi.id_usuario AND u.id_empresa=p.id_empresa
 LEFT  JOIN dbo.ESTADO e   ON e.id_estado = mi.id_estado;

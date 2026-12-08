@@ -911,3 +911,105 @@ El primer recorrido completo encontró una DLL ocupada por el servidor de revisi
 8. Verificar hasta cinco eventos, Ver más según perfil, anclas desde otra página y después de la carga asíncrona, una sola opción activa, móvil/teclado y pie de desarrollo únicamente en Development. Simular indisponibilidad sólo en el entorno de pruebas: limpiar indicadores, informar error y permitir reintentar sin reutilizar valores previos.
 
 No se consultó ni modificó ASEISA_BD durante esta fase; no se publicaron los objetos, no se ejecutaron escrituras en ninguna base, no se realizó commit ni push. La validación integral con SQL real queda pendiente de la sincronización y pruebas manuales autorizadas.
+
+## Corrección de referencia de vencimiento CxC/CxP
+
+### Causa y decisión funcional
+
+El formulario CxC enviaba automáticamente cada cambio de fecha y no comprobaba ModelState antes de consultar/exportar. Flujo rechazaba exactamente DateTime.MinValue, pero admitía otros años anteriores a 1753. DA no declaraba DATE explícitamente, pese al parámetro DATE del procedimiento, permitiendo el desbordamiento de SqlDateTime durante el transporte.
+
+Se adopta el rango de fechas 01/01/1753–31/12/9999, compartido entre Web y Flujo. CxC y CxP admiten referencias futuras para anticipar vencimientos; son saldos actuales, no históricos ni una proyección de cobros/pagos. Se conservan las reglas de futuro de los demás reportes (en particular Balance General). La ausencia de fecha conserva el valor predeterminado actual; una fecha suministrada vacía, incompleta o inválida se rechaza, no se reemplaza silenciosamente.
+
+### Cambios de esta incidencia
+
+| Archivo | Cambio |
+|---|---|
+| Compartido/Reportes/FechasReporte.cs | Límite inferior y mensaje de validación compartidos |
+| ASEISA.API/Abstracciones/Abstracciones.csproj | Enlace de la regla compartida |
+| ASEISA.Web/Abstracciones/Abstracciones.csproj | Mismo enlace para Web |
+| ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorCobrar.cshtml | Botón Aplicar filtros; sin onchange; mínimo, obligatoriedad, error de campo y resumen |
+| ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorCobrar.cshtml.cs | ModelState y rango antes de GET/Excel/PDF; mensaje de fecha en español |
+| ASEISA.API/API/Controllers/ReportesController.cs | Rechazo de referencia vacía explícita en consultas/PDF CxC y CxP |
+| ASEISA.API/Flujo/ReportesFlujo.cs | Rango mínimo, futuros sólo según reglas existentes de cada reporte y rechazo de fecha de referencia vacía en Excel |
+| ASEISA.API/DA/ReportesDA.cs | DbType.Date explícito para fechas de CxC, CxP, Balance General, Libro Mayor, Flujo de Efectivo, Estado de Resultados y Balance de Comprobación; conserva demás parámetros |
+| Compartido/Errores/ErroresApi.cs | Evitar escritura si cliente canceló y controlar cancelación durante la escritura |
+| tests/FechasReportes/FechasReportes.csproj y Program.cs | Pruebas de Flujo, HTTP API, Dapper/SqlCommand sin conexión, Excel/PDF y cancelaciones |
+| tests/ReportesVentas/Web/Program.cs | GET/POST reales Razor con fechas inválidas, futuro y filtros combinados |
+| tests/RevalidacionIdentidad/ASEISA/RevalidacionIdentidad.ASEISA.csproj | Enlace de nueva regla para fuentes compiladas por esta suite |
+| tests/Ejecutar-Regresiones.ps1 | Incorporación de FechasReportes |
+| MODULO-REPORTES.md y MANEJO-ERRORES.md | Documentación de la incidencia y verificaciones |
+
+Los cambios anteriores pendientes en estos mismos archivos pertenecen a la integración ya existente y se conservaron. No se modificaron procedimientos, modelos financieros, cálculos SQL, saldos, monedas, permisos ni resolución de empresa. No se agregó un nuevo selector de fecha en CxP; su API y sus exportaciones admiten la referencia futura que reciban.
+
+### Verificaciones y pruebas manuales necesarias
+
+Las pruebas nuevas cubren valores omitidos, mínimo admitido, años 0002/1752, fechas incompletas/vacías, futuros, rechazo antes de DA, filtros combinados, empresa manipulada, roles, exportación Excel real y generación PDF real. Se verifica con Dapper/SqlCommand real que fecha y fecha nullable se materializan como SqlDbType.Date, sin abrir conexión. Razor se ejecuta mediante HTTP y API simulada; la API mediante HTTP, contexto y DA simulados. Las pruebas de error verifican no escribir tras cancelación, cancelación durante escritura con registro original, 500 real y propagación de cancelaciones ajenas a RequestAborted.
+
+No se ejecutaron procedimientos contra SQL real. La clasificación y DATEDIFF de vencimientos permanecen en el procedimiento sin cambios; sus valores integrales deben verificarse manualmente. Generar XLSX/PDF con datos sintéticos verifica la ejecución del exportador, no constituye una revisión visual de todos los documentos reales.
+
+Después de compilar, reiniciar ASEISA.API y ASEISA.Web (y Seguridad.API por el middleware compartido). No se necesita sincronización SQL por esta incidencia. Repetir:
+
+1. Abrir CxC sin fecha: usa hoy. Editar la fecha por teclado y calendario: no debe consultar hasta Aplicar filtros.
+2. Probar fecha actual, pasada y futura, combinada con cliente/vencidas; comprobar fecha de vencimiento igual a referencia (cero atraso) y anterior a referencia (diferencia de días).
+3. Conservar los mismos filtros al ordenar y al exportar; comprobar saldos/monedas equivalentes en pantalla, Excel y PDF. La referencia futura no debe reconstruir saldos pasados ni descontar cobros futuros hipotéticos.
+4. Probar fecha incompleta, vacía, año anterior a 1753 y URL manipulada: mensaje de validación, sin error 500 ni sustitución por hoy. Limpiar filtros debe volver al estado predeterminado.
+5. Navegar fuera durante una consulta o interrumpirla: sin segunda excepción por intentar escribir al cliente desconectado. Un error real no cancelado debe conservar su respuesta y referencia.
+6. Verificar CxP con referencia futura por API/exportación y regresión de Balance General/otros reportes. Confirmar roles, empresa y exportaciones SES-008 con sus identidades de prueba.
+
+No se ejecutaron scripts, conexiones o escrituras contra bases reales; no hubo publicación, commit ni push.
+
+### Resultado final de ejecución de esta corrección
+
+- Suite completa: **6961 comprobaciones aprobadas en 26 suites**, cero fallidas, omitidas o bloqueadas entre las ejecutadas. FechasReportes: 62; Reportes Web: 263; Reportes API: 458; SES008 API/Web/Seguridad: 2514/2361/249. El resto corresponde a las regresiones existentes de identidad, negocio y JavaScript. No se eliminaron ni debilitaron pruebas.
+- La primera ejecución general detectó una referencia de compilación faltante en la suite que enlaza ReportesFlujo directamente. Se agregó FechasReporte a su proyecto y se repitió toda la suite; el resultado anterior corresponde a la ejecución final posterior a esa corrección.
+- Resultados/logs: %TEMP%/ASEISA-Fechas-Regresiones-Final/resultados.json y un log por suite. Las integraciones contra SQL real no se ejecutaron y están fuera del total.
+- Rebuild completo Release: ASEISA.API 0 errores/84 advertencias; ASEISA.Web 0/48; Seguridad.API 0/56. Persisten advertencias de nulabilidad, API obsoletas y referencias de paquetes existentes; los conteos son por compilación y no equivalen a problemas únicos. Logs: %TEMP%/ASEISA-Fechas-Compilacion/{API,Web,Seguridad}.log.
+- git diff --check satisfactorio. No se modificó el proyecto SQL ni se recompiló SSDT por esta incidencia: no hay nuevos objetos que sincronizar. Los cambios SQL ya pendientes en el árbol pertenecen a trabajos anteriores y se preservaron.
+- No se ejecutó una prueba integral navegador → API real → SQL real. La revisión visual final, el cálculo efectivo de días de atraso en SQL y la cancelación con el navegador real deben repetirse conforme a la lista anterior.
+
+## Selector de fecha de corte en Cuentas por Pagar
+
+Se incorporó FechaCorte al filtro Web, con hoy como valor predeterminado, fechas pasadas/futuras y mínimo 01/01/1753. El formulario utiliza Aplicar filtros, como CxC, para evitar envíos mientras se edita. ModelState y FechasReporte se comprueban antes de consultar o exportar; los errores se muestran junto al campo y no se reemplaza una entrada inválida por hoy.
+
+La fecha se conserva en consultas, filtro de vencidas, los tres enlaces de ordenamiento, campos ocultos de Excel/PDF y redirecciones por errores de exportación. Limpiar filtros navega sin parámetros y restablece los valores predeterminados. El encabezado muestra la referencia efectiva devuelta por el backend; cuando falla la validación indica Sin aplicar.
+
+El procedimiento ObtenerReporteCuentasPorPagar trabaja con saldo_pendiente actual y compara fecha_vencimiento con @fecha_corte; calcula DATEDIFF(DAY, fecha_vencimiento, @fecha_corte). No reconstruye pagos ni saldos históricos. Una factura con vencimiento igual a la referencia no se considera vencida. Se agregó una aclaración visible de esta semántica; una fecha pasada no es un balance histórico y una fecha futura no proyecta pagos hipotéticos.
+
+### Archivos de esta funcionalidad
+
+- ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorPagar.cshtml: selector, Aplicar filtros, validación, aclaración y conservación de fecha en orden/exportaciones.
+- ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorPagar.cshtml.cs: enlace GET/POST, validación previa, fecha en consulta/Excel/PDF y redirecciones completas.
+- ASEISA.Web/Web/Servicios/ReportesApiService.cs: parámetro opcional compatible con consumidores anteriores para consulta/PDF; serialización ISO invariante y fecha del nombre de archivo alternativo.
+- tests/ReportesVentas/Web/Program.cs: pruebas HTTP Razor y transporte simulado de CxP, filtros, orden, fechas inválidas, exportaciones y limpieza.
+- tests/FechasReportes/Program.cs: pruebas de consulta y exportación real Excel/PDF con DA sintético, referencia seleccionada y documentos sin registros.
+- MODULO-REPORTES.md: documentación y pendientes.
+
+No fue necesario modificar el controlador API, Flujo, DA, contratos ni SQL: ya recibían fecha_corte/FechaCorte en los recorridos de consulta/Excel/PDF. El exportador CxP y DocumentoReportePdf conservan exactamente las modificaciones previas de exportación vacía y modo compacto. No se cambiaron permisos ni otros reportes; el árbol previo de trabajo se preservó.
+
+### Validación manual pendiente
+
+Reiniciar ASEISA.Web después de compilar. En Cuentas por Pagar seleccionar 01/02/2027, activar Solo mostrar facturas vencidas y presionar Aplicar filtros. Si los datos existentes no cambiaron, comprobar deuda total/vencida de ₡390.302,00, por vencer ₡0,00, cinco facturas y dos proveedores. Repetir orden ascendente/descendente y exportaciones, verificando la misma referencia e importes en Web, Excel y PDF. Probar desactivar vencidas sin perder fecha y Limpiar filtros para volver a hoy. Comprobar fechas pasadas, vacías, incompletas y anteriores a 1753, además de PDF compacto/exportación vacía y adaptación móvil.
+
+No se consultó ASEISA_BD ni se alteró ninguna base. Los valores del criterio de aceptación se reprodujeron con fixtures sintéticas, no se certifican como datos actuales de ASEISA_BD. La evaluación de vencimientos de SQL con datos reales y la revisión visual final en navegador quedan pendientes. No hay objetos SQL nuevos que sincronizar por esta funcionalidad.
+
+### Resultados del selector CxP
+
+- Suite general: **6988 comprobaciones aprobadas en 26 suites**, cero fallidas, omitidas o bloqueadas entre las ejecutadas. Reportes Web: 281; FechasReportes: 71. Se agregaron 27 comprobaciones respecto de la ejecución previa de 6961. Se conservan las suites SES-008, identidad, Compras, Ventas, Contabilidad y Reportes.
+- Rebuild Release de ASEISA.Web/ASEISA.Web.slnx: **0 errores y 53 advertencias** existentes de nulabilidad en la solución (incluye Reglas). No hay errores de compilación de la nueva funcionalidad. No se recompiló SSDT porque no se modificó SQL.
+- Logs/resultados: %TEMP%/ASEISA-CxP-Fecha-Regresiones/resultados.json y un log por suite; compilación en %TEMP%/ASEISA-CxP-Fecha-Compilacion.log.
+- Las pruebas HTTP Razor verifican transmisión de referencia, futuro/pasado, filtros combinados, tres criterios de orden, fechas inválidas sin llamada a API, POST de exportación y limpieza. Las pruebas API/exportadores generan XLSX/PDF reales en memoria usando DA sintético; comprueban referencia/filtros, totales de fixture y exportación sin registros. No constituyen una validación SQL real ni una revisión visual de los archivos de producción.
+- No se modificaron bases, configuraciones, permisos ni generadores PDF. No se realizó publicación, commit ni push.
+
+## Revisión final previa al commit de Reportes
+
+### Pruebas manuales completadas
+
+El usuario confirmó resultados satisfactorios desde la aplicación para el Reporte de Cuentas por Pagar en: selector de fecha de corte, ordenamientos, cálculo de vencimientos, exportaciones Excel/PDF, limpieza de filtros y accesos por roles. Esta confirmación actualiza el estado pendiente de la sección anterior para esos recorridos. Las operaciones fueron realizadas por el usuario; no se repitieron por Codex contra ASEISA_BD. No se atribuyen a esta confirmación pruebas adicionales de concurrencia, recuperación o publicación SQL.
+
+### Validación final repetida
+
+- tests/Ejecutar-Regresiones.ps1: **6988 comprobaciones aprobadas en 26 suites**, sin fallidas, omitidas o bloqueadas entre las suites ejecutadas. Integraciones SQL reales fuera del total, no ejecutadas.
+- Rebuild Release de ASEISA.Web/ASEISA.Web.slnx: 0 errores, 53 advertencias. ASEISA.API/API/API.csproj: 0 errores, 84 advertencias. Seguridad/Seguridad.API/API/API.csproj: 0 errores, 56 advertencias. Persisten advertencias existentes de nulabilidad/referencias/API obsoletas; son conteos por compilación, no problemas únicos.
+- Rebuild del BD autoritativo con Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider: DACPAC generado; sin errores ni advertencias detectadas en el log. Únicamente compilación, sin conexión o publicación a una base.
+- Logs de pruebas: %TEMP%/ASEISA-Reportes-PreCommit/resultados.json y archivos por suite. Compilaciones .NET: %TEMP%/ASEISA-Reportes-PreCommit-{Web,API,Seguridad}.log. DACPAC/log SQL: %TEMP%/ASEISA-Reportes-PreCommit-Sql160/.
+- git diff --check satisfactorio. No se cambiaron fuentes funcionales en esta revisión: sólo se actualizó esta documentación.

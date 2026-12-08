@@ -15,5 +15,5 @@ SELECT
          THEN DATEDIFF(DAY, cpp.fecha_vencimiento, SYSDATETIME()) ELSE 0 END AS DiasVencido
 FROM dbo.CUENTA_POR_PAGAR cpp
 INNER JOIN dbo.ORDEN_COMPRA oc ON oc.id_orden_compra = cpp.id_orden_compra
-INNER JOIN dbo.PROVEEDOR pr    ON pr.id_proveedor = cpp.id_proveedor
+INNER JOIN dbo.PROVEEDOR pr    ON pr.id_proveedor = cpp.id_proveedor AND pr.id_proveedor=oc.id_proveedor AND pr.id_empresa=oc.id_empresa
 INNER JOIN dbo.ESTADO e        ON e.id_estado = cpp.id_estado;

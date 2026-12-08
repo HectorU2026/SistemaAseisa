@@ -14,7 +14,7 @@ using System.Text.Json;
 namespace API.Controllers
 {
     [Route("api/[controller]")]
-    [ApiController]
+    [ApiController,Authorize(Roles="Administrador,Contador")]
     public class ReportesController : Controller
     {
         private readonly IUsuarioFlujo _usuarioFlujo;
@@ -27,7 +27,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerFlujoEfectivo")]
-        [Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Authorize(Roles="Administrador,Contador")]
         public async Task<IActionResult> ObtenerFlujoEfectivo([FromQuery] FlujoEfectivoRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -51,7 +51,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarFlujoEfectivoPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarFlujoEfectivoPdf([FromQuery] FlujoEfectivoRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -82,7 +82,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerBalanceGeneral")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerBalanceGeneral([FromQuery] BalanceGeneralFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -110,7 +110,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarBalanceGeneralPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarBalanceGeneralPdf([FromQuery] BalanceGeneralFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -141,7 +141,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerLibroMayor")]
-        [Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Authorize(Roles="Administrador,Contador")]
         public async Task<IActionResult> ObtenerLibroMayor([FromQuery] LibroMayorRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -169,7 +169,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarLibroMayorPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarLibroMayorPdf([FromQuery] LibroMayorRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -201,9 +201,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerReporteCuentaPorPagar")]
-        [Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Authorize(Roles="Administrador,Contador")]
         public async Task<IActionResult> ObtenerReporteCuentaPorPagar([FromQuery] ReporteCuentaPorPagarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -228,9 +230,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ExportarCuentasPorPagarPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarCuentasPorPagarPdf([FromQuery] ReporteCuentaPorPagarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -238,9 +242,9 @@ namespace API.Controllers
             try
             {
                 var resultado = await _reportesFlujo.ObtenerReporteCuentaPorPagar(contexto.Value.IdEmpresa, request);
-                if (resultado == null || resultado.Proveedores == null || !resultado.Proveedores.Any())
+                if (resultado == null || resultado.Proveedores == null)
                 {
-                    return BadRequest(resultado?.Resumen.Mensaje ?? "No existen cuentas por pagar para exportar con los filtros seleccionados.");
+                    return BadRequest("No fue posible generar el reporte de cuentas por pagar.");
                 }
 
                 var pdfBytes = ExportadorCuentasPorPagar.Pdf(resultado, request);
@@ -260,7 +264,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerEstadoResultados")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerEstadoResultados([FromQuery] EstadoResultadosFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -284,7 +288,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarEstadoResultadosPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarEstadoResultadosPdf([FromQuery] EstadoResultadosFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -315,7 +319,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerBalanceComprobacion")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerBalanceComprobacion([FromQuery] BalanceComprobacionFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -338,7 +342,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ExportarBalanceComprobacionPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarBalanceComprobacionPdf([FromQuery] BalanceComprobacionFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -369,9 +373,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerReporteCuentaPorCobrar")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerReporteCuentaPorCobrar([FromQuery] ReporteCuentaPorCobrarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -392,9 +398,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ExportarCuentasPorCobrarPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarCuentasPorCobrarPdf([FromQuery] ReporteCuentaPorCobrarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -457,7 +465,7 @@ namespace API.Controllers
                 }
                 else
                 {
-                    if(!User.IsInRole("Administrador")&&!User.IsInRole("Contador")&&!User.IsInRole("Auxiliar"))return Forbid();
+                    if(!User.IsInRole("Administrador")&&!User.IsInRole("Contador"))return Forbid();
                     excelBytes = await _reportesFlujo.ExportarExcelAsync(reporte, idEmpresa, filtros);
                     nombreArchivo = $"{reporte}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                 }
@@ -499,10 +507,6 @@ namespace API.Controllers
             {
                 return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
             }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error interno: {ex.Message}");
-            }
         }
 
 
@@ -533,10 +537,6 @@ namespace API.Controllers
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error interno: {ex.Message}");
             }
         }
 

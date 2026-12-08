@@ -6,6 +6,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+ EXEC dbo.ValidarActorCompra @empresa=@id_empresa,@actor=@id_usuario,@anular=1;
     IF @@TRANCOUNT <> 0 THROW 51200, 'Ejecute sin una transaccion externa.', 1;
     BEGIN TRY
         BEGIN TRANSACTION;
