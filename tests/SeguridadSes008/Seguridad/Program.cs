@@ -29,7 +29,7 @@ foreach(var a in acciones){
  var path="/"+Regex.Replace(a.AttributeRouteInfo!.Template!,@"\{[^}]+\}",m=>m.Value.Contains("guid")?"11111111-1111-1111-1111-111111111111":"1");
  var metodo=a.ActionConstraints?.OfType<HttpMethodActionConstraint>().SelectMany(c=>c.HttpMethods).FirstOrDefault()??"GET";
  inventario.Add(new{a.ControllerName,a.ActionName,Metodo=metodo,Ruta=a.AttributeRouteInfo.Template,Permiso=permiso});
- foreach(var rol in new[]{"","Administrador","Contador","Vendedor","Auxiliar","Comprador","Cliente","Superadministrador","Vendedor|Auxiliar","Auxiliar|Contador","Administrador|Superadministrador"}){
+ foreach(var rol in new[]{"","Administrador","Contador","Vendedor","Auxiliar","Comprador","Cliente","Superadministrador","Vendedor|Auxiliar","Vendedor|Comprador","Auxiliar|Contador","Administrador|Superadministrador"}){
   cliente.DefaultRequestHeaders.Remove("X-Roles");if(rol!="")cliente.DefaultRequestHeaders.Add("X-Roles",rol);
   var u=Identidad.Principal(rol);var permitido=publico||PermisosSistema.Tiene(u,permiso);if(u.IsInRole("Superadministrador")&&a.ControllerName is not("Plataforma" or "Superadministradores" or "Sesion"))permitido=false;
   var esperado=permitido?HttpStatusCode.OK:rol==""?HttpStatusCode.Unauthorized:HttpStatusCode.Forbidden;
