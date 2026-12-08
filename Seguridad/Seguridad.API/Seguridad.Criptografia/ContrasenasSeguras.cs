@@ -10,6 +10,9 @@ namespace Seguridad.Criptografia
         private const int HashBytes = 32;
         private const string Prefijo = "PBKDF2-SHA256";
 
+        public static bool ValidaParaEstablecer(string? contrasena) =>
+            !string.IsNullOrWhiteSpace(contrasena) && contrasena.Length >= 12 && contrasena.Length <= 128;
+
         public static string Crear(string contrasena)
         {
             if (string.IsNullOrWhiteSpace(contrasena))

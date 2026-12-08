@@ -107,20 +107,9 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
-if(args.Contains("--inicializar-superadministrador"))
+if(args.Contains("--inicializar-superadministrador") || args.Contains("--inicializar-superadministrador-sin-correo"))
 {
-    string Pedir(string etiqueta){Console.Write(etiqueta+": ");return Console.ReadLine()?.Trim()??"";}
-    var destino=Pedir("Destino exacto confirmado (instancia/base)");
-    var persona=new ASEISA.Plataforma.PersonaPlataforma {
-        Nombre=Pedir("Nombre"),PrimerApellido=Pedir("Primer apellido"),SegundoApellido=Pedir("Segundo apellido (opcional)"),
-        Correo=Pedir("Correo de invitacion"),Identificacion=Pedir("Cedula fisica (9 digitos)")};
-    if(Pedir("Escriba INICIALIZAR para confirmar")!="INICIALIZAR"){Console.WriteLine("Cancelado.");return;}
-    try {
-        using var scope=app.Services.CreateScope();
-        var id=await scope.ServiceProvider.GetRequiredService<IPlataformaCredencialesFlujo>().Inicializar(persona,destino,CancellationToken.None);
-        Console.WriteLine($"Cuenta {id} creada; invitacion persistida. No se inicio HTTP ni se envio correo.");
-    }
-    catch(Exception ex){Console.Error.WriteLine($"No se completo la inicializacion ({ex.GetType().Name}). Revise destino, permisos, catalogos y existencia previa; no se revelan datos sensibles.");Environment.ExitCode=1;}
+    await API.Seguridad.InicializacionInteractiva.Ejecutar(app.Services,args);
     return;
 }
 app.UseMiddleware<API.Seguridad.ErroresUsuariosMiddleware>();

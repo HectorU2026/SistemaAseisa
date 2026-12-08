@@ -29,4 +29,15 @@ caso(build.includes('Compress-Archive')&&build.includes('SHA256.json')&&build.in
 caso(profile.includes('<BlockOnPossibleDataLoss>True')&&profile.includes('<DropObjectsNotInSource>False')&&profile.includes('<IgnorePostDeployScript>True'),'perfil conserva protecciones');
 caso(!/Password=|User ID=|<Password>|<UserName>/i.test(profile),'perfil sin credenciales');
 caso(build.includes('appsettings.Production.json')&&build.includes('EnviosHabilitados=$false')&&build.includes("Token=@{key=''}"),'Production sin clave JWT local y con despachador deshabilitado');
+const da=fs.readFileSync('Seguridad/Seguridad.API/DA/PlataformaCredencialesDA.cs','utf8');
+const cli=fs.readFileSync('Seguridad/Seguridad.API/API/Seguridad/InicializacionInteractiva.cs','utf8');
+const helpers=fs.readFileSync('Seguridad/Seguridad.API/Helpers/Helpers.csproj','utf8');
+caso(helpers.includes('Include="Microsoft.AspNetCore.WebUtilities" Version="2.3.14"'),'dependencia transitiva corregida con parche compatible');
+caso(da.indexOf('dbo.InicializarSuperadministrador')<da.indexOf('dbo.CrearSolicitudContrasena')&&da.indexOf('dbo.CrearSolicitudContrasena')<da.indexOf('dbo.ConsumirSolicitudContrasena')&&da.indexOf('dbo.ConsumirSolicitudContrasena')<da.indexOf('tx.Commit()'),'crear, invitar y consumir antes del commit');
+caso(da.includes('contrasena_hash=hashDefinitivo},tx,commandType:CommandType.StoredProcedure')&&da.includes('if(!consumida)throw'),'consumo en la misma transacción y rechazo de resultado no exitoso');
+caso(cli.includes('Console.IsInputRedirected || Console.IsOutputRedirected || args.Length!=1')&&cli.includes('args[0] is not')&&cli.includes('Console.ReadKey(intercept:true)')&&!cli.includes('WriteLine(contrasena'),'terminal privada, sin password por argumentos ni salida');
+const inicializar=fs.readFileSync('ASEISA.API/BD/dbo/Stored Procedures/InicializarSuperadministrador.sql','utf8');
+const consumir=fs.readFileSync('ASEISA.API/BD/dbo/Stored Procedures/ConsumirSolicitudContrasena.sql','utf8');
+caso(inicializar.includes('no se permite reinicializar')&&inicializar.includes('sp_getapplock'),'se conserva inicialización única y bloqueo SQL');
+caso(consumir.includes("estado='Anulado',token_cifrado=NULL")&&consumir.includes('version_credencial=version_credencial+1')&&consumir.includes('CAMBIO_CONTRASENA'),'consumo existente invalida cola, incrementa versión y audita');
 console.log('TOTAL='+total);

@@ -39,6 +39,7 @@ foreach(var a in acciones){
 System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"ASEISA-SES008-EndpointsSeguridad.json"),System.Text.Json.JsonSerializer.Serialize(inventario,new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
 foreach(var p in PermisosSistema.Matriz){var u=Identidad.Principal(string.Join('|',p.Value));Caso(PermisosSistema.Tiene(u,p.Key),"unión de roles: "+p.Key);Caso(!PermisosSistema.Tiene(Identidad.Principal("Cliente"),p.Key),"Cliente sin permiso empresarial: "+p.Key);}
 Caso(!PermisosSistema.Tiene(Identidad.Principal("Superadministrador|Administrador"),"usuarios"),"prohibición de ámbito prevalece");
+total+=await PruebasInicializacion.Ejecutar();
 Console.WriteLine("ENDPOINTS="+acciones.Length);Console.WriteLine("TOTAL="+total);await app.StopAsync();
 public sealed class Marcador:IAsyncResourceFilter{public Task OnResourceExecutionAsync(ResourceExecutingContext c,ResourceExecutionDelegate next){c.Result=new OkObjectResult(new{autorizado=true});return Task.CompletedTask;}}
 public sealed class Identidad(IOptionsMonitor<AuthenticationSchemeOptions> o,ILoggerFactory l,UrlEncoder e):AuthenticationHandler<AuthenticationSchemeOptions>(o,l,e){
