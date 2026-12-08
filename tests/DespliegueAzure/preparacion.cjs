@@ -1,0 +1,32 @@
+const fs=require('fs'),assert=require('node:assert/strict');let total=0;
+function caso(v,n){assert.ok(v,n);total++;}
+const seed=fs.readFileSync('deploy/azure/01-CatalogosIniciales.sql','utf8');
+const build=fs.readFileSync('scripts/Preparar-PaquetesAzure.ps1','utf8');
+const web=fs.readFileSync('ASEISA.Web/Web/Web.csproj','utf8');
+const profile=fs.readFileSync('deploy/azure/AzureVacia.publish.xml','utf8');
+caso(seed.includes('@aprobar BIT = 0')&&seed.includes('@aprobar IS NULL OR @aprobar<>1'),'semilla requiere aprobación expresa');
+caso(seed.includes("EngineEdition'))<>5")&&seed.includes('aseisa-sql-server.database.windows.net')&&seed.includes("DB_NAME()<>N'ASEISA_BD'"),'destino Azure exacto');
+caso(seed.indexOf('RETURN;')<seed.indexOf('BEGIN TRANSACTION'),'modo revisión antes de escrituras');
+caso(seed.includes('BEGIN TRANSACTION')&&seed.includes('ROLLBACK TRANSACTION')&&seed.includes('sp_getapplock'),'transacción y exclusión concurrente');
+caso(seed.includes('EXISTS(SELECT 1 FROM dbo.EMPRESA)')&&seed.includes('EXISTS(SELECT 1 FROM dbo.USUARIO)'),'rechaza destino operativo');
+caso(!/\b(?:UPDATE|DELETE|MERGE|TRUNCATE)\s+(?:dbo\.|\[dbo\])/i.test(seed)&&!/SET\s+IDENTITY_INSERT|DBCC\s+CHECKIDENT/i.test(seed),'no sobrescribe ni renumera catálogos');
+caso(!/INSERT\s+(?:INTO\s+)?dbo\.(USUARIO|EMPRESA|ROL_USUARIO|FACTURA|CUENTA_CONTABLE|CONFIGURACION_CONTABLE)\b/i.test(seed),'sin personas, empresas ni configuraciones inventadas');
+caso(seed.indexOf("(1,N'Activo')")<seed.indexOf("(2,N'Inactivo')")&&seed.includes('IF @activo<>1'),'compatibilidad heredada comprobada, no forzada');
+caso(seed.includes("id_estado_cotizacion FROM dbo.ESTADO_COTIZACION")&&seed.includes("(1,N'Cotización')"),'estado inicial de cotización validado');
+const mapa=fs.readFileSync('Compartido/Seguridad/PermisosSistema.cs','utf8');
+const aliases={A:'Administrador',C:'Contador',V:'Vendedor',X:'Auxiliar',B:'Comprador',S:'Superadministrador'};
+const esperadas=[];for(const [,clave,roles]of mapa.matchAll(/\["([^"]+)"\]=\[([^\]]+)\]/g)){const [modulo,...resto]=clave.split('.');for(const r of roles.split(','))esperadas.push([aliases[r.trim()],modulo,resto.join('.')||'acceder'].join('|'));}
+const asignaciones=seed.match(/INSERT @asignaciones VALUES\s*([\s\S]*?);/)[1];
+const presentes=[...asignaciones.matchAll(/\(N'([^']+)',N'([^']+)',N'([^']+)'\)/g)].map(m=>m.slice(1).join('|'));
+caso(JSON.stringify(presentes.sort())===JSON.stringify(esperadas.sort()),'permisos exactos a la matriz central SES008');
+caso(!presentes.some(x=>x.startsWith('Cliente|'))&&presentes.filter(x=>x.startsWith('Superadministrador|')).every(x=>x==='Superadministrador|plataforma|acceder'),'sin privilegios empresariales para Cliente/plataforma');
+caso(seed.includes('JOIN sys.columns')&&seed.includes('v.modulo,NULL'),'diccionario por metadatos y sin joins inventados');
+caso(seed.includes('WHERE NOT EXISTS')&&seed.includes('duplicados')&&seed.includes('inactivos'),'inserciones idempotentes y rechazo de ambigüedades');
+caso(web.includes('Content Update="wwwroot\\img\\logo-aseisa.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"')&&!web.includes('Content Remove="wwwroot\\img\\logo-aseisa.png"'),'logo se publica como contenido');
+caso(build.includes("SelectNodes('//m:PostDeploy'")&&build.includes('RemoveChild')&&build.includes('SqlAzureV12DatabaseSchemaProvider'),'modelo Azure compilado sin PostDeploy histórico');
+caso(!/SqlConnection|sqlcmd|Action:Publish|Action:Script|SendAsync/.test(build),'preparador sólo genera archivos locales');
+caso(build.includes('Compress-Archive')&&build.includes('SHA256.json')&&build.includes('RecuperarContrasena.html'),'ZIP, huellas y plantillas comprobadas');
+caso(profile.includes('<BlockOnPossibleDataLoss>True')&&profile.includes('<DropObjectsNotInSource>False')&&profile.includes('<IgnorePostDeployScript>True'),'perfil conserva protecciones');
+caso(!/Password=|User ID=|<Password>|<UserName>/i.test(profile),'perfil sin credenciales');
+caso(build.includes('appsettings.Production.json')&&build.includes('EnviosHabilitados=$false')&&build.includes("Token=@{key=''}"),'Production sin clave JWT local y con despachador deshabilitado');
+console.log('TOTAL='+total);

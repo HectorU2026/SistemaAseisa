@@ -16,9 +16,6 @@
 	</PropertyGroup>
 
   <ItemGroup>
-    <Content Remove="wwwroot\img\logo-aseisa.png" />
-  </ItemGroup>
-  <ItemGroup>
 	<ProjectReference Include="..\Abstracciones\Abstracciones.csproj" />
   </ItemGroup>
 
@@ -29,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="wwwroot\img\logo-aseisa.png" />
+    <Content Update="wwwroot\img\logo-aseisa.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
