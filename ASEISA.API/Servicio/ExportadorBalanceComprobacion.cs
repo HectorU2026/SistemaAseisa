@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -9,6 +9,7 @@ public static class ExportadorBalanceComprobacion
 
     public static byte[] Pdf(BalanceComprobacionResponse datos, BalanceComprobacionFiltro filtro, string empresa = "ASEISA")
     {
+        string FormatearMoneda(decimal valor)=>valor.ComoMoneda(datos.Moneda);
         var res = datos.Resumen;
         bool tieneRangoCuentas = !string.IsNullOrWhiteSpace(filtro.CodigoCuentaInicio) || !string.IsNullOrWhiteSpace(filtro.CodigoCuentaFin);
 
@@ -89,7 +90,4 @@ public static class ExportadorBalanceComprobacion
             "Detalle de cuentas contables"
         );
     }
-
-    private static string FormatearMoneda(decimal valor) =>
-        $"₡{valor.ToString("N2", CulturaCr)}";
 }

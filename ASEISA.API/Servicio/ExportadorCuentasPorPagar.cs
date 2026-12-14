@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -9,6 +9,7 @@ public static class ExportadorCuentasPorPagar
 
     public static byte[] Pdf(ReporteCuentaPorPagarResponse datos, ReporteCuentaPorPagarRequest request, string empresa = "ASEISA")
     {
+        string FormatearMoneda(decimal valor)=>valor.ComoMoneda(datos.Moneda);
         var res = datos.Resumen;
         DateTime fechaCorte = request.FechaCorte ?? res.FechaCorte;
 
@@ -127,7 +128,4 @@ public static class ExportadorCuentasPorPagar
             modoCompacto: true
         );
     }
-
-    private static string FormatearMoneda(decimal valor) =>
-        $"₡{valor.ToString("N2", CulturaCr)}";
 }

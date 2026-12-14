@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
+    <RollForward>LatestPatch</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
 	<UseAppHost>false</UseAppHost>
@@ -27,4 +29,4 @@
 
   <ItemGroup><Compile Include="../../Compartido/Errores/ErroresApi.cs" Link="Errores/ErroresApi.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../Compartido/Errores/ErroresSql.cs" Link="Errores/ErroresSql.cs" /></ItemGroup>
-<ItemGroup><Compile Include="../../Compartido/Seguridad/FiltroPermisosApi.cs" Link="Seguridad/FiltroPermisosApi.cs"/></ItemGroup></Project>
+<ItemGroup><Compile Include="../../Compartido/Seguridad/FiltroPermisosApi.cs" Link="Seguridad/FiltroPermisosApi.cs"/></ItemGroup><ItemGroup><PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" /></ItemGroup></Project>

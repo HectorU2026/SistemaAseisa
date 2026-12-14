@@ -1,4 +1,4 @@
-﻿
+
 CREATE   PROCEDURE [dbo].[ObtenerReporteCuentasPorPagar]
     @id_empresa        INT,
     @id_proveedor      INT = NULL,
@@ -11,7 +11,7 @@ BEGIN
     SET @fecha_corte = ISNULL(@fecha_corte, CAST(GETDATE() AS DATE));
  
     SELECT 
-    p.id_proveedor AS IdProveedor,
+    p.id_proveedor AS IdProveedor, NULLIF(TRIM(fp.moneda),'') AS Moneda,
     p.nombre_razon_social AS Proveedor,
     cpp.id_cuenta_pagar AS IdCuentaPagar,
     COALESCE(NULLIF(TRIM(fp.numero_factura), ''), CONCAT(N'Orden ', oc.numero_orden, N' (sin factura documentada)')) AS NumeroFacturaCompra,

@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -33,6 +33,18 @@ public static class ExportadorCuentasPorCobrar
             new IndicadorReportePdf("Total por cobrar · "+t.Moneda,ConsolidacionCuentasPorCobrar.Importe(t.TotalPorCobrar,t.Moneda),$"{t.CantidadFacturas} {(t.CantidadFacturas==1?"factura":"facturas")}"),
             new IndicadorReportePdf("Saldo vigente · "+t.Moneda,ConsolidacionCuentasPorCobrar.Importe(t.TotalVigente,t.Moneda),"Vencimiento de referencia"),
             new IndicadorReportePdf("Total vencido · "+t.Moneda,ConsolidacionCuentasPorCobrar.Importe(t.TotalVencido,t.Moneda),"Saldo actual vencido")}).ToList();
+        if (datos.Clientes.Count == 0)
+        {
+            var moneda = ConsolidacionCuentasPorCobrar.Moneda(res.MonedaBase);
+            filtros["Moneda de referencia"] = moneda == "SIN DOCUMENTAR" ? "Sin documentar" : moneda;
+            indicadores = new List<IndicadorReportePdf>
+            {
+                new IndicadorReportePdf("Total por cobrar", ConsolidacionCuentasPorCobrar.Importe(0, res.MonedaBase), "0 facturas pendientes"),
+                new IndicadorReportePdf("Saldo vigente", ConsolidacionCuentasPorCobrar.Importe(0, res.MonedaBase), "0 clientes con saldo pendiente"),
+                new IndicadorReportePdf("Total vencido", ConsolidacionCuentasPorCobrar.Importe(0, res.MonedaBase), "A la referencia seleccionada")
+            };
+        }
+
         ColumnaReportePdf[] columnas =
         [
             new("Cliente / Moneda", 1.85f, Destacar: true),
@@ -79,6 +91,9 @@ public static class ExportadorCuentasPorCobrar
             ]);
         }
 
+        if (datos.Clientes.Count == 0)
+            filas.Add(["No existen cuentas por cobrar para los filtros seleccionados.", "—", "—", "—", "—", "—", "—"]);
+
         // No existe un total monetario general entre monedas distintas.
         foreach(var t in datos.Resumen.TotalesPorMoneda)
             filas.Add(["TOTAL · "+t.Moneda,t.CantidadFacturas+" fac.","—","—","—",ConsolidacionCuentasPorCobrar.Importe(t.TotalPorCobrar,t.Moneda),"—"]);
@@ -89,7 +104,8 @@ public static class ExportadorCuentasPorCobrar
             indicadores,
             columnas,
             filas,
-            "Detalle de facturas pendientes por cliente"
+            "Detalle de facturas pendientes por cliente",
+            modoCompacto: datos.Clientes.Count == 0
         );
     }
 

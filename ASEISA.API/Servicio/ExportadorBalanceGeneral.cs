@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -9,6 +9,7 @@ public static class ExportadorBalanceGeneral
 
     public static byte[] Pdf(BalanceGeneralResponse datos, BalanceGeneralFiltro filtro, string empresa = "ASEISA")
     {
+        string FormatearMoneda(decimal valor)=>valor.ComoMoneda(datos.Moneda);
         bool esComparativo = filtro.FechaCorte2.HasValue;
         bool esProvisional = datos.Totales.Any() && datos.Totales.First().EsProvisional;
 
@@ -156,7 +157,4 @@ public static class ExportadorBalanceGeneral
             "Detalle de cuentas por clasificación"
         );
     }
-
-    private static string FormatearMoneda(decimal valor) =>
-        $"₡{valor.ToString("N2", CulturaCr)}";
 }

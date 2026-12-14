@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -10,7 +10,7 @@ public static class ExportadorFlujoEfectivo
     public static byte[] Pdf(FlujoEfectivoResponse datos, FlujoEfectivoRequest request, string empresa = "ASEISA")
     {
         var res = datos.Resumen;
-        string moneda = string.IsNullOrWhiteSpace(res.Moneda) ? "CRC" : res.Moneda.Trim().ToUpperInvariant();
+        string moneda = datos.Moneda;
 
         var categoriasVisibles = datos.Categorias
             .Where(c => !(c.Categoria == "Sin clasificar" && c.Entradas == 0m && c.Salidas == 0m))
@@ -109,7 +109,7 @@ public static class ExportadorFlujoEfectivo
 
     private static string FormatearMoneda(decimal valor, string moneda)
     {
-        string simbolo = moneda == "USD" ? "$" : "₡";
-        return $"{simbolo}{valor.ToString("N2", CulturaCr)}";
+
+        return valor.ComoMoneda(moneda);
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Abstracciones.Modelos
@@ -18,6 +18,8 @@ namespace Abstracciones.Modelos
 
     public class ReporteCuentaPorCobrarResumen
     {
+        // Referencia empresarial para reportes vacíos; no sustituye monedas documentadas.
+        public string? MonedaBase { get; set; }
         public DateTime FechaCorte { get; set; }
         public decimal? TotalPorCobrar { get; set; }
         public decimal? TotalVencido { get; set; }

@@ -1,4 +1,4 @@
-﻿using Abstracciones.Interfaces.DA;
+using Abstracciones.Interfaces.DA;
 using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Flujo.Helpers;
@@ -256,6 +256,7 @@ namespace Flujo
 
             List<Dictionary<string, object>> filas;
             List<Dictionary<string, object>> resumen;
+            string monedaReporte="";
             string titulo;
 
             switch (tipo)
@@ -272,7 +273,7 @@ namespace Flujo
                             FechaFin = Fecha("fecha_fin", true)!.Value
                         });
 
-                        filas = Ordenar(
+                        monedaReporte=r.Moneda; filas = Ordenar(
                             r.Movimientos,
                             "Fecha", "Referencia", "Debito",
                             "Credito", "SaldoAcumulado")
@@ -355,7 +356,7 @@ namespace Flujo
                                     : null)).ToList();
                         }
 
-                        filas = grupos.SelectMany(p =>
+                        monedaReporte=r.Moneda; filas = grupos.SelectMany(p =>
                             p.Facturas.Select(x => Fila(
                                 ("Proveedor", p.NombreProveedor),
                                 ("Factura", x.NumeroFacturaCompra),
@@ -394,7 +395,7 @@ namespace Flujo
                                     Bandera("incluir_pendientes", true)
                             });
 
-                        filas = Ordenar(
+                        monedaReporte=r.Moneda; filas = Ordenar(
                             r.Categorias,
                             "Categoria", "Entradas", "Salidas", "FlujoNeto")
                             .Select(x => Fila(
@@ -431,7 +432,7 @@ namespace Flujo
                                 IncluirSinMovimiento = Bandera("incluir_sin_mov")
                             });
 
-                        filas = r.Detalle.Select(x => Fila(
+                        monedaReporte=r.Moneda; filas = r.Detalle.Select(x => Fila(
                             ("Código", x.CodigoCuenta),
                             ("Cuenta", x.NombreCuenta),
                             ("Clasificación", x.Clasificacion),
@@ -467,7 +468,7 @@ namespace Flujo
 
                         bool comparativo = r.Resumen.EsComparativo;
 
-                        filas = r.Detalle.Select(x =>
+                        monedaReporte=r.Moneda; filas = r.Detalle.Select(x =>
                         {
                             var fila = Fila(
                                 ("Código", x.CodigoCuenta),
@@ -537,7 +538,7 @@ namespace Flujo
                                 IncluirSinMovimiento = Bandera("incluir_sin_mov")
                             });
 
-                        filas = r.Detalle.Select(x => Fila(
+                        monedaReporte=r.Moneda; filas = r.Detalle.Select(x => Fila(
                             ("Código", x.CodigoCuenta),
                             ("Cuenta", x.NombreCuenta),
                             ("Tipo de cuenta", x.TipoCuenta),
@@ -613,6 +614,7 @@ namespace Flujo
                         "El tipo de reporte no es válido.");
             }
 
+            if(!string.IsNullOrWhiteSpace(monedaReporte)){ resumen.Add(Fila(("Concepto","Moneda base verificada"),("Valor",monedaReporte))); f["moneda_base"] = monedaReporte; }
             return ExcelHelper.GenerarExcelContable(
                 filas, resumen, f, titulo,tipo=="cuentasporcobrar"?"ASEISA · importes por moneda, sin conversión":"ASEISA · importes en moneda base");
         }

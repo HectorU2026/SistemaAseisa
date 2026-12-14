@@ -81,6 +81,7 @@ public class Formulario_CuentaContableModel(CuentaContableApiService servicio) :
                 if (Datos.Naturaleza is not ("Deudora" or "Acreedora"))
                     ModelState.AddModelError("Datos.Naturaleza", "Seleccione la naturaleza.");
             }
+            if(EsRaiz&&!Abstracciones.Modelos.MonedaContable.NaturalezaValida(Datos.TipoCuenta,Datos.Naturaleza)) ModelState.AddModelError("Datos.Naturaleza","Activo y Gasto requieren naturaleza Deudora; Pasivo, Patrimonio e Ingreso requieren Acreedora.");
             if (!ModelState.IsValid || !PuedeGuardar) return Page();
 
             var datosEditar = new

@@ -1045,3 +1045,22 @@ No se modificaron bases, no se publicaron cambios, no hubo escrituras, commit, p
 ## Cierre de los pendientes posteriores al commit de Reportes
 
 Los cambios operativos de CxC y el cierre de SES-008 se revisaron separadamente para su incorporación por funcionalidad; no son nuevas funciones de Reportes. Suite conjunta final: 6989 comprobaciones aprobadas en 26 suites. Los procedimientos pendientes coinciden con ASEISA_BD mediante lectura de definiciones; Comprador ya existe activo y no requiere reinserción local. El diagnóstico de Azure, los paquetes locales, las limitaciones de configuración/recursos y el procedimiento de migración no ejecutado están en INTEGRACION-MAIN-SES008.md. No se modificaron bases ni se desplegó el sistema.
+
+## CxC PDF vacío y retornos ISO — 2026-12-14
+Se permite PDF válido sin pendientes, compacto de una página y moneda base empresarial sólo cuando está documentada. Fechas de retorno invariables y filtros conservados en CxC/CxP/Balance General/Resultados/Comprobación. MonedaEmpresa se conserva sin reconstruir conexiones. No hay cambios SQL ni nuevos paquetes de Seguridad. Informe y publicación/reversión: deploy/azure/CXC-PDF-FECHAS-ISO.md.
+
+## Cierre de validación
+
+- Suite general: 34 suites, 7586 comprobaciones aprobadas y 0 fallidas.
+- FechasReportes: 75 (incluidas en la suite general); también repetidas con API/Servicio/contratos exactos extraídos del ZIP, con DA simulada y datos con/sin pendientes.
+- Razor: 349 (incluidas en la suite general); también repetidas en Production con Web.dll exacto del ZIP, antiforgery, es-CR y en-US. El primer intento del ejecutor copiado no encontró sus recursos; se parametrizó sólo su raíz y se repitió satisfactoriamente. No fue un fallo del ERP.
+- Procesos API/Web desde ZIP: 25 aprobadas (incluye PDF/Excel anónimo 401 y Auxiliar 403), fixture existente de cartera pagada, Seguridad simulada local y errores 503 inducidos por proxy sólo de pruebas.
+- MonedaEmpresa: 144 aprobadas sobre el nuevo ZIP de API, consultas consecutivas y exportaciones de los reportes afectados; dos guardas se repiten en la suite general. Sin cambios en la huella financiera.
+- PDF vacío con CRC, sin moneda y final desde Web: una página, mensaje, filtros y fecha comprobados mediante lectura del PDF. Excel vacío válido conservando el comportamiento existente (Reporte/Filtros; no se impone una hoja Resumen inexistente cuando no hay filas).
+- Release API/Web sin errores; advertencias previas NU1510/nulabilidad permanecen sin suprimir. Auditorías NuGet de ambas aplicaciones sin dependencias vulnerables informadas; riesgo residual del runtime 10.0.15 aceptado temporalmente, sin afirmar su corrección.
+- No se ejecutó el antiguo integrador que instala/repara esquema o fixtures SQL; se usaron sólo consultas sobre la fixture ya existente. No hay cambios SQL para publicar.
+
+## Cierre manual financiero Azure — registrado 2026-12-14
+El usuario confirmó regresión satisfactoria de Balance de Comprobación, Resultados, General, Mayor, Efectivo, CxC y CxP, con filtros, Excel/PDF, CRC, ausencia de registros y fechas. MonedaEmpresa/503 y PDF de CxC vacío corregidos. Débitos/créditos CRC 299.450; Bancos 107.350; CxC 0; CxP 84.750; ingresos 95.000; utilidad reportada 20.000; activos 117.100; pasivos 97.100; patrimonio 20.000. Evidencia comunicada por el usuario, no ejecución remota de Codex. Informe: deploy/azure/CIERRE-FINANCIERO-AZURE.md. Diagnóstico separado de Costo de Ventas: CONTABILIDAD-COSTO-VENTAS-DIAGNOSTICO.md; no implementado ni corregido contablemente. Paquetes persistentes: C:\Users\jacru\ASEISA-Respaldos\2026-12-14-Cierre-Financiero. Runtime 10.0.15 conserva deuda temporal. Sin nuevos despliegues, escrituras SQL ni commits.
+
+Comprobación local de cierre: 34 suites y 7586 comprobaciones aprobadas, sin escrituras SQL. Estado Git/inventario y propuesta por responsabilidad: deploy/azure/CIERRE-FINANCIERO-GIT.md. Se verificaron seis copias persistentes con SHA256, sin ZIP en el repositorio. Sin commit/push.

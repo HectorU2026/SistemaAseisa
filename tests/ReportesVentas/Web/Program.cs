@@ -13,10 +13,10 @@ var visual=args.Contains("--visual");
 var total=0;
 void Check(bool c,string n){if(!c)throw new Exception(n);total++;Console.WriteLine("OK "+n);}
 var transporte=new ApiSimulada();
-var raiz=new DirectoryInfo(AppContext.BaseDirectory);
+var raiz=new DirectoryInfo(Environment.GetEnvironmentVariable("ASEISA_PRUEBA_RAIZ")??AppContext.BaseDirectory);
 while(raiz!=null&&!File.Exists(Path.Combine(raiz.FullName,"ASEISA.Web/Web/wwwroot/css/Reportes.css")))raiz=raiz.Parent;
 if(raiz==null)throw new InvalidOperationException("No se encontró la raíz de las pruebas.");
-var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing",WebRootPath=Path.Combine(raiz.FullName,"ASEISA.Web/Web/wwwroot")});
+var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName=Environment.GetEnvironmentVariable("ASEISA_PRUEBA_ENTORNO")??"Testing",WebRootPath=Path.Combine(raiz.FullName,"ASEISA.Web/Web/wwwroot")});
 builder.Configuration.Sources.Clear();builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["ApiEndPoints:UrlBase"]="http://api-ficticia.invalid/api"});
 builder.WebHost.UseUrls("http://127.0.0.1:0");builder.Logging.ClearProviders();
 builder.Services.AddScoped(_=>new BitacoraOperacionesApiService(new HttpClient(transporte),builder.Configuration));
@@ -27,6 +27,7 @@ builder.Services.AddHttpContextAccessor();builder.Services.AddSingleton<Microsof
 await using var app=builder.Build();
 app.Use(async(ctx,next)=>{try{await next();}catch(HttpRequestException e){ctx.Response.StatusCode=(int)(e.StatusCode??HttpStatusCode.ServiceUnavailable);}});
 if(visual)app.Use(async(ctx,next)=>{ctx.Request.Headers["X-Rol"]="Administrador";await next();});
+app.Use(async(ctx,next)=>{var anterior=System.Globalization.CultureInfo.CurrentCulture;var ui=System.Globalization.CultureInfo.CurrentUICulture;try{if(ctx.Request.Headers["X-Cultura"].ToString() is "es-CR" or "en-US"){System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.GetCultureInfo(ctx.Request.Headers["X-Cultura"].ToString());System.Globalization.CultureInfo.CurrentUICulture=System.Globalization.CultureInfo.CurrentCulture;}await next();}finally{System.Globalization.CultureInfo.CurrentCulture=anterior;System.Globalization.CultureInfo.CurrentUICulture=ui;}});
 app.UseStaticFiles(new StaticFileOptions{FileProvider=new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(raiz.FullName,"ASEISA.Web/Web/wwwroot"))});app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.MapRazorPages();await app.StartAsync();
 if(visual){Console.WriteLine("VISTA FICTICIA: "+app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()+"/Reportes/AnalisisVentas");await app.WaitForShutdownAsync();return;}
 using var cliente=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){BaseAddress=new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single())};
@@ -209,7 +210,7 @@ foreach(var handler in new[]{"ExportarExcel","ExportarPdf"}){
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
 var pagar=WebUtility.HtmlDecode(await cliente.GetStringAsync("/Reportes/ReporteCuentasPorPagar?FechaCorte=2027-02-01&SoloVencidas=true&OrdenarPor=SaldoPendiente&Ascendente=false"));
 Check(transporte.UltimaCxP!.Query.Contains("FechaCorte=2027-02-01")&&transporte.UltimaCxP.Query.Contains("soloVencidas=true"),"CxP transmite referencia futura y vencidas");
-Check(pagar.Contains("01/02/2027")&&pagar.Contains(390302m.ToString("C"))&&pagar.Contains("Proveedor sintético 1")&&pagar.Contains("Proveedor sintético 2"),"CxP muestra referencia y saldo de fixture de cinco facturas/dos proveedores");
+Check(pagar.Contains("01/02/2027")&&pagar.Contains(390302m.ToString("N2",System.Globalization.CultureInfo.GetCultureInfo("es-CR"))+" CRC")&&pagar.Contains("Proveedor sintético 1")&&pagar.Contains("Proveedor sintético 2"),"CxP muestra referencia y saldo de fixture de cinco facturas/dos proveedores");
 Check(pagar.Contains("Aplicar filtros")&&!pagar.Contains("onchange=")&&pagar.Contains("no reconstruye saldos históricos"),"CxP filtros explícitos y semántica de saldos actuales");
 var enlacesCxP=System.Text.RegularExpressions.Regex.Matches(pagar,"href="+(char)34+"([^"+(char)34+"]+)"+(char)34).Select(m=>m.Groups[1].Value).Where(u=>u.Contains("ordenarPor=",StringComparison.OrdinalIgnoreCase)).ToArray();
 Check(enlacesCxP.Length==3&&enlacesCxP.All(u=>u.Contains("2027-02-01")&&u.Contains("soloVencidas=True",StringComparison.OrdinalIgnoreCase)),"CxP todos los enlaces de orden preservan fecha/vencidas");
@@ -223,6 +224,27 @@ foreach(var handler in new[]{"ExportarExcel","ExportarPdf"}){
 }
 await cliente.GetStringAsync("/Reportes/ReporteCuentasPorPagar");Check(transporte.UltimaCxP!.Query.Contains(DateTime.Today.ToString("yyyy-MM-dd"))&&transporte.UltimaCxP.Query.Contains("soloVencidas=false"),"CxP limpiar restablece hoy y vencidas desactivado");
 await cliente.GetStringAsync("/Reportes/ReporteCuentasPorPagar?FechaCorte=2020-01-01");Check(transporte.UltimaCxP!.Query.Contains("2020-01-01"),"CxP permite referencia pasada");
+
+// Regresión completa de retornos de exportación y fechas ISO con antiforgery real.
+foreach(var cultura in new[]{"es-CR","en-US"}){
+ cliente.DefaultRequestHeaders.Remove("X-Cultura");cliente.DefaultRequestHeaders.Add("X-Cultura",cultura);
+ foreach(var nombre in new[]{"ReporteCuentasPorCobrar","ReporteCuentasPorPagar","BalanceGeneral","EstadoResultados","BalanceComprobacion"})foreach(var handler in new[]{"ExportarExcel","ExportarPdf"}){
+  var page="/Reportes/"+nombre;var valores=new Dictionary<string,string>{{"__RequestVerificationToken",WebUtility.HtmlDecode(tokenCartera)}};
+  var fechas=nombre switch{"BalanceGeneral"=>new[]{"FechaCorte1","FechaCorte2"},"EstadoResultados"=>new[]{"FechaInicio1","FechaFin1","FechaInicio2","FechaFin2"},"BalanceComprobacion"=>new[]{"FechaInicio","FechaFin"},_=>new[]{"FechaCorte"}};
+  foreach(var campo in fechas)valores[campo]="2026-12-14";
+  if(nombre=="ReporteCuentasPorCobrar"){valores["IdCliente"]="1";valores["SoloVencidas"]="true";valores["OrdenarPor"]="NombreCliente";valores["Ascendente"]="false";}
+  transporte.Error=HttpStatusCode.ServiceUnavailable;
+  using var fallo=await cliente.PostAsync(page+"?handler="+handler,new FormUrlEncodedContent(valores));
+  Check(fallo.StatusCode==HttpStatusCode.Redirect,"fallo real exportación retorna al reporte "+nombre+" "+handler+" "+cultura);
+  var location=fallo.Headers.Location!.ToString();var query=Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(cliente.BaseAddress!,location).Query);
+  foreach(var campo in fechas)Check(query[campo]=="2026-12-14","retorno ISO "+campo+" "+nombre+" "+cultura);
+  if(nombre=="ReporteCuentasPorCobrar")Check(query["IdCliente"]=="1"&&query["SoloVencidas"].ToString().Equals("True",StringComparison.OrdinalIgnoreCase)&&query["OrdenarPor"]=="NombreCliente"&&query["Ascendente"].ToString().Equals("False",StringComparison.OrdinalIgnoreCase),"retorno CxC conserva todos los filtros y orden");
+  transporte.Error=null;
+  if(nombre=="ReporteCuentasPorCobrar"){var devuelto=await cliente.GetStringAsync(location);Check(devuelto.Contains("value=\"2026-12-14\"")&&!devuelto.Contains("value=\"12/14/2026"),"fecha visible al regresar a CxC "+cultura);}
+ }
+}
+cliente.DefaultRequestHeaders.Remove("X-Cultura");
+
 await app.StopAsync();Console.WriteLine("TOTAL="+total);
 
 public sealed class ApiSimulada:HttpMessageHandler
@@ -230,13 +252,13 @@ public sealed class ApiSimulada:HttpMessageHandler
  public int Solicitudes; public Uri? UltimaCartera; public Uri? UltimaCxP;
  public int ConsultasExistencias;public bool ExistenciasVacias;public int ConsultasCompras;public bool ComprasVacias;public int ConsultasCliente;public bool VacioCliente;public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
- Solicitudes++; if(request.RequestUri!.AbsolutePath.Contains("ObtenerReporteCuentaPorCobrar"))UltimaCartera=request.RequestUri;
+ Solicitudes++; if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value)); if(request.RequestUri!.AbsolutePath.Contains("ObtenerReporteCuentaPorCobrar"))UltimaCartera=request.RequestUri;
   if(request.RequestUri!.AbsolutePath.Contains("CuentaPorPagar")||request.RequestUri.AbsolutePath.Contains("CuentasPorPagar")||request.RequestUri.Query.Contains("reporte=cuentasporpagar")){
    UltimaCxP=request.RequestUri;
    if(request.RequestUri.AbsolutePath.Contains("Exportar"))return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent([1,2,3])});
    var query=Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri.Query);var referencia=DateTime.Parse(query["FechaCorte"].ToString(),System.Globalization.CultureInfo.InvariantCulture);
    var grupos=Enumerable.Range(1,2).Select(p=>new ReporteCuentaPorPagarProveedor{IdProveedor=p,NombreProveedor="Proveedor sintético "+p,Facturas=Enumerable.Range(p==1?1:4,p==1?3:2).Select(i=>new ReporteCuentaPorPagarDetalle{IdCuentaPagar=i,NumeroFacturaCompra="FC-"+i,FechaVencimiento=new(2026,12,i),MontoTotal=i<=3?100000:i==4?50000:40302,SaldoPendiente=i<=3?100000:i==4?50000:40302,EstadoVencimiento="Vencida",DiasAtraso=(referencia-new DateTime(2026,12,i)).Days}).ToList()}).ToList();foreach(var p in grupos){p.TotalAdeudado=p.Facturas.Sum(x=>x.SaldoPendiente);p.TotalVencido=p.TotalAdeudado;}
-   return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(new ReporteCuentaPorPagarResponse{Resumen=new(){FechaCorte=referencia,TotalPorPagar=390302,TotalVencido=390302,TotalPorVencer=0,CantidadFacturas=5},Proveedores=grupos})});
+   return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(new ReporteCuentaPorPagarResponse{Moneda="CRC",Resumen=new(){FechaCorte=referencia,TotalPorPagar=390302,TotalVencido=390302,TotalPorVencer=0,CantidadFacturas=5},Proveedores=grupos})});
   }
   if(request.Headers.Authorization?.Parameter!="token-ficticio")throw new Exception("token no enviado");
   if(request.RequestUri!.AbsolutePath=="/api/BitacoraOperaciones"&&!Error.HasValue){Ultima=request.RequestUri;return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(new BitacoraResponse{Empresa="Empresa simulada",Usuarios=[new(){IdUsuario=17,Nombre="Usuario sintético"}],Modulos=["Contabilidad"],Operaciones=["Registro"],TotalRegistros=21,Filas=[new(){Fecha=new(2026,12,7,10,0,0),Usuario="Usuario sintético",Modulo="Contabilidad",Operacion="Registro",Descripcion="Registro en Contabilidad",Referencia="COM-14"}]})});}

@@ -115,3 +115,100 @@ Resultado final de esta corrección: 27 suites aisladas y 7.041 comprobaciones a
 Archivos afectados: Seguridad/Helpers/Helpers.csproj (parche transitivo); Seguridad/API/Program.cs y API/Seguridad/InicializacionInteractiva.cs (opción privada); Abstracciones/Flujo/IPlataformaCredencialesFlujo.cs y Abstracciones/DA/IPlataformaCredencialesDA.cs (contrato inicial); Flujo/PlataformaCredencialesFlujo.cs, DA/PlataformaCredencialesDA.cs (alta y consumo atómicos); Seguridad.Criptografia/ContrasenasSeguras.cs y Flujo/CredencialesFlujo.cs (misma política compartida); tests/SeguridadSes008/Seguridad/Program.cs y PruebasInicializacion.cs, tests/DespliegueAzure/preparacion.cjs (regresiones); este documento. Todas las rutas de Seguridad son relativas a Seguridad/Seguridad.API.
 
 Guía oficial de comparación desde SSMS: https://learn.microsoft.com/en-us/ssms/schema-compare
+
+## Corrección de formularios de administradores — paquete Web 2026-12-08
+
+Entrega local: `C:\Users\jacru\AppData\Local\Temp\ASEISA-Web-Administradores-20261208`.
+
+- Publicación Release de Web completada sin errores. El log incremental no emitió advertencias; las advertencias históricas de compilación siguen documentadas y no se corrigieron mediante cambios ajenos a esta incidencia.
+- Paquete: `Web-Administradores.zip`, 328 entradas, archivos de arranque en la raíz, DLL/deps/runtimeconfig/web.config y logo comprobados. SHA-256: `ECC06D2850A869DB39C254C7D8DAF82209D3C75C0D5EA59D9D77CE7E1E88A6F1`.
+- Reversión: `rollback\Web-anterior-v2.zip`, copia íntegra del ZIP v2 contrastada con su manifiesto, SHA-256 `B828E16FA515671365E6DB56D9E0BB2DB31BCE05043850F60526372843062DE4`. Es una versión local conocida, no una captura de los archivos actualmente publicados; si se hicieron cambios manuales en Azure, respaldarlos antes de reemplazar el contenido.
+- No se modificaron conexiones, claves, base de datos, API ni envío de correos. Los appsettings base y Development del paquete están vacíos; appsettings.Production.json conserva las URLs vacías para que las variables existentes de App Service determinen los destinos. No incluir los logs ni las carpetas de pruebas en el despliegue.
+- Resultados: 28 suites / 7.371 comprobaciones, más 14 comprobaciones SQL transaccionales en LocalDB privada; cero fallos. El detalle y los riesgos preventivos están en SUPERADMINISTRACION.md.
+
+### Publicación manual exclusiva de aseisa-web
+
+Ejecutar en una estación con Azure CLI, tras verificar la suscripción correcta. Estos comandos no fueron ejecutados durante la preparación. El modo limpio reemplaza el contenido de wwwroot: respaldar previamente cualquier archivo cargado manualmente o generado que deba conservarse. No cambiar variables ni habilitar correos.
+
+```powershell
+az login
+az account show --query "{suscripcion:name,id:id}" --output table
+az webapp show --resource-group rg-aseisa --name aseisa-web --query "{nombre:name,host:defaultHostName,estado:state}" --output table
+az webapp deploy --resource-group rg-aseisa --name aseisa-web --src-path "C:\Users\jacru\AppData\Local\Temp\ASEISA-Web-Administradores-20261208\Web-Administradores.zip" --type zip --clean true --restart true
+```
+
+Detenerse si la suscripción o el recurso no son los esperados. No ejecutar comandos contra aseisa-api ni aseisa-seguridad. Referencia del comando: https://learn.microsoft.com/en-us/cli/azure/webapp#az-webapp-deploy
+
+Comprobación posterior manual: login de plataforma, alta y edición válidas, errores específicos por campo sin pérdida de datos, duplicados, controles de empresa/rol y logs Warning del evento 1201 sin datos personales. Con correo deshabilitado el alta sí crea la cuenta e invitación pendiente; no se implementa en este paquete su activación sin correo.
+
+### Reversión manual
+
+Si aparece una regresión atribuible a este paquete, detener las pruebas de escritura y volver a desplegar exclusivamente el ZIP anterior:
+
+```powershell
+az webapp deploy --resource-group rg-aseisa --name aseisa-web --src-path "C:\Users\jacru\AppData\Local\Temp\ASEISA-Web-Administradores-20261208\rollback\Web-anterior-v2.zip" --type zip --clean true --restart true
+```
+
+Verificar salud/login y conservar los logs con sus referencias. La reversión de Web no revierte registros creados válidamente: no borrar usuarios ni repetir altas ya confirmadas. No requiere revertir esquema, catálogos, API o secretos. Mantener CorreoEnlaces__EnviosHabilitados=false.
+
+## Corrección definitiva del paquete Web — 2026-12-08 (vigente)
+
+**Esta entrega sustituye las instrucciones del paquete Web-Administradores.zip anterior. Ese paquete se conserva sólo como evidencia y no debe volver a publicarse:** su appsettings.json vacío eliminaba los catálogos funcionales. La ausencia de secretos no demostraba su funcionamiento. Se reprodujo la regresión antes de esta corrección y se agregó una prueba sobre el artefacto definitivo.
+
+### Solución y archivos
+
+- ASEISA.Web/Web/Servicios/ValidacionEndpoints.cs: valida al arrancar los nombres obligatorios de los 61 métodos, catálogos ausentes, duplicados y rutas vacías/no relativas. El evento Critical 1202 sólo registra claves constantes y cantidad; los valores recibidos no se imprimen. El arranque se detiene ante un error.
+- ASEISA.Web/Web/Program.cs: ejecuta esa validación antes de aceptar solicitudes.
+- ASEISA.Web/Web/Pages/Seguridad/Login.cshtml.cs: evento Error 1203 con Etapa, Tipo y Referencia en el catch inesperado. No registra la excepción completa, valores, credenciales o cuerpos. Conserva mensajes y controles existentes.
+- scripts/Preparar-WebAzure.ps1: publicación exclusiva de Web y transformación mediante lista permitida. Conserva los 57 métodos de negocio y 4 de Seguridad; elimina conexiones, JWT, credenciales y destinos locales del paquete. Los tres appsettings contienen configuración explícita y no se sustituyen por objetos vacíos. Las URL base quedan vacías y se inyectan desde App Service, sin sobrescribir Metodos. El script no modifica appsettings del repositorio, no genera paquetes de API ni conecta a SQL/Azure.
+- tests/ConfiguracionWeb: 81 comprobaciones de catálogos, rutas, duplicados y eventos sin información sensible. Registrada en tests/Ejecutar-Regresiones.ps1.
+- tests/PublicacionWeb: ejecutor optativo de integración con escrituras, separado del runner normal. Extrae y prueba los ZIP exactos; exige pipe LocalDB, autenticación integrada y base ASEISA_AdminEmpresa_Pruebas con sufijo temporal. Rechaza Azure y bases operativas.
+- Se preservan íntegramente los cambios previos de Administrador.cshtml, Administrador.cshtml.cs y sus pruebas. No se modificaron las API, SQL ni los contratos compartidos.
+
+### Evidencias de validación
+
+- Regresión completa: **29 suites, 7.452 comprobaciones aprobadas, cero fallos**. Incluye las 330 comprobaciones de Razor Development/Production anteriores y las 81 nuevas. Resultado: %TEMP%/ASEISA-Web-v2-Regresiones-Final/resultados.json.
+- Artefacto definitivo: **63 comprobaciones aprobadas**, ejecutando el ZIP extraído, Release/Production, HTTPS con certificado local ya confiable, los dos ZIP de API v2 contrastados con su manifiesto y SQL LocalDB privado. Sin mocks de API en este recorrido.
+- Comprobado: igualdad exacta de los 61 nombres/rutas con v2; URL base sobrescritas por entorno; login válido/incorrecto; cookie y redirección; panel; empresas; bitácora; alta real con invitación pendiente y correo deshabilitado; alta/edición inválidas con mensajes por campo y conservación; edición persistida; antiforgery; logout y rechazo posterior del panel; arranque bloqueado por configuración incompleta con evento 1202; ZIP intacto tras las pruebas.
+- Los dos primeros recorridos de la nueva fixture se detuvieron por entradas sintéticas incorrectas (tipo de persona y formato de cédula); se corrigieron esos datos de prueba, sin cambiar ni debilitar reglas del producto. El recorrido completo posterior pasó. Se conservan los logs de cada intento fuera del repositorio.
+- Seguridad y API se ejecutaron desde sus ZIP v2, sin recompilarlos ni actualizarlos. Las escrituras fueron únicamente en la base sintética; se restauró el hash temporal del actor y se detuvieron los procesos/instancia privada. No se enviaron correos. Los logs revisados no contienen correo/contraseña/token.
+- El ZIP final no contiene cadenas de conexión, claves JWT, credenciales SMTP, certificados privados, SQL ni archivos secrets.json. Los valores de configuración se construyen por lista permitida; las rutas son idénticas a las del original. No se hizo un volcado de secretos de Azure.
+- Publicación Release sin errores; el log incremental no emitió advertencias. Las compilaciones de regresión mantienen advertencias heredadas de nulabilidad y SqlClient obsoleto, sin fallos. PowerShell del preparador sin errores sintácticos. git diff --check sin errores; Git avisa de normalización LF/CRLF en algunos documentos.
+
+### Artefacto aprobado para publicación manual
+
+Carpeta: `C:\Users\jacru\AppData\Local\Temp\ASEISA-Web-Administradores-v2-20261208`.
+
+ZIP: `Web-Administradores-v2.zip` — **7.752.164 bytes**, 326 archivos (328 entradas incluyendo directorios).
+
+SHA-256: `AD4F58AC5CB84D5674AAB9B174C4C7105BE62CFF2F00C7A1B02F98E04581A377`.
+
+Prueba integral aprobada: `PruebasZIP03.log`; archivos extraídos y logs: `ValidacionZIP03`. Comparación completa con huellas: `Comparacion-v2.json`. SHA256.json identifica el ZIP aprobado. No cambiar el ZIP después de comprobar su huella.
+
+Comparación frente a Web.zip v2: 326 archivos en ambos, ninguno añadido/eliminado; siete archivos distintos. Web.dll/Web.pdb incorporan formulario, validación de arranque y diagnóstico. Abstracciones.dll/pdb corresponden a recompilación sin cambios funcionales de sus fuentes. appsettings.json conserva los 61 métodos pero retira datos locales/sensibles y fija logging Warning; appsettings.Development.json sólo conserva logging seguro; appsettings.Production.json tiene las mismas URL vacías, con diferente orden/formato JSON. web.config, dependencias, runtime .NET 10, manifiesto estático, logo y los 319 archivos restantes son idénticos.
+
+Los dos paquetes anteriores permanecen con sus huellas originales. La reversión preparada es una copia del **original funcional v2**, no del ZIP defectuoso: `rollback\Web-original-v2.zip`, SHA-256 `B828E16FA515671365E6DB56D9E0BB2DB31BCE05043850F60526372843062DE4`.
+
+### Comandos manuales: exclusivamente aseisa-web
+
+Verificar primero suscripción, recurso y huella. Mantener las variables actuales `ApiEndPoints__UrlBase` y `ApiEndPointsSeguridad__UrlBase` con las URL HTTPS terminadas en /api. No establecer esas secciones completas como JSON ni borrar sus catálogos. Mantener CorreoEnlaces__EnviosHabilitados=false en Seguridad. El modo limpio reemplaza wwwroot: conservar antes cualquier archivo cargado manualmente que deba mantenerse.
+
+```powershell
+Get-FileHash 'C:\Users\jacru\AppData\Local\Temp\ASEISA-Web-Administradores-v2-20261208\Web-Administradores-v2.zip' -Algorithm SHA256
+az login
+az account show --query "{suscripcion:name,id:id}" --output table
+az webapp show --resource-group rg-aseisa --name aseisa-web --query "{nombre:name,host:defaultHostName,estado:state}" --output table
+az webapp deploy --resource-group rg-aseisa --name aseisa-web --src-path 'C:\Users\jacru\AppData\Local\Temp\ASEISA-Web-Administradores-v2-20261208\Web-Administradores-v2.zip' --type zip --clean true --restart true
+```
+
+No se ejecutó ningún comando Azure en esta tarea. No actualizar aseisa-api ni aseisa-seguridad. Después de publicar, repetir login, navegación de plataforma y alta/edición controladas; revisar eventos 1201/1202/1203 sin activar registro de cuerpos. Si aparece 1202, corregir la configuración o revertir, sin deshabilitar el control de arranque.
+
+Reversión, únicamente si fuera necesaria:
+
+```powershell
+az webapp deploy --resource-group rg-aseisa --name aseisa-web --src-path 'C:\Users\jacru\AppData\Local\Temp\ASEISA-Web-Administradores-v2-20261208\rollback\Web-original-v2.zip' --type zip --clean true --restart true
+```
+
+El original v2 recupera la versión previa del formulario con su defecto conocido; no elimina registros ni revierte datos. No usar el primer Web-Administradores.zip para revertir. No hay cambios SQL que sincronizar. El mecanismo de activación empresarial sin correo sigue fuera de esta entrega.
+
+Limitación: la compatibilidad se demostró con los ZIP locales v2 indicados, no mediante lectura de binarios/configuración de Azure. Queda la prueba final bajo IIS/App Service después de la publicación manual. No se probaron módulos de negocio individualmente desde este ZIP; sí sus regresiones automatizadas. No hubo commits ni push.

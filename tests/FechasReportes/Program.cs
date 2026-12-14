@@ -78,12 +78,24 @@ using(var r=await http.GetAsync("/api/Reportes/ExportarCuentasPorPagarPdf?FechaC
 datos.CxPConDatos=false;
 var vacioPagar=await flujo.ExportarExcelAsync("cuentasporpagar",23,new(){{"fecha_corte","2027-02-01"}});Check(vacioPagar.Length>0,"CxP Excel sin registros continúa habilitado");
 using(var r=await http.GetAsync("/api/Reportes/ExportarCuentasPorPagarPdf?FechaCorte=2027-02-01")){Check(r.IsSuccessStatusCode&&r.Content.Headers.ContentType?.MediaType=="application/pdf","CxP PDF sin registros continúa habilitado");}
+
+// CxC vacío es un resultado válido en ambos formatos, con y sin moneda base documentada.
+var salidaCxc=Environment.GetEnvironmentVariable("ASEISA_PRUEBA_SALIDA_CXC");
+datos.CxCVacia=true;
+foreach(var moneda in new string?[]{null,"CRC"}){
+ datos.MonedaVacia=moneda;
+ using var r=await http.GetAsync("/api/Reportes/ExportarCuentasPorCobrarPdf?FechaCorte=2026-12-14");var bytes=await r.Content.ReadAsByteArrayAsync();Check(r.IsSuccessStatusCode&&r.Content.Headers.ContentType?.MediaType=="application/pdf"&&bytes.Length>1000,"CxC PDF vacío válido, moneda "+(moneda??"no documentada"));
+ if(salidaCxc!=null){Directory.CreateDirectory(salidaCxc);await File.WriteAllBytesAsync(Path.Combine(salidaCxc,"CxC-vacio-"+(moneda??"sin-moneda")+".pdf"),bytes);}
+ var xlsx=await flujo.ExportarExcelAsync("cuentasporcobrar",23,new(){{"fecha_corte","2026-12-14"}});using var wbVacio=new XLWorkbook(new MemoryStream(xlsx));Check(wbVacio.Worksheets.Contains("Reporte")&&wbVacio.Worksheets.Contains("Filtros")&&wbVacio.Worksheet("Filtros").CellsUsed().Any(c=>c.GetString().Contains("2026-12-14")),"CxC Excel vacío válido con filtros y fecha");
+}
+datos.CxCVacia=false;
+
 foreach(var rol in new[]{"Vendedor","Auxiliar","Comprador","Cliente"}){http.DefaultRequestHeaders.Remove("Rol");http.DefaultRequestHeaders.Add("Rol",rol);using var respuesta=await http.GetAsync("/api/Reportes/ObtenerReporteCuentaPorCobrar?FechaCorte="+futura);Check(respuesta.StatusCode==HttpStatusCode.Forbidden,"API mantiene roles: "+rol);}
 await app.StopAsync();
 Console.WriteLine("TOTAL="+total);
-public class Datos:DispatchProxy{
+public class Datos:DispatchProxy{public bool CxCVacia;public string? MonedaVacia;
  public bool CxPConDatos;public int Llamadas;public int Empresa;public object? Ultimo;
- protected override object? Invoke(MethodInfo? m,object?[]? args){Llamadas++;Empresa=(int)args![0]!;Ultimo=args![1];if(m!.Name=="ObtenerReporteCuentaPorCobrar")return Task.FromResult(ConsolidacionCuentasPorCobrar.Crear(new[]{new ReporteCuentaPorCobrarDetalle{IdCuentaCobrar=1,IdFactura=1,IdCliente=7,Cliente="Cliente sintético",NumeroFactura="PRUEBA",Moneda="CRC",MontoOriginal=113000,MontoPagado=10000,SaldoPendiente=103000,FechaEmision=new(2026,1,1),FechaVencimiento=new(2026,1,31),EstadoVencimiento="Vencida",DiasAtraso=10}},((ReporteCuentaPorCobrarRequest)Ultimo).FechaCorte??DateTime.Today));if(m.Name=="ObtenerReporteCuentaPorPagar")return Task.FromResult(CxPConDatos?CarteraPagar((ReporteCuentaPorPagarRequest)Ultimo):new ReporteCuentaPorPagarResponse());throw new Exception("DA inesperado "+m.Name);}
+ protected override object? Invoke(MethodInfo? m,object?[]? args){Llamadas++;Empresa=(int)args![0]!;Ultimo=args![1];if(m!.Name=="ObtenerReporteCuentaPorCobrar"&&CxCVacia){var vacio=ConsolidacionCuentasPorCobrar.Crear(Array.Empty<ReporteCuentaPorCobrarDetalle>(),((ReporteCuentaPorCobrarRequest)Ultimo).FechaCorte??DateTime.Today);vacio.Resumen.MonedaBase=MonedaVacia;return Task.FromResult(vacio);}if(m!.Name=="ObtenerReporteCuentaPorCobrar")return Task.FromResult(ConsolidacionCuentasPorCobrar.Crear(new[]{new ReporteCuentaPorCobrarDetalle{IdCuentaCobrar=1,IdFactura=1,IdCliente=7,Cliente="Cliente sintético",NumeroFactura="PRUEBA",Moneda="CRC",MontoOriginal=113000,MontoPagado=10000,SaldoPendiente=103000,FechaEmision=new(2026,1,1),FechaVencimiento=new(2026,1,31),EstadoVencimiento="Vencida",DiasAtraso=10}},((ReporteCuentaPorCobrarRequest)Ultimo).FechaCorte??DateTime.Today));if(m.Name=="ObtenerReporteCuentaPorPagar")return Task.FromResult(CxPConDatos?CarteraPagar((ReporteCuentaPorPagarRequest)Ultimo):new ReporteCuentaPorPagarResponse());throw new Exception("DA inesperado "+m.Name);}
  private static ReporteCuentaPorPagarResponse CarteraPagar(ReporteCuentaPorPagarRequest filtro){
  var fecha=(filtro.FechaCorte??DateTime.Today).Date;
  var lineas=Enumerable.Range(1,5).Select(i=>new ReporteCuentaPorPagarDetalle{IdCuentaPagar=i,IdProveedor=i<=3?1:2,Proveedor="Proveedor sintético "+(i<=3?1:2),NumeroFacturaCompra="FC-"+i,FechaEmision=new(2026,11,1),FechaVencimiento=new(2026,12,i),MontoTotal=i<=3?100000:i==4?50000:40302,SaldoPendiente=i<=3?100000:i==4?50000:40302,EstadoVencimiento=new DateTime(2026,12,i)<fecha?"Vencida":"Por Vencer",DiasAtraso=Math.Max(0,(fecha-new DateTime(2026,12,i)).Days)}).Where(x=>!filtro.SoloVencidas||x.EstadoVencimiento=="Vencida").ToList();

@@ -192,3 +192,42 @@ Antes de probar:
 7. Cambiar correo sintético: revocación inmediata, cancelación del sobre/enlace anterior, dirección pendiente sin acceso, verificación y nueva contraseña. Probar cuenta inactiva para asegurar que verificar no reactiva. Comprobar duplicados de correo/cédula y usuario generado.
 8. Concurrencia: dos desactivaciones cruzadas y cambios de rol/catálogo/multirregistro deben conservar al menos un superadministrador habilitado o revertir la transacción. Probar segunda inicialización, incluida existencia de cuenta inactiva. Verificar que las cuentas empresariales no accedan a ninguna ruta nueva y que sus catálogos sigan excluyendo Superadministrador.
 9. Revisar visualmente escritorio/móvil, modales, teclado, hover y mensajes. Regresión de registro público, usuarios/administradores empresariales, sesiones y auditoría. No declarar validación integral hasta completar estas pruebas contra SQL/API reales.
+## Corrección de administradores empresariales — 2026-12-08
+
+Causa confirmada: Razor enlazaba simultáneamente Alta y Edicion. En el alta, el modelo de edición ausente producía cuatro errores (Nombre, PrimerApellido y dos de Correo); el filtro central saneaba los mensajes predeterminados en inglés y los convertía en cuatro mensajes genéricos. El handler devolvía el formulario antes de registrar, por lo que no había una excepción ni una llamada de alta que registrar en las API. La edición presentaba el problema inverso.
+
+Solución: ambos modelos usan BindNever y cada handler ejecuta TryUpdateModelAsync con prefijo y lista explícita de campos del modelo activo. Se conservan DataAnnotations, valores de ModelState, autorización, empresa fijada por ruta y validaciones del servidor. No se limpia globalmente ModelState. Los errores conocidos se asocian a campos con mensajes españoles compartidos con los atributos de validación del navegador; el correo duplicado conserva su asociación al campo. Los errores técnicos siguen pasando por el mecanismo central existente.
+
+Diagnóstico: evento estructurado 1201 / ValidacionAdministrador, nivel Warning, únicamente Handler, Claves, Cantidad y Referencia. No registra valores, mensajes de excepciones ni cuerpos. Buscar ese evento y su referencia en los logs de Web; no habilitar registro de cuerpos para diagnosticar estos formularios.
+
+### Validaciones ejecutadas
+
+- Regresión completa: 28 suites, 7.371 comprobaciones aprobadas, ninguna fallida. Incluye 330 comprobaciones nuevas del formulario y sus controles.
+- Razor real en Development y Production: 58 solicitudes por ambiente, 116 en total, con model binding, antiforgery, filtros de permisos y errores activos. Transporte HTTP de backend sintético: no se afirma una prueba contra Azure. Altas/ediciones válidas e inválidas, ausencia del modelo inactivo, mensajes por campo, conservación de valores, empresa/roles manipulados, duplicados, errores técnicos saneados, acciones y acceso denegado comprobados.
+- Integración SQL real: 14 comprobaciones aprobadas contra una instancia LocalDB privada y una base sintética nueva. Usa Flujo/DA/procedimientos reales: rol/empresa asignados por servidor, PBKDF2, invitación persistida con correo deshabilitado, duplicidad, empresa inactiva, actor no autorizado, auditoría y rollback íntegro inducido después del alta. Cero llamadas SMTP. No se consultó ni modificó ASEISA_BD ni Azure.
+- La suite SQL es optativa y queda fuera del ejecutor normal: rechaza conexiones externas y bases pobladas. Sus fuentes están en tests/AdministradoresEmpresa/Integracion; la suite Razor está en tests/AdministradoresEmpresa/Web. Los resultados locales están en %TEMP%/ASEISA-AdminEmpresa-Regresiones-Final/resultados.json y %TEMP%/ASEISA-AdminEmpresa-SQL-20261208/integridad-validada.log.
+
+### Revisión preventiva (sin cambios en otros módulos)
+
+- Contabilidad/Catalogos: tres modelos, con eliminación selectiva de prefijos inactivos existente; no se confirmó un defecto equivalente. Detalle_Asiento también delimita los campos de cada acción y conserva sus pruebas.
+- Compras/Detalle: conviven Factura y Estado; el retorno de una acción de estado fallida podría conservar errores ajenos de Factura. Riesgo identificado estáticamente, pendiente de reproducción y autorización separada.
+- Plataforma/Empresa y Plataforma/Superadministrador: algunas acciones limpian globalmente ModelState y podrían perder errores de conversión. Riesgo preventivo, no corregido en esta tarea ni demostrado como incidencia funcional nueva.
+- Limitación previa independiente: USUARIO no almacena teléfono/dirección; RegistroUsuario sólo los persiste para CLIENTE. Los campos opcionales enviados al crear un administrador no quedan persistidos como datos de usuario. Resolverlo exigiría una decisión y cambios fuera de este defecto; no se modificaron tablas ni contratos.
+
+### Alcance de publicación y pendientes
+
+Sólo debe volver a publicarse ASEISA.Web. No hay cambios SQL, de Seguridad.API o ASEISA.API que sincronizar. CorreoEnlaces__EnviosHabilitados permanece false; la creación conserva la invitación pendiente y no activa una entrega. La configuración HTTPS de enlaces y la clave de cifrado siguen siendo obligatorias en Seguridad. No se implementó activación empresarial sin correo.
+
+Repetir en Azure, después de la publicación manual: inicio como superadministrador, alta válida en empresa activa, alta/edición con campos inválidos, duplicado de correo y conservación de valores, edición válida, rechazo de empresa/rol manipulados y evento 1201 sin datos personales. La prueba integral de transporte entre los tres App Services y la presentación visual móvil quedan pendientes de esa verificación manual. No repetir altas exitosas pensando que el correo deshabilitado implica que no se registraron.
+
+Archivos productivos modificados: ASEISA.Web/Web/Pages/Plataforma/Administrador.cshtml y Administrador.cshtml.cs. Pruebas: tests/AdministradoresEmpresa (dos proyectos) y tests/Ejecutar-Regresiones.ps1. Documentación: este archivo y deploy/azure/README.md. No se realizaron commits, pushes ni publicaciones.
+
+## Corrección definitiva del artefacto Web — 2026-12-08
+
+El paquete inicial Web-Administradores.zip quedó invalidado por vaciar appsettings.json y eliminar los catálogos. No volver a desplegarlo. Se conserva como evidencia. La corrección del formulario no se revirtió.
+
+La entrega vigente Web-Administradores-v2.zip conserva exactamente los 4 métodos de Seguridad y 57 de negocio, retira selectivamente configuración sensible/local y valida los catálogos al arrancar (evento 1202). El login registra únicamente etapa/tipo/referencia ante un error inesperado (evento 1203).
+
+Resultados actuales: 29 suites / 7.452 comprobaciones y 63 comprobaciones integrales adicionales desde el ZIP definitivo, contra API v2 y LocalDB privada, todo aprobado. El recorrido real incluye login válido/incorrecto, cookie, panel, empresas, bitácora, alta y edición con validaciones, invitación pendiente sin despacho, logout y rechazo de arranque con configuración incompleta. Se mantuvieron roles, empresa, antiforgery y validación SQL. No hay actualizaciones de base de datos ni API. Los detalles, diferencias, SHA-256, comandos y reversión están en la sección vigente de deploy/azure/README.md.
+
+No se activaron cuentas empresariales sin correo ni se cambió EnviosHabilitados=false. Azure queda pendiente de la comprobación manual tras el despliegue; no se accedió al entorno desplegado. Continúan los riesgos preventivos y la limitación de teléfono/dirección previamente documentados. No se modificaron otros formularios.

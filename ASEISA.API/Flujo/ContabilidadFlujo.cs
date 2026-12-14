@@ -6,12 +6,12 @@ namespace Flujo;
 public sealed class ContabilidadFlujo(IContabilidadDA da):IContabilidadFlujo {
  private static void Validar(object d)=>Validator.ValidateObject(d,new(d),true);
  private static void Version(int? id,byte[]? v){if(id.HasValue&&(v is null||v.Length!=8))throw new ValidationException("Vuelva a consultar el registro antes de modificarlo.");}
- public Task<CatalogosContabilidad> Catalogos(int e,int a)=>da.Catalogos(e,a);
+ public async Task<CatalogosContabilidad> Catalogos(int e,int a){var datos=await da.Catalogos(e,a);datos.Diagnosticos=ReglasConfiguracionContable.Diagnosticar(datos);return datos;}
  public Task<PaginaAsientos> Asientos(int e,int a,FiltroAsientos f,int? id=null){if(f.Pagina<1||f.Pagina>100000||f.Busqueda?.Length>150)throw new ValidationException("Revise los filtros.");f.Busqueda=string.IsNullOrWhiteSpace(f.Busqueda)?null:f.Busqueda.Trim();f.Estado=string.IsNullOrWhiteSpace(f.Estado)?null:f.Estado;f.Origen=string.IsNullOrWhiteSpace(f.Origen)?null:f.Origen;return da.Asientos(e,a,f,id);}
  public Task<int> Impuesto(int e,int a,int? id,ImpuestoContable d){Validar(d);Version(id,d.Version);if(decimal.Round(d.Porcentaje.GetValueOrDefault(),4)!=d.Porcentaje)throw new ValidationException("El porcentaje admite cuatro decimales.");return da.Impuesto(e,a,id,d);}
  public Task<int> Diario(int e,int a,int? id,DiarioContable d){Validar(d);Version(id,d.Version);return da.Diario(e,a,id,d);}
  public Task<int> Periodo(int e,int a,int? id,int? anio,bool? cerrar,byte[]? v){Version(id,v);return da.Periodo(e,a,id,anio,cerrar,v);}
- public Task<int> Configuracion(int e,int a,ConfiguracionContable d){Validar(d);return da.Configuracion(e,a,d);}
+ public async Task<int> Configuracion(int e,int a,ConfiguracionContable d){Validar(d);var datos=await da.Catalogos(e,a);var errores=ReglasConfiguracionContable.Revisar(d,datos);if(errores.Count>0)throw new ValidationException(errores[0].ErrorMessage);return await da.Configuracion(e,a,d);}
  public Task<int> Asiento(int e,int a,int id,AsientoContable d){Validar(d);Version(id,d.Version);return da.Asiento(e,a,id,d);}
  public async Task<int> Accion(int e,int a,int id,AccionContable d){
  Version(id,d.Version);

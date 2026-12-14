@@ -395,4 +395,4 @@
     <Build Include="dbo\Views\VW_BitacoraEmpresarialSegura.sql" />
     <Build Include="dbo\Stored Procedures\ObtenerBitacoraOperaciones.sql" />
   </ItemGroup>
-</Project>
+<ItemGroup><Build Include="dbo\Views\VW_AsientosReconocidos.sql"/><Build Include="dbo\Stored Procedures\ValidarMonedaReporteContable.sql"/></ItemGroup></Project>
