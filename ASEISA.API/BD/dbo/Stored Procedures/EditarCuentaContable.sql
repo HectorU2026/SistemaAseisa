@@ -36,6 +36,7 @@ BEGIN
         FROM dbo.CUENTA_CONTABLE WITH (UPDLOCK, HOLDLOCK)
         WHERE id_empresa = @idEmpresa AND id_cuenta_contable = @idCuentaContable;
 
+        IF @naturaleza<>CASE WHEN @tipo IN('Activo','Gasto') THEN 'Deudora' ELSE 'Acreedora' END THROW 51401,'La cuenta tiene naturaleza incompatible; solicite revisión contable.',1;
         IF @nivel IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.CUENTA_CONTABLE WHERE id_empresa=@idEmpresa AND id_cuenta_contable=@idCuentaContable AND version_fila=@version) THROW 51503,'La cuenta cambió. Vuelva a consultarla.',1;
         IF @nivel IS NULL
             THROW 51405, 'La cuenta contable no existe.', 1;

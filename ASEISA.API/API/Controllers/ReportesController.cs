@@ -1,4 +1,4 @@
-﻿using Abstracciones.Interfaces.Flujo;
+using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Flujo;
 using Flujo.Helpers;
@@ -410,9 +410,9 @@ namespace API.Controllers
             try
             {
                 var resultado = await _reportesFlujo.ObtenerReporteCuentaPorCobrar(contexto.Value.IdEmpresa, request);
-                if (resultado == null || resultado.Clientes == null || !resultado.Clientes.Any())
+                if (resultado == null || resultado.Clientes == null)
                 {
-                    return BadRequest(resultado?.Resumen.Mensaje ?? "No existen cuentas por cobrar para exportar con los filtros seleccionados.");
+                    return BadRequest("No fue posible generar el reporte de cuentas por cobrar.");
                 }
 
                 var pdfBytes = ExportadorCuentasPorCobrar.Pdf(resultado, request);

@@ -1,5 +1,7 @@
 # SES-008 — Seguridad, roles y permisos
 
+> Estado vigente: consulte «Cierre técnico final» al final de este documento. Los resultados anteriores se conservan como evidencia histórica.
+
 ## Fuente y revisión inicial
 
 Excel oficial: `G1_SC603_K_Requerimientos (5).xlsx`, leído sin modificarlo. Matriz registrada antes de implementar cambios funcionales. El análisis SES-008-ANALISIS.md es histórico (29 de noviembre) y no representa los módulos integrados actualmente.
@@ -136,7 +138,7 @@ Excel oficial: `G1_SC603_K_Requerimientos (5).xlsx`, leído sin modificarlo. Mat
 
 ## Estado de implementación
 
-Implementación centralizada realizada. La evidencia automatizada usa dependencias simuladas; la validación integral contra SQL y la revisión manual por rol quedan pendientes. No se modificó ninguna base de datos.
+Implementación centralizada realizada. El usuario informó pruebas manuales satisfactorias desde Web contra ASEISA_BD; el cierre final detalla su alcance. Las pruebas automatizadas usan dependencias simuladas y no certifican toda la integración SQL. No se modificó ninguna base de datos durante esta revisión.
 
 ### Resolución INV-005 confirmada
 
@@ -371,3 +373,153 @@ La sintaxis del script preparado pasó ScriptDom160 y los 22 contratos JS compru
 Revisión visual con Chrome sobre servidor local ficticio: error 403 a 1365×900 y error 503 con emulación móvil de 390×900. Logo original cargado; anchura del documento 390 y tarjeta 362 px, sin desplazamiento horizontal en móvil. Las diez pantallas tienen además pruebas de estado HTTP, referencia y plantilla real. Capturas temporales: `C:/Users/jacru/AppData/Local/Temp/ASEISA-SES008-Visual/`. Servidor y navegador de revisión cerrados.
 
 La entrega queda preparada para revisión y prueba manual en una copia autorizada; no equivale a certificación integral contra ASEISA_BD. No se realizó commit ni push.
+
+## Revisión posterior al merge 10f2b79
+
+La integración con main se revisó tomando f096cc24 como referencia. Nuevos PDF, Ad-Hoc y Tablas Dinámicas conservan A/C para consulta/exportación según la matriz; todas las exportaciones se clasifican explícitamente como reportes.exportar. Se reforzó el aislamiento en el SQL compartido de Ad-Hoc y sus vistas y se preservó la separación de plataforma y los permisos multirrol. CxC ya no repara saldos durante lecturas. Consulte INTEGRACION-MAIN-SES008.md para objetos SQL pendientes, contratos multimoneda, pruebas y limitaciones actuales; los resultados de la sección anterior corresponden al cierre original de SES008.
+
+
+## Cierre técnico final
+
+### Resultado y alcance
+
+SES-008 queda técnicamente preparada para revisión del diff y commit por el usuario: controles efectivos en servidor, pruebas aisladas satisfactorias, compilaciones completas sin errores y pruebas manuales satisfactorias informadas por el usuario. Esto no equivale a una certificación integral de todos los endpoints contra SQL real ni a una aprobación de despliegue. No se realizaron conexiones, escrituras o publicaciones contra bases de datos, cambios de configuración, commits, push ni merges en este cierre.
+
+Se preservó el trabajo pendiente de la integración con main, documentado en INTEGRACION-MAIN-SES008.md, y se ejecutaron sus regresiones. La única modificación de producción nueva de este cierre es la inicialización del catálogo Comprador en PostDeploy; no se reescribieron funcionalidades ordinarias de Web/API.
+
+### Autorización revisada
+
+- Web: Compartido/Seguridad/PermisosSistema.cs centraliza permisos acumulados por roles. ASEISA.Web/Web/Seguridad/PermisosPagina.cs aplica la política antes de activar el PageModel y Errores/FiltroPermisosPagina.cs protege el handler seleccionado, incluyendo accesos directos.
+- API: Compartido/Seguridad/FiltroPermisosApi.cs y la política autenticada por defecto protegen los endpoints. Las excepciones públicas son explícitas. Exportaciones Excel/PDF requieren Administrador o Contador; Auxiliar no obtiene esa autorización por consultar REP-005.
+- Identidad: se conservan firma, algoritmo, emisor, audiencia y vigencia del JWT, junto con la consulta centralizada de identidad vigente. Las pruebas adicionales verifican que el mismo JWT pierda Comprador cuando SQL ya no devuelve ese rol y sea rechazado al dejar de existir un contexto activo.
+- SQL: ObtenerContextoUsuarioAutorizado, UsuarioVigente, ValidarActorCompra y ValidarActorContable verifican vigencia de usuario/empresa, aprobación y roles/asignaciones activos según corresponda. El contexto empresarial y los filtros de empresa no se sustituyen por parámetros del navegador.
+- Información sensible: se verificó la proyección real de productos; Vendedor/Auxiliar no reciben costos, impuestos de compra ni cuentas contables. Vendedor+Comprador obtiene los campos autorizados por Comprador.
+- Plataforma: Superadministrador permanece separado del ámbito empresarial. La unión multirrol no habilita exportaciones cuando sólo se combinan Vendedor y Comprador.
+
+No se identificó un nuevo defecto funcional de autorización en esta revisión. La cobertura automatizada de rutas usa recursos controlados antes de ejecutar ciertas operaciones de negocio; no demuestra por sí sola todas las restricciones de cada procedimiento en una base real.
+
+### Pruebas manuales informadas por el usuario
+
+Origen de evidencia: aplicación Web utilizando ASEISA_BD. Resultado informado: satisfactorio en los trece casos siguientes. Codex no repitió estas operaciones ni verificó sus escrituras.
+
+| Caso | Resultado informado |
+|---|---|
+| Módulos, categorías, indicadores y acciones según roles | Satisfactorio |
+| Ocultamiento de funcionalidades no autorizadas | Satisfactorio |
+| Creación/edición de compras como Comprador | Satisfactorio |
+| Creación/edición de cotizaciones como Vendedor | Satisfactorio |
+| Consulta de listado y detalle de facturas | Satisfactorio |
+| Costos/cuentas contables de productos restringidos para Vendedor | Satisfactorio |
+| Consulta/edición de productos como Comprador | Satisfactorio |
+| URL directa no autorizada devuelve 403 | Satisfactorio |
+| Pantalla de acceso denegado con logo original | Satisfactorio |
+| Cliente restringido en módulos internos | Satisfactorio |
+| Unión de Vendedor y Comprador | Satisfactorio |
+| Revocación de permisos durante sesión activa | Satisfactorio |
+| Bloqueo de usuario inactivado durante sesión activa | Satisfactorio |
+
+### Catálogo Comprador y sincronización
+
+Causa: el código reconocía Comprador, pero Script.PostDeployment.sql no lo inicializaba. Se agregó una semilla compartida literalmente con scripts/SES008-InicializarComprador.sql. Busca el estado Activo y el rol por nombre, sin IDs fijos. Inserta sólo cuando falta, conservando el ID, fecha y asignaciones del rol activo canónico existente. No modifica usuarios, asignaciones ni tablas de permisos.
+
+La semilla usa transacción, rollback y bloqueos de catálogo porque ROL carece de unicidad por nombre. Rechaza duplicados, un estado Activo ambiguo o un rol existente inactivo/no canónico, en lugar de elegirlo o reactivarlo silenciosamente. La comparación de nombre tiene intercalación explícita y comprobación canónica; no cambia la intercalación de la base.
+
+El script incremental está preparado, NO ejecutado. Su aprobación está desactivada (@aprobar=0) y valida instancia JACP-DESKTOP130, base ASEISA_BD e ID 5. Procedimiento recomendado:
+
+1. Revisar el archivo y respaldar antes de aplicarlo. Ejecutarlo con aprobación 0 únicamente consulta el catálogo después de validar el destino.
+2. Si ya existe Comprador activo con nombre exacto, conservarlo: el bloque aprobado será una operación sin cambios.
+3. Si falta, el usuario puede cambiar @aprobar a 1 y ejecutarlo personalmente en el destino revisado. Para otro entorno, adaptar deliberadamente las tres comprobaciones de destino, conservando las protecciones.
+4. Si hay duplicados, nombre no canónico o estado inactivo, resolver expresamente el catálogo; el script aborta sin reasignar usuarios.
+5. Comprobar la aparición del rol y su asignación mediante los mecanismos administrativos existentes.
+
+Schema Compare de objetos no garantiza ejecutar semillas de PostDeploy. No ejecutar el PostDeploy completo sólo para crear este rol: contiene otras inicializaciones históricas fuera del alcance. Este cierre no cambia procedimientos ni requiere sincronizar nuevas estructuras. La instalación efectiva de los objetos pendientes de la integración previa no se volvió a consultar; consulte INTEGRACION-MAIN-SES008.md y compare antes de aplicar scripts anteriores.
+
+### Archivos de este cierre
+
+| Archivo | Justificación |
+|---|---|
+| ASEISA.API/BD/Script.PostDeployment.sql | Inicialización conservadora de Comprador |
+| scripts/SES008-InicializarComprador.sql | Actualización incremental manual con aprobación desactivada |
+| tests/SeguridadSes008/semilla-comprador.cjs | Dieciocho verificaciones estáticas de seguridad/idempotencia del script |
+| tests/Ejecutar-Regresiones.ps1 | Incorporación de la suite anterior |
+| tests/SeguridadSes008/API/Program.cs | Matriz Vendedor+Comprador y expectativas independientes |
+| tests/SeguridadSes008/API/PruebasDatos.cs | Respuestas reales de productos para la combinación de roles |
+| tests/SeguridadSes008/Seguridad/Program.cs | Matriz multirrol en Seguridad.API |
+| tests/SeguridadSes008/Web/Program.cs | Matriz multirrol y exportaciones denegadas |
+| tests/RevalidacionIdentidad/Program.cs | Revocación con el mismo JWT en ambas API |
+| SEGURIDAD-SES008.md | Evidencia y pendientes del cierre |
+
+Los demás cambios ya presentes pertenecen a la revisión previa de integración; no deben confundirse con correcciones nuevas de este cierre.
+
+### Pruebas automatizadas ejecutadas
+
+Ejecución completa: tests/Ejecutar-Regresiones.ps1. Resultado: **6888 comprobaciones aprobadas en 25 suites; cero fallidas, omitidas o bloqueadas dentro de las suites ejecutadas**. Los casos SQL reales pendientes no están incluidos en ese total.
+
+| Suite | Aprobadas |
+|---|---:|
+| SES008-API | 2514 |
+| SES008-Web | 2361 |
+| SES008-Seguridad | 249 |
+| ASEISA | 526 |
+| Seguridad | 124 |
+| Dapper | 7 |
+| FiltrosCxP | 16 |
+| REP001-API | 458 |
+| REP001-Web | 252 |
+| semilla-comprador-JS | 18 |
+| contratos-merge-JS | 40 |
+| contratos-JS | 22 |
+| fase2-JS | 29 |
+| panel-JS | 27 |
+| contabilidad-JS | 13 |
+| compras-JS | 23 |
+| aseisa-mensajes-JS | 9 |
+| registro-campos-JS | 17 |
+| moneda-JS | 8 |
+| sql-contratos-JS | 17 |
+| rep002-contratos-JS | 39 |
+| rep003-contratos-JS | 22 |
+| rep004-contratos-JS | 24 |
+| rep005-contratos-JS | 30 |
+| navegacion-reportes-JS | 43 |
+
+Cobertura SES-008: 183 endpoints empresariales compilados, 95 páginas/rutas y 14 endpoints de Seguridad; anonimato, roles, unión, separación de plataforma y exportaciones. Las suites usan pipelines HTTP/Razor/autenticación reales con dobles de SQL y servicios externos. Se conservan comprobaciones de permisos, aislamiento, payloads sensibles, expiración/revocación y regresiones de Ventas, Compras, Inventario, CxP, Reportes y Contabilidad. No se eliminaron ni debilitaron pruebas.
+
+Resultados y logs: %TEMP%/ASEISA-SES008-CierreTecnico/resultados.json y archivos por suite en esa carpeta. La prueba de semilla es estática: no sustituye ejecutar idempotencia/concurrencia en SQL aislado.
+
+### Compilaciones y advertencias
+
+Rebuild completo Release, no sólo compilación incremental:
+
+| Proyecto | Errores | Advertencias |
+|---|---:|---:|
+| ASEISA.API | 0 | 84 |
+| Seguridad.API | 0 | 56 |
+| ASEISA.Web | 0 | 48 |
+| BD con proveedor Sql160 | 0 | 0 en el log de SSDT |
+
+Las advertencias .NET existentes incluyen nulabilidad y referencias de paquetes; los conteos son por compilación, no problemas únicos. Destaca NU1902 para Microsoft.AspNetCore.WebUtilities 2.3.10 (vulnerabilidad moderada): requiere revisión de dependencias antes de producción. No se actualizaron paquetes fuera de alcance ni se interpreta el build satisfactorio como ausencia de riesgo.
+
+Logs .NET: %TEMP%/ASEISA-SES008-CierreTecnico-Compilacion/{API,Seguridad,Web}.log. SQL: %TEMP%/ASEISA-SES008-CierreTecnico-Sql160/compilacion.log y BD.dacpac. Proveedor pasado explícitamente a MSBuild: Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider; no se cambió la configuración permanente.
+
+SHA256 del DACPAC: A7C312F9017038796DCFA5399AF36D60DAF8401D433A803141E9F77CBA3BDF18. Se inspeccionó el paquete: modelo Sql160 y nueva semilla incluida exactamente una vez en postdeploy.sql. Ambos scripts analizados con ScriptDom160 sin errores; git diff --check satisfactorio. Estas verificaciones adicionales no forman parte del total de 6888.
+
+### Pendientes y limitaciones
+
+- En un entorno autorizado: comprobar directamente las respuestas JSON de API, intentos de empresa ajena y endpoints no autorizados; no sólo navegación Web.
+- Probar exportaciones reales Excel/PDF con A/C y rechazo con Auxiliar, Vendedor y Comprador, además de combinaciones multirrol.
+- Completar pruebas integrales de revocación por empresa, aprobación, estado de rol/asignación y separación de Superadministrador. La evidencia manual aportada confirma revocación de permisos/inactivación, no todos estos subcasos.
+- Ejecutar la semilla en una base sintética autorizada: rol ausente, segunda ejecución, rol existente, duplicado/inactivo, rollback y dos sesiones concurrentes. No usar producción para estas pruebas.
+- Revisar las advertencias de dependencias/nulabilidad antes de despliegue; no hubo bloqueo de Smart App Control en las suites ejecutadas.
+
+No se detectaron regresiones en las suites ejecutadas. El código y la documentación están listos para revisión y commit, con las limitaciones anteriores expresas. La decisión y ejecución del commit permanecen a cargo del usuario.
+
+## Cierre de pendientes antes del despliegue
+
+Los pendientes de SES-008 se consideran necesarios: la semilla de Comprador debe acompañar las instalaciones nuevas, y las pruebas de unión/revocación y payloads sensibles conservan las decisiones funcionales aprobadas. La semilla no reasigna roles, no reactiva registros y no depende de IDs fijos.
+
+Consulta de sólo lectura en JACP-DESKTOP130 / ASEISA_BD, ID 5: existe un único estado Activo y un único Comprador canónico activo. No hace falta ejecutar la semilla sobre esa base por este cierre; se conserva para otros entornos. No se ejecutó el PostDeploy ni se modificaron registros.
+
+Regresión final conjunta: 6989 comprobaciones aprobadas en 26 suites, sin fallidas. Incluye SES008 API/Web/Seguridad, revocación de identidad, restricciones de exportación, aislamiento y datos sensibles. Son pruebas aisladas con dobles SQL, no una certificación integral contra Azure. Logs: %TEMP%/ASEISA-Cierre-Azure-Pruebas-Final/.
+
+La prueba del script combinado se corrigió para tolerar exclusivamente CRLF/LF: conserva la igualdad de contenido y añade una comprobación de que un cambio SQL real siga siendo distinto. No se eliminaron ni deshabilitaron pruebas. Todos los cambios previos quedaron respaldados antes de preparar los commits independientes.

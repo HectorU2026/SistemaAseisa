@@ -1,4 +1,4 @@
-﻿
+
 CREATE   PROCEDURE [dbo].[ObtenerBalanceComprobacion]
     @id_empresa             INT,
     @fecha_inicio           DATE,
@@ -9,6 +9,8 @@ CREATE   PROCEDURE [dbo].[ObtenerBalanceComprobacion]
 AS
 BEGIN
     SET NOCOUNT ON;
+ DECLARE @limite_moneda DATE=@fecha_fin; EXEC dbo.ValidarMonedaReporteContable @empresa=@id_empresa,@hasta=@limite_moneda;
+
 
     SET @codigo_cuenta_inicio = NULLIF(LTRIM(RTRIM(@codigo_cuenta_inicio)), '');
     SET @codigo_cuenta_fin    = NULLIF(LTRIM(RTRIM(@codigo_cuenta_fin)), '');
@@ -34,11 +36,11 @@ BEGIN
         SUM(da.haber) AS HaberPrevio
     INTO #MovPrevios
     FROM dbo.DETALLE_ASIENTO da
-    INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento
+    INNER JOIN dbo.VW_AsientosReconocidos ac ON ac.id_asiento = da.id_asiento
     INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado
     WHERE ac.id_empresa = @id_empresa
       AND ac.fecha_asiento < @fecha_inicio
-      AND LTRIM(RTRIM(e.nombre_estado)) IN ('Contabilizado', 'Aprobado', 'Activo')
+
     GROUP BY da.id_cuenta_contable;
 
     -- 3. Movimientos contabilizados dentro del período [@fecha_inicio, @fecha_fin]
@@ -48,11 +50,11 @@ BEGIN
         SUM(da.haber) AS Creditos
     INTO #MovPeriodo
     FROM dbo.DETALLE_ASIENTO da
-    INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento
+    INNER JOIN dbo.VW_AsientosReconocidos ac ON ac.id_asiento = da.id_asiento
     INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado
     WHERE ac.id_empresa = @id_empresa
       AND ac.fecha_asiento BETWEEN @fecha_inicio AND @fecha_fin
-      AND LTRIM(RTRIM(e.nombre_estado)) IN ('Contabilizado', 'Aprobado', 'Activo')
+
     GROUP BY da.id_cuenta_contable;
 
     -- 4. Cálculo de Saldo Inicial, Débitos, Créditos y Saldo Final por cuenta
@@ -112,11 +114,11 @@ BEGIN
     DECLARE @TieneMovimientos BIT = CASE
         WHEN EXISTS (
             SELECT 1
-            FROM dbo.ASIENTO_CONTABLE ac
+            FROM dbo.VW_AsientosReconocidos ac
             INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado
             WHERE ac.id_empresa = @id_empresa
               AND ac.fecha_asiento BETWEEN @fecha_inicio AND @fecha_fin
-              AND LTRIM(RTRIM(e.nombre_estado)) IN ('Contabilizado', 'Aprobado', 'Activo')
+
         ) THEN 1
         ELSE 0
     END;

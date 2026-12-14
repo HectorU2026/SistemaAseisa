@@ -1,4 +1,5 @@
-﻿@page
+@page
+@using Abstracciones.Modelos
 @model Web.Pages.Reportes.ReporteCuentasPorPagarModel
 @{
     ViewData["Title"] = "Cuentas por Pagar";
@@ -41,7 +42,7 @@
                 <div class="kpi-icon brand"><i class="bi bi-wallet2"></i></div>
                 <div>
                     <p class="kpi-label">Deuda Total</p>
-                    <h4 class="kpi-value">@Model.Reporte.Resumen.TotalPorPagar.ToString("C")</h4>
+                    <h4 class="kpi-value">@Model.Reporte.Resumen.TotalPorPagar.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -50,7 +51,7 @@
                 <div class="kpi-icon success"><i class="bi bi-clock-history"></i></div>
                 <div>
                     <p class="kpi-label">Por Vencer</p>
-                    <h4 class="kpi-value">@Model.Reporte.Resumen.TotalPorVencer.ToString("C")</h4>
+                    <h4 class="kpi-value">@Model.Reporte.Resumen.TotalPorVencer.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -59,7 +60,7 @@
                 <div class="kpi-icon danger"><i class="bi bi-exclamation-triangle"></i></div>
                 <div>
                     <p class="kpi-label">Total Vencido</p>
-                    <h4 class="kpi-value" style="color: #a64d42;">@Model.Reporte.Resumen.TotalVencido.ToString("C")</h4>
+                    <h4 class="kpi-value" style="color: #a64d42;">@Model.Reporte.Resumen.TotalVencido.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -90,7 +91,7 @@
                 <form method="post" asp-page-handler="ExportarExcel" class="m-0">
                     <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
                     <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
-                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
                     <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
 
                     <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
@@ -102,7 +103,7 @@
                 <form method="post" asp-page-handler="ExportarPdf" class="m-0">
                     <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor"/>
                     <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()"/>
-                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
                     <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
 
                     <button type="submit" class="btn btn-danger d-flex align-items-center gap-2">
@@ -125,7 +126,7 @@
             <a asp-page="./ReporteCuentasPorPagar"
                asp-route-ordenarPor="FechaVencimiento"
                asp-route-ascendente="@(Model.OrdenarPor == "FechaVencimiento" ? !Model.Ascendente : true)"
-               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
+               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                asp-route-soloVencidas="@Model.SoloVencidas"
                class="btn-sort @(Model.OrdenarPor == "FechaVencimiento" || string.IsNullOrEmpty(Model.OrdenarPor) ? "active" : "")">
                 Fecha
@@ -138,7 +139,7 @@
             <a asp-page="./ReporteCuentasPorPagar"
                asp-route-ordenarPor="MontoTotal"
                asp-route-ascendente="@(Model.OrdenarPor == "MontoTotal" ? !Model.Ascendente : true)"
-               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
+               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                asp-route-soloVencidas="@Model.SoloVencidas"
                class="btn-sort @(Model.OrdenarPor == "MontoTotal" ? "active" : "")">
                 Monto
@@ -151,7 +152,7 @@
             <a asp-page="./ReporteCuentasPorPagar"
                asp-route-ordenarPor="SaldoPendiente"
                asp-route-ascendente="@(Model.OrdenarPor == "SaldoPendiente" ? !Model.Ascendente : true)"
-               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
+               asp-route-FechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                asp-route-soloVencidas="@Model.SoloVencidas"
                class="btn-sort @(Model.OrdenarPor == "SaldoPendiente" ? "active" : "")">
                 Saldo
@@ -179,7 +180,7 @@
                         </h5>
                         <div class="d-flex align-items-center gap-3">
                             <span class="proveedor-total @(hasVencidas ? "has-debt" : "no-debt")">
-                                Total Adeudado: @prov.TotalAdeudado.ToString("C")
+                                Total Adeudado: @prov.TotalAdeudado.ComoMoneda(Model.Reporte.Moneda)
                             </span>
                             <i class="bi bi-chevron-down text-muted"></i>
                         </div>
@@ -204,9 +205,9 @@
                                         <tr>
                                             <td class="fw-semibold text-dark">@fac.NumeroFacturaCompra</td>
                                             <td class="text-muted">@fac.FechaVencimiento.ToString("dd/MM/yyyy")</td>
-                                            <td class="text-end">@fac.MontoTotal.ToString("C")</td>
-                                            <td class="text-end text-success fw-semibold">@fac.PagosAplicados.ToString("C")</td>
-                                            <td class="text-end fw-bold text-danger">@fac.SaldoPendiente.ToString("C")</td>
+                                            <td class="text-end">@fac.MontoTotal.ComoMoneda(Model.Reporte.Moneda)</td>
+                                            <td class="text-end text-success fw-semibold">@fac.PagosAplicados.ComoMoneda(Model.Reporte.Moneda)</td>
+                                            <td class="text-end fw-bold text-danger">@fac.SaldoPendiente.ComoMoneda(Model.Reporte.Moneda)</td>
                                             <td class="text-center">
                                                 @if (fac.EstadoVencimiento == "Vencida")
                                                 {

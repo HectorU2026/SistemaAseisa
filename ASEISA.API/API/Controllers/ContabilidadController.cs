@@ -27,7 +27,7 @@ public sealed class ErroresContabilidadAttribute:ExceptionFilterAttribute {
  public override void OnException(ExceptionContext c){
  if(c.Exception is ValidationException v){c.Result=new BadRequestObjectResult(new{mensaje=v.Message});c.ExceptionHandled=true;return;}
  if(c.Exception is not SqlException e||e.Number<51500||e.Number>51509)return;
- var codigo=e.Number;var estado=codigo switch{51501=>403,51504=>404,51502=>400,51508 or 51509=>503,51500=>500,_=>409};
+ var codigo=e.Number;var estado=codigo switch{51501=>403,51504=>404,51502=>400,51509=>503,51500=>500,_=>409};
  // Códigos exclusivos del módulo, con mensajes controlados; no enviar texto SQL.
  var mensaje=codigo switch{51502=>"Revise los datos: cuentas, líneas, importes y campos obligatorios.",51503=>"El registro fue modificado. Vuelva a consultarlo antes de guardar.",51505=>"El período no está abierto o tiene borradores pendientes. Revise los períodos contables.",51506=>"Ya existe un registro con ese nombre, prefijo u operación de origen.",51507=>"El estado o la operación asociada impide este cambio. Los asientos de factura se gestionan con Facturación.",51508=>"Complete la configuración contable: estados, cuentas, diario y distribución.",_=>"No fue posible completar la operación contable."};
  c.Result=new ObjectResult(new{codigo="CONTABILIDAD_"+codigo,mensaje}){StatusCode=estado};c.ExceptionHandled=true;

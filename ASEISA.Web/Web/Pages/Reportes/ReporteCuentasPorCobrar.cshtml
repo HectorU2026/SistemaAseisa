@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Web.Pages.Reportes.ReporteCuentasPorCobrarModel
 @{
     ViewData["Title"] = "Cuentas por Cobrar";
@@ -88,8 +88,10 @@
                     {
                         <input type="hidden" name="IdCliente" value="@Model.IdCliente.Value" />
                     }
+                    <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor" />
+                    <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()" />
                     <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
-                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
 
                     <button type="submit" class="btn btn-success d-flex align-items-center gap-2">
                         <i class="bi bi-file-earmark-excel text-white fs-5"></i>
@@ -102,8 +104,10 @@
                     {
                         <input type="hidden" name="IdCliente" value="@Model.IdCliente.Value" />
                     }
+                    <input type="hidden" name="OrdenarPor" value="@Model.OrdenarPor" />
+                    <input type="hidden" name="Ascendente" value="@Model.Ascendente.ToString().ToLowerInvariant()" />
                     <input type="hidden" name="SoloVencidas" value="@Model.SoloVencidas.ToString().ToLower()" />
-                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="FechaCorte" value="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
 
                     <button type="submit" class="btn btn-danger d-flex align-items-center gap-2">
                         <i class="bi bi-file-earmark-pdf text-white fs-5"></i>
@@ -129,7 +133,7 @@
                asp-route-ascendente="@(Model.OrdenarPor == "NombreCliente" ? !Model.Ascendente : true)"
                asp-route-idCliente="@Model.IdCliente"
                asp-route-soloVencidas="@Model.SoloVencidas"
-               asp-route-fechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
+               asp-route-fechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                class="btn-sort @(Model.OrdenarPor == "NombreCliente" || string.IsNullOrEmpty(Model.OrdenarPor) ? "active" : "")">
                 Cliente
                 @if (Model.OrdenarPor == "NombreCliente" || string.IsNullOrEmpty(Model.OrdenarPor))
@@ -143,7 +147,7 @@
                asp-route-ascendente="@(Model.OrdenarPor == "TotalAdeudado" ? !Model.Ascendente : true)"
                asp-route-idCliente="@Model.IdCliente"
                asp-route-soloVencidas="@Model.SoloVencidas"
-               asp-route-fechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
+               asp-route-fechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                class="btn-sort @(Model.OrdenarPor == "TotalAdeudado" ? "active" : "")">
                 Saldo Total
                 @if (Model.OrdenarPor == "TotalAdeudado")
@@ -157,7 +161,7 @@
                asp-route-ascendente="@(Model.OrdenarPor == "TotalVencido" ? !Model.Ascendente : true)"
                asp-route-idCliente="@Model.IdCliente"
                asp-route-soloVencidas="@Model.SoloVencidas"
-               asp-route-fechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd")"
+               asp-route-fechaCorte="@Model.FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                class="btn-sort @(Model.OrdenarPor == "TotalVencido" ? "active" : "")">
                 Monto Vencido
                 @if (Model.OrdenarPor == "TotalVencido")

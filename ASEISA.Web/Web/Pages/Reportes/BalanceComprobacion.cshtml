@@ -1,4 +1,5 @@
-﻿@page
+@page
+@using Abstracciones.Modelos
 @model Web.Pages.Reportes.BalanceComprobacionModel
 @{
     ViewData["Title"] = "Balance de Comprobación";
@@ -88,7 +89,7 @@
                 <div class="kpi-icon brand"><i class="bi bi-journal-arrow-up"></i></div>
                 <div>
                     <p class="kpi-label">Total Débitos</p>
-                    <h4 class="kpi-value">@res.TotalDebitos.ToString("C")</h4>
+                    <h4 class="kpi-value">@res.TotalDebitos.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -97,7 +98,7 @@
                 <div class="kpi-icon brand"><i class="bi bi-journal-arrow-down"></i></div>
                 <div>
                     <p class="kpi-label">Total Créditos</p>
-                    <h4 class="kpi-value">@res.TotalCreditos.ToString("C")</h4>
+                    <h4 class="kpi-value">@res.TotalCreditos.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -109,7 +110,7 @@
                 <div>
                     <p class="kpi-label">Diferencia (Debe - Haber)</p>
                     <h4 class="kpi-value" style="color: @(res.EstaCuadrado ? "#16804b" : "#a64d42");">
-                        @res.Diferencia.ToString("C")
+                        @res.Diferencia.ComoMoneda(Model.Reporte.Moneda)
                     </h4>
                 </div>
             </div>
@@ -202,10 +203,10 @@
                                 <td>
                                     <span class="badge bg-light text-secondary border">@item.Naturaleza</span>
                                 </td>
-                                <td class="text-end text-muted">@item.SaldoInicial.ToString("C")</td>
-                                <td class="text-end fw-semibold text-dark">@item.Debitos.ToString("C")</td>
-                                <td class="text-end fw-semibold text-dark">@item.Creditos.ToString("C")</td>
-                                <td class="text-end fw-bold" style="color: #202535;">@item.SaldoFinal.ToString("C")</td>
+                                <td class="text-end text-muted">@item.SaldoInicial.ComoMoneda(Model.Reporte.Moneda)</td>
+                                <td class="text-end fw-semibold text-dark">@item.Debitos.ComoMoneda(Model.Reporte.Moneda)</td>
+                                <td class="text-end fw-semibold text-dark">@item.Creditos.ComoMoneda(Model.Reporte.Moneda)</td>
+                                <td class="text-end fw-bold" style="color: #202535;">@item.SaldoFinal.ComoMoneda(Model.Reporte.Moneda)</td>
                             </tr>
                         }
                     }
@@ -224,10 +225,10 @@
                     <tfoot>
                         <tr style="background: #fafbfc; border-top: 2px solid #e2e5eb;">
                             <th colspan="3" class="ps-4 text-dark text-uppercase">Totales Generales</th>
-                            <th class="text-end text-muted">@res.TotalSaldoInicial.ToString("C")</th>
-                            <th class="text-end text-dark fs-6">@res.TotalDebitos.ToString("C")</th>
-                            <th class="text-end text-dark fs-6">@res.TotalCreditos.ToString("C")</th>
-                            <th class="text-end text-dark fs-6">@res.TotalSaldoFinal.ToString("C")</th>
+                            <th class="text-end text-muted">@res.TotalSaldoInicial.ComoMoneda(Model.Reporte.Moneda)</th>
+                            <th class="text-end text-dark fs-6">@res.TotalDebitos.ComoMoneda(Model.Reporte.Moneda)</th>
+                            <th class="text-end text-dark fs-6">@res.TotalCreditos.ComoMoneda(Model.Reporte.Moneda)</th>
+                            <th class="text-end text-dark fs-6">@res.TotalSaldoFinal.ComoMoneda(Model.Reporte.Moneda)</th>
                         </tr>
                     </tfoot>
                 }

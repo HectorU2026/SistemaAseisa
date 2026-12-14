@@ -62,22 +62,22 @@ namespace Web.Pages.Reportes
             {
                 var filtros = new Dictionary<string, string>
                 {
-                    { "fecha_inicio_1", FechaInicio1.ToString("yyyy-MM-dd") },
-                    { "fecha_fin_1", FechaFin1.ToString("yyyy-MM-dd") },
+                    { "fecha_inicio_1", FechaInicio1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) },
+                    { "fecha_fin_1", FechaFin1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) },
                     { "incluir_sin_mov", IncluirSinMovimiento.ToString().ToLower() }
                 };
 
                 if (FechaInicio2.HasValue && FechaFin2.HasValue)
                 {
-                    filtros.Add("fecha_inicio_2", FechaInicio2.Value.ToString("yyyy-MM-dd"));
-                    filtros.Add("fecha_fin_2", FechaFin2.Value.ToString("yyyy-MM-dd"));
+                    filtros.Add("fecha_inicio_2", FechaInicio2.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                    filtros.Add("fecha_fin_2", FechaFin2.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
                 }
 
                 var archivo = await _apiService.ExportarExcelAsync(
                     "estadoresultados", filtros, token, HttpContext.RequestAborted);
 
                 if (archivo == null)
-                    return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
+                    return RedirectToPage("./EstadoResultados", new { FechaInicio1 = FechaInicio1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin1 = FechaFin1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaInicio2 = FechaInicio2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin2 = FechaFin2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), IncluirSinMovimiento });
 
                 return File(archivo.Value.Contenido,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -86,12 +86,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
+                return RedirectToPage("./EstadoResultados", new { FechaInicio1 = FechaInicio1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin1 = FechaFin1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaInicio2 = FechaInicio2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin2 = FechaFin2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), IncluirSinMovimiento });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo Excel.";
-                return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
+                return RedirectToPage("./EstadoResultados", new { FechaInicio1 = FechaInicio1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin1 = FechaFin1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaInicio2 = FechaInicio2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin2 = FechaFin2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), IncluirSinMovimiento });
             }
         }
 
@@ -110,12 +110,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
+                return RedirectToPage("./EstadoResultados", new { FechaInicio1 = FechaInicio1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin1 = FechaFin1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaInicio2 = FechaInicio2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin2 = FechaFin2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), IncluirSinMovimiento });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
-                return RedirectToPage("./EstadoResultados", new { FechaInicio1, FechaFin1, FechaInicio2, FechaFin2, IncluirSinMovimiento });
+                return RedirectToPage("./EstadoResultados", new { FechaInicio1 = FechaInicio1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin1 = FechaFin1.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaInicio2 = FechaInicio2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin2 = FechaFin2?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), IncluirSinMovimiento });
             }
         }
     }

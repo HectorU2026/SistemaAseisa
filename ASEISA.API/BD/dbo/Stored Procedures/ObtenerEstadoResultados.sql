@@ -1,4 +1,4 @@
-﻿
+
 CREATE   PROCEDURE [dbo].[ObtenerEstadoResultados]
     @id_empresa         INT,
     @fecha_inicio_1     DATE,
@@ -9,6 +9,8 @@ CREATE   PROCEDURE [dbo].[ObtenerEstadoResultados]
 AS
 BEGIN
     SET NOCOUNT ON;
+ DECLARE @limite_moneda DATE=CASE WHEN @fecha_fin_2>@fecha_fin_1 THEN @fecha_fin_2 ELSE @fecha_fin_1 END; EXEC dbo.ValidarMonedaReporteContable @empresa=@id_empresa,@hasta=@limite_moneda;
+
 
     -- 1. Cuentas de resultados de la empresa (Ingresos, Costos, Gastos)
     SELECT
@@ -39,11 +41,11 @@ BEGIN
         SUM(da.haber) AS TotalHaber
     INTO #MovP1
     FROM dbo.DETALLE_ASIENTO da
-    INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento
+    INNER JOIN dbo.VW_AsientosReconocidos ac ON ac.id_asiento = da.id_asiento
     INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado
     WHERE ac.id_empresa = @id_empresa
       AND ac.fecha_asiento BETWEEN @fecha_inicio_1 AND @fecha_fin_1
-      AND LTRIM(RTRIM(e.nombre_estado)) IN ('Contabilizado', 'Aprobado', 'Activo')
+
     GROUP BY da.id_cuenta_contable;
 
     -- 3. Movimientos contabilizados Período 2 (Comparativo opcional)
@@ -53,13 +55,13 @@ BEGIN
         SUM(da.haber) AS TotalHaber
     INTO #MovP2
     FROM dbo.DETALLE_ASIENTO da
-    INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento
+    INNER JOIN dbo.VW_AsientosReconocidos ac ON ac.id_asiento = da.id_asiento
     INNER JOIN dbo.ESTADO e ON e.id_estado = ac.id_estado
     WHERE @fecha_inicio_2 IS NOT NULL
       AND @fecha_fin_2 IS NOT NULL
       AND ac.id_empresa = @id_empresa
       AND ac.fecha_asiento BETWEEN @fecha_inicio_2 AND @fecha_fin_2
-      AND LTRIM(RTRIM(e.nombre_estado)) IN ('Contabilizado', 'Aprobado', 'Activo')
+
     GROUP BY da.id_cuenta_contable;
 
     -- 4. Cálculo por cuenta según naturaleza (Ingresos: Haber - Debe | Costos/Gastos: Debe - Haber)

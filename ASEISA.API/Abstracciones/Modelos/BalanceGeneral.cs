@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
@@ -7,6 +7,7 @@ namespace Abstracciones.Modelos
 {
     public class BalanceGeneralResponse
     {
+ public string Moneda {get;set;}=string.Empty;
         public List<BalanceGeneralDetalle> Detalle { get; set; } = new();
         public List<BalanceGeneralTotal> Totales { get; set; } = new();
     }

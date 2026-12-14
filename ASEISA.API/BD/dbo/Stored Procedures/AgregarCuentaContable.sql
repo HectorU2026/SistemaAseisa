@@ -63,6 +63,8 @@ BEGIN
         )
             THROW 51404, 'Ya existe una cuenta con ese código en la empresa.', 1;
 
+
+        IF @naturaleza<>CASE WHEN @tipoCuenta IN('Activo','Gasto') THEN 'Deudora' ELSE 'Acreedora' END THROW 51401,'La cuenta principal tiene una naturaleza incompatible. Solicite revisión contable.',1;
         INSERT INTO dbo.CUENTA_CONTABLE
         (
             id_empresa, codigo, nombre, tipo_cuenta, naturaleza, nivel,

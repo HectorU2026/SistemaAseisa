@@ -13,7 +13,7 @@ public static class PruebasDatos{
  var antes=llamadas;Caso((await c.ObtenerHistorialDepreciacion(999,1)).Result is NotFoundResult&&llamadas==antes,"historial ajeno no ejecuta flujo");
  var usuario=Proxy.De<IUsuarioFlujo>((m,a)=>m.Name=="ObtenerEmpresaUsuarioActivo"?Task.FromResult<int?>(23):throw new Exception(m.Name));
  var producto=Proxy.De<IProductoFlujo>((m,a)=>m.Name=="ObtenerProductos"?Task.FromResult(new ProductoCatalogoRespuesta{Items=[new(){IdProducto=1,Nombre="Producto publico",PrecioVenta=200,CostoPromedio=100,PorcentajeImpuestoCompra=13,CuentaIngreso="Cuenta privada",CuentaGasto="Cuenta privada",IdCuentaGasto=9,IdCuentaIngreso=10}]}):throw new Exception(m.Name));
- foreach(var rol in new[]{"Vendedor","Auxiliar","Administrador","Contador","Comprador","Vendedor|Contador"}){
+ foreach(var rol in new[]{"Vendedor","Auxiliar","Administrador","Contador","Comprador","Vendedor|Comprador","Vendedor|Contador"}){
   var pc=new ProductoController(producto,usuario){ControllerContext=new(){HttpContext=new DefaultHttpContext{User=Identidad.Principal(rol)}}};
   var r=await pc.ObtenerProductos(new(){IdEmpresa=23});var json=JsonSerializer.Serialize(((OkObjectResult)r.Result!).Value);
   var privado=rol is not("Vendedor" or "Auxiliar");Caso(json.Contains("CostoPromedio")==privado&&json.Contains("PorcentajeImpuestoCompra")==privado&&json.Contains("CuentaGasto")==privado&&json.Contains("CuentaIngreso")==privado,"payload catálogo según rol "+rol);Caso(json.Contains("PrecioVenta")&&json.Contains("Producto publico"),"catálogo general conservado "+rol);

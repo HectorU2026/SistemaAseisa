@@ -1,0 +1,18 @@
+using Web.Servicios;using Web.Pages.Seguridad;using Microsoft.AspNetCore.Mvc.RazorPages;using Microsoft.AspNetCore.Mvc;using Abstracciones.Interfaces.Reglas;
+int total=0;void Caso(bool ok,string nombre){if(!ok)throw new Exception(nombre);total++;}
+var root=Directory.GetCurrentDirectory();while(!File.Exists(Path.Combine(root,"ASEISA.Web/Web/appsettings.json")))root=Directory.GetParent(root)?.FullName??throw new Exception("Repositorio no encontrado");
+var cfg=new ConfigurationBuilder().AddJsonFile(Path.Combine(root,"ASEISA.Web/Web/appsettings.json")).Build();
+Dictionary<string,string?> Valores()=>cfg.AsEnumerable().ToDictionary(x=>x.Key,x=>x.Value);
+Caso(ValidacionEndpoints.Revisar(cfg).Count==0,"catálogo completo");
+foreach(var seccion in new[]{"ApiEndPointsSeguridad","ApiEndPoints"}){
+ var cantidad=cfg.GetSection(seccion+":Metodos").GetChildren().Count();Caso(cantidad==(seccion.EndsWith("Seguridad")?4:57),"cantidad de métodos");
+ for(int i=0;i<cantidad;i++){var v=Valores();v.Remove($"{seccion}:Metodos:{i}:Nombre");Caso(ValidacionEndpoints.Revisar(new ConfigurationBuilder().AddInMemoryCollection(v).Build()).Count>0,"método requerido detectado");}
+ foreach(var ruta in new[]{"", "https://secreto.invalid/ruta", "/absoluta", "../ruta", "ruta?token=secreto"}){var v=Valores();v[seccion+":Metodos:0:Valor"]=ruta;Caso(ValidacionEndpoints.Revisar(new ConfigurationBuilder().AddInMemoryCollection(v).Build()).Count>0,"ruta inválida");}
+ var dup=Valores();dup[seccion+":Metodos:1:Nombre"]=dup[seccion+":Metodos:0:Nombre"];Caso(ValidacionEndpoints.Revisar(new ConfigurationBuilder().AddInMemoryCollection(dup).Build()).Count>0,"duplicado");
+}
+var captura=new Captura();var vacio=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{{"ApiEndPoints:Metodos:0:Nombre","secreto-sintetico"},{"ApiEndPoints:Metodos:0:Valor","https://secreto-sintetico.invalid"}}).Build();try{ValidacionEndpoints.Validar(vacio,captura);throw new Exception("Se inició sin configuración");}catch(InvalidOperationException){Caso(captura.Id==1202&&captura.Excepcion==null,"evento de configuración");Caso(!captura.Texto.Contains("secreto-sintetico"),"log sin valores");}
+var page=new LoginModel(new Rota(),new Clientes(),captura){PageContext=new PageContext{HttpContext=new DefaultHttpContext{TraceIdentifier="referencia-sintetica"}}};page.loginInfo=new(){Correo="personal@example.invalid",ContrasenaHash="secreto-sintetico"};await page.OnPostAsync();Caso(captura.Id==1203&&captura.Excepcion==null,"evento seguro de login");Caso(captura.Datos.Keys.Order().SequenceEqual(new[]{"Etapa","Referencia","Tipo"}),"sólo campos permitidos");Caso(captura.Datos["Etapa"]=="ResolverRuta"&&!captura.Texto.Contains("personal")&&!captura.Texto.Contains("secreto-sintetico"),"sin datos de credenciales");
+Console.WriteLine("TOTAL="+total);
+sealed class Rota:IConfiguracion{public string ObtenerMetodo(string s,string n)=>throw new InvalidOperationException("secreto-sintetico");public string ObtenerValor(string l)=>"";}
+sealed class Clientes:IHttpClientFactory{public HttpClient CreateClient(string n)=>throw new Exception("No debe contactar HTTP");}
+sealed class Captura:ILogger<LoginModel>{public int Id;public string Texto="";public Exception? Excepcion;public Dictionary<string,string> Datos=new();public IDisposable? BeginScope<TState>(TState s)where TState:notnull=>null;public bool IsEnabled(LogLevel l)=>true;public void Log<TState>(LogLevel l,EventId id,TState s,Exception? e,Func<TState,Exception?,string> f){Id=id.Id;Excepcion=e;Texto=f(s,e);Datos=((IEnumerable<KeyValuePair<string,object?>>)s!).Where(x=>x.Key!="{OriginalFormat}").ToDictionary(x=>x.Key,x=>x.Value?.ToString()??"");}}

@@ -133,6 +133,12 @@ await Caso("Asignacion inactiva excluida del contexto", Token(), Vigente("Client
 await Caso("Rol de catalogo inactivo excluido del contexto", Token(), Vigente(), 403);
 await Caso("Sin roles no satisface permiso", Token(), Vigente(), 403);
 await Caso("Sin roles conserva identidad autenticada", Token(), Vigente(), 200, rolRequerido: null);
+// Mismo JWT, contextos vigentes sucesivos: no conservar el rol antiguo ni exigir logout.
+var jwtCompradorSes008=Token(rol:"Comprador");
+await Caso("SES008 Vendedor+Comprador vigentes con el mismo JWT",jwtCompradorSes008,Vigente("Vendedor","Comprador"),200,rolRequerido:"Comprador",
+    verificar:p=>Comprobar(p.IsInRole("Vendedor")&&p.IsInRole("Comprador"),"Unión de roles no reconstruida"));
+await Caso("SES008 Comprador retirado durante sesión: JWT anterior no concede acceso",jwtCompradorSes008,Vigente("Vendedor"),403,rolRequerido:"Comprador");
+await Caso("SES008 usuario inactivado durante sesión: mismo JWT revocado",jwtCompradorSes008,null,401,rolRequerido:"Comprador");
 foreach (var motivo in new[] { "Usuario desactivado", "Usuario eliminado", "Aprobacion pendiente", "Aprobacion rechazada", "Empresa inactiva", "Empresa inexistente" })
     await Caso(motivo + " (SQL sin contexto)", Token(), null, 401);
 await Caso("Empresa devuelta no coincide", Token(), new ContextoUsuarioAutorizado { IdUsuario = 7, IdEmpresa = 9 }, 401);

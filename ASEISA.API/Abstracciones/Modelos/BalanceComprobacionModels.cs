@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
@@ -48,6 +48,7 @@ namespace Abstracciones.Modelos
 
     public class BalanceComprobacionResponse
     {
+ public string Moneda {get;set;}=string.Empty;
         public List<BalanceComprobacionDetalle> Detalle { get; set; } = new();
         public BalanceComprobacionResumen Resumen { get; set; } = new();
     }

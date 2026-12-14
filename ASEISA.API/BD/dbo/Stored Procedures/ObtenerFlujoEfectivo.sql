@@ -8,6 +8,8 @@ CREATE   PROCEDURE dbo.ObtenerFlujoEfectivo
 AS
 BEGIN
     SET NOCOUNT ON;
+ DECLARE @limite_moneda DATE=@fecha_fin; EXEC dbo.ValidarMonedaReporteContable @empresa=@id_empresa,@hasta=@limite_moneda;
+
 
     IF @id_empresa IS NULL OR @fecha_inicio IS NULL OR @fecha_fin IS NULL OR @fecha_inicio > @fecha_fin
         THROW 50001, 'Rango de fechas inválido.', 1;
@@ -34,11 +36,11 @@ BEGIN
                     WHEN EXISTS (SELECT 1 FROM dbo.DETALLE_CONCILIACION dc WHERE dc.id_asiento = ac.id_asiento) THEN 'Conciliado'
                     ELSE 'Pendiente' END AS estado_conciliacion
         FROM dbo.DETALLE_ASIENTO da
-        INNER JOIN dbo.ASIENTO_CONTABLE ac ON ac.id_asiento = da.id_asiento
-        INNER JOIN dbo.ESTADO e            ON e.id_estado = ac.id_estado AND e.nombre_estado IN ('Contabilizado','Activo','Emitida')
+        INNER JOIN dbo.VW_AsientosReconocidos ac ON ac.id_asiento = da.id_asiento
+        INNER JOIN dbo.ESTADO e            ON e.id_estado = ac.id_estado
         INNER JOIN dbo.CUENTA_CONTABLE cc  ON cc.id_cuenta_contable = da.id_cuenta_contable AND cc.id_empresa = @id_empresa
                                           AND cc.categoria_flujo = 'Efectivo'
-        LEFT  JOIN dbo.CUENTA_BANCARIA cb  ON cb.id_cuenta_contable = da.id_cuenta_contable AND cb.id_empresa = @id_empresa
+        OUTER APPLY (SELECT TOP(1) b.id_cuenta_bancaria FROM dbo.CUENTA_BANCARIA b WHERE b.id_cuenta_contable=da.id_cuenta_contable AND b.id_empresa=@id_empresa ORDER BY b.id_cuenta_bancaria) cb
         WHERE ac.id_empresa = @id_empresa
           AND ac.fecha_asiento <= @fecha_fin
         GROUP BY ac.id_asiento, ac.fecha_asiento
