@@ -25,7 +25,7 @@ var paginas=app.Services.GetRequiredService<IActionDescriptorCollectionProvider>
 foreach(var p in paginas){
  if(p.ViewEnginePath.StartsWith("/Seguridad/")||p.ViewEnginePath=="/Error")continue;
  var ruta="/"+Regex.Replace(p.AttributeRouteInfo!.Template!,@"{[^}]+}","1");
- foreach(var verbo in new[]{"GET","POST"})foreach(var rol in new[]{"","Administrador","Contador","Vendedor","Auxiliar","Comprador","Cliente","Superadministrador","Vendedor|Auxiliar","Auxiliar|Contador","Administrador|Superadministrador"}){
+ foreach(var verbo in new[]{"GET","POST"})foreach(var rol in new[]{"","Administrador","Contador","Vendedor","Auxiliar","Comprador","Cliente","Superadministrador","Vendedor|Auxiliar","Vendedor|Comprador","Auxiliar|Contador","Administrador|Superadministrador"}){
   cliente.DefaultRequestHeaders.Remove("X-Roles");if(rol!="")cliente.DefaultRequestHeaders.Add("X-Roles",rol);
   var permiso=PermisosSistema.Pagina(p.ViewEnginePath,verbo,"","1");var esperado=PermisosSistema.Tiene(Identidad.Principal(rol),permiso)?HttpStatusCode.OK:rol==""?HttpStatusCode.Unauthorized:HttpStatusCode.Forbidden;
   using var r=await cliente.SendAsync(new HttpRequestMessage(new HttpMethod(verbo),ruta));

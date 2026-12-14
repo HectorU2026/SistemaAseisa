@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -9,6 +9,7 @@ public static class ExportadorEstadoResultados
 
     public static byte[] Pdf(EstadoResultadosResponse datos, EstadoResultadosFiltro filtro, string empresa = "ASEISA")
     {
+        string FormatearMoneda(decimal valor)=>valor.ComoMoneda(datos.Moneda);
         var res = datos.Resumen;
         bool esComparativo = res.EsComparativo && filtro.FechaInicio2.HasValue && filtro.FechaFin2.HasValue;
 
@@ -173,7 +174,4 @@ public static class ExportadorEstadoResultados
             "Desglose por clasificación contable"
         );
     }
-
-    private static string FormatearMoneda(decimal valor) =>
-        $"₡{valor.ToString("N2", CulturaCr)}";
 }

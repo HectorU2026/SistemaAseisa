@@ -8,6 +8,8 @@ CREATE   PROCEDURE [dbo].[ObtenerBalanceGeneralTotales]
 AS
 BEGIN
     SET NOCOUNT ON;
+ DECLARE @limite_moneda DATE=CASE WHEN @fecha_corte_2>@fecha_corte_1 THEN @fecha_corte_2 ELSE @fecha_corte_1 END; EXEC dbo.ValidarMonedaReporteContable @empresa=@id_empresa,@hasta=@limite_moneda;
+
 
     DECLARE @es_provisional BIT = 1;
     DECLARE @periodo_cerrado INT;
@@ -28,8 +30,8 @@ BEGIN
                 ELSE ISNULL(SUM(da.haber - da.debe), 0)
             END AS Saldo
         FROM dbo.CUENTA_CONTABLE cc
-        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable AND EXISTS (SELECT 1 FROM dbo.ASIENTO_CONTABLE ef JOIN dbo.ESTADO ee ON ee.id_estado=ef.id_estado WHERE ef.id_asiento=da.id_asiento AND ef.id_empresa=@id_empresa AND ee.nombre_estado IN ('Contabilizado','Activo','Emitida'))
-        LEFT JOIN dbo.ASIENTO_CONTABLE ac ON da.id_asiento = ac.id_asiento
+        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable AND EXISTS (SELECT 1 FROM dbo.VW_AsientosReconocidos ef JOIN dbo.ESTADO ee ON ee.id_estado=ef.id_estado WHERE ef.id_asiento=da.id_asiento AND ef.id_empresa=@id_empresa )
+        LEFT JOIN dbo.VW_AsientosReconocidos ac ON da.id_asiento = ac.id_asiento
         WHERE cc.id_empresa = @id_empresa
           AND cc.permite_movimientos = 1
           AND (ac.fecha_asiento <= @fecha_corte_1 OR ac.fecha_asiento IS NULL)
@@ -43,8 +45,8 @@ BEGIN
                 ELSE ISNULL(SUM(da.haber - da.debe), 0)
             END AS Saldo
         FROM dbo.CUENTA_CONTABLE cc
-        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable AND EXISTS (SELECT 1 FROM dbo.ASIENTO_CONTABLE ef JOIN dbo.ESTADO ee ON ee.id_estado=ef.id_estado WHERE ef.id_asiento=da.id_asiento AND ef.id_empresa=@id_empresa AND ee.nombre_estado IN ('Contabilizado','Activo','Emitida'))
-        LEFT JOIN dbo.ASIENTO_CONTABLE ac ON da.id_asiento = ac.id_asiento
+        LEFT JOIN dbo.DETALLE_ASIENTO da ON cc.id_cuenta_contable = da.id_cuenta_contable AND EXISTS (SELECT 1 FROM dbo.VW_AsientosReconocidos ef JOIN dbo.ESTADO ee ON ee.id_estado=ef.id_estado WHERE ef.id_asiento=da.id_asiento AND ef.id_empresa=@id_empresa )
+        LEFT JOIN dbo.VW_AsientosReconocidos ac ON da.id_asiento = ac.id_asiento
         WHERE cc.id_empresa = @id_empresa
           AND cc.permite_movimientos = 1
           AND @fecha_corte_2 IS NOT NULL
@@ -75,9 +77,10 @@ BEGIN
                 WHEN p1.tipo_cuenta = 'Gasto' THEN -p1.Saldo
                 ELSE 0 
             END), 0) AS SaldoActual,
-            0 AS SaldoAnterior,
-            0 AS Variacion
+            ISNULL(SUM(CASE WHEN p1.tipo_cuenta='Ingreso' THEN ISNULL(p2.Saldo,0) WHEN p1.tipo_cuenta='Gasto' THEN -ISNULL(p2.Saldo,0) ELSE 0 END),0) AS SaldoAnterior,
+            ISNULL(SUM(CASE WHEN p1.tipo_cuenta='Ingreso' THEN p1.Saldo-ISNULL(p2.Saldo,0) WHEN p1.tipo_cuenta='Gasto' THEN -(p1.Saldo-ISNULL(p2.Saldo,0)) ELSE 0 END),0) AS Variacion
         FROM SaldosPeriodo1 p1
+        LEFT JOIN SaldosPeriodo2 p2 ON p2.id_cuenta_contable=p1.id_cuenta_contable
         WHERE p1.tipo_cuenta IN ('Ingreso', 'Gasto')
     )
     -- 2. Agrupar el resultado final para consolidar Patrimonio + Utilidad

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -41,6 +41,7 @@ namespace Abstracciones.Modelos
 
     public class FlujoEfectivoResponse
     {
+ public string Moneda {get;set;}=string.Empty;
         public List<FlujoEfectivoCategoria> Categorias { get; set; } = new();
         public FlujoEfectivoResumen Resumen { get; set; } = new();
         public List<FlujoEfectivoConciliacion> Conciliacion { get; set; } = new();

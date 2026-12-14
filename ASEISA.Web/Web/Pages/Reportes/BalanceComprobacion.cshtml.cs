@@ -68,8 +68,8 @@ namespace Web.Pages.Reportes
             {
                 var filtros = new Dictionary<string, string>
                 {
-                    { "fecha_inicio", FechaInicio.ToString("yyyy-MM-dd") },
-                    { "fecha_fin", FechaFin.ToString("yyyy-MM-dd") },
+                    { "fecha_inicio", FechaInicio.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) },
+                    { "fecha_fin", FechaFin.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) },
                     { "incluir_sin_mov", IncluirSinMovimiento.ToString().ToLower() }
                 };
 
@@ -83,7 +83,7 @@ namespace Web.Pages.Reportes
                     "balancecomprobacion", filtros, token, HttpContext.RequestAborted);
 
                 if (archivo == null)
-                    return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
+                    return RedirectToPage("./BalanceComprobacion", new { FechaInicio = FechaInicio.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin = FechaFin.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
 
                 return File(archivo.Value.Contenido,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -92,12 +92,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
+                return RedirectToPage("./BalanceComprobacion", new { FechaInicio = FechaInicio.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin = FechaFin.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo Excel.";
-                return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
+                return RedirectToPage("./BalanceComprobacion", new { FechaInicio = FechaInicio.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin = FechaFin.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
             }
         }
 
@@ -123,12 +123,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
+                return RedirectToPage("./BalanceComprobacion", new { FechaInicio = FechaInicio.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin = FechaFin.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
-                return RedirectToPage("./BalanceComprobacion", new { FechaInicio, FechaFin, CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
+                return RedirectToPage("./BalanceComprobacion", new { FechaInicio = FechaInicio.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FechaFin = FechaFin.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), CodigoCuentaInicio, CodigoCuentaFin, IncluirSinMovimiento });
             }
         }
     }

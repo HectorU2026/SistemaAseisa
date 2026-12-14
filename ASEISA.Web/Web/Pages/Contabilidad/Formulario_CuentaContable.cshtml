@@ -57,7 +57,7 @@
                             <option value="">Seleccione la naturaleza</option>
                             <option>Deudora</option><option>Acreedora</option>
                         </select>
-                        <span asp-validation-for="Datos.Naturaleza" class="text-danger"></span>
+                        <small class="text-muted d-block">Activo y Gasto: Deudora. Pasivo, Patrimonio e Ingreso: Acreedora. Las cuentas hijas heredan la clasificación de su principal.</small><span asp-validation-for="Datos.Naturaleza" class="text-danger"></span>
                     </div>
                 }
                 else
@@ -108,3 +108,5 @@
         </div>
     </form>
 </div>
+
+@section Scripts {<script src="~/js/naturaleza-cuenta.js" asp-append-version="true"></script>}

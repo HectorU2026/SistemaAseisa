@@ -37,6 +37,7 @@ BEGIN
     IF @categoriaFlujo = 'Efectivo' AND @tipoCuenta <> 'Activo'
         THROW 51410, 'La categoría Efectivo solo aplica a cuentas de tipo Activo.', 1;
 
+    IF @naturaleza<>CASE WHEN @tipoCuenta IN('Activo','Gasto') THEN 'Deudora' ELSE 'Acreedora' END THROW 51401,'La naturaleza no corresponde al tipo de cuenta.',1;
     BEGIN TRY
         BEGIN TRANSACTION;
 

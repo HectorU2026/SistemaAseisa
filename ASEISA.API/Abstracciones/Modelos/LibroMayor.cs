@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -20,6 +20,7 @@ namespace Abstracciones.Modelos
 
     public class LibroMayorResponse
     {
+ public string Moneda {get;set;}=string.Empty;
         public LibroMayorEncabezado Cuenta { get; set; } = new();
         public List<LibroMayorMovimiento> Movimientos { get; set; } = new();
     }

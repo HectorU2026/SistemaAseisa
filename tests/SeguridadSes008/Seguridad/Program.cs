@@ -29,7 +29,7 @@ foreach(var a in acciones){
  var path="/"+Regex.Replace(a.AttributeRouteInfo!.Template!,@"\{[^}]+\}",m=>m.Value.Contains("guid")?"11111111-1111-1111-1111-111111111111":"1");
  var metodo=a.ActionConstraints?.OfType<HttpMethodActionConstraint>().SelectMany(c=>c.HttpMethods).FirstOrDefault()??"GET";
  inventario.Add(new{a.ControllerName,a.ActionName,Metodo=metodo,Ruta=a.AttributeRouteInfo.Template,Permiso=permiso});
- foreach(var rol in new[]{"","Administrador","Contador","Vendedor","Auxiliar","Comprador","Cliente","Superadministrador","Vendedor|Auxiliar","Auxiliar|Contador","Administrador|Superadministrador"}){
+ foreach(var rol in new[]{"","Administrador","Contador","Vendedor","Auxiliar","Comprador","Cliente","Superadministrador","Vendedor|Auxiliar","Vendedor|Comprador","Auxiliar|Contador","Administrador|Superadministrador"}){
   cliente.DefaultRequestHeaders.Remove("X-Roles");if(rol!="")cliente.DefaultRequestHeaders.Add("X-Roles",rol);
   var u=Identidad.Principal(rol);var permitido=publico||PermisosSistema.Tiene(u,permiso);if(u.IsInRole("Superadministrador")&&a.ControllerName is not("Plataforma" or "Superadministradores" or "Sesion"))permitido=false;
   var esperado=permitido?HttpStatusCode.OK:rol==""?HttpStatusCode.Unauthorized:HttpStatusCode.Forbidden;
@@ -39,6 +39,7 @@ foreach(var a in acciones){
 System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"ASEISA-SES008-EndpointsSeguridad.json"),System.Text.Json.JsonSerializer.Serialize(inventario,new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
 foreach(var p in PermisosSistema.Matriz){var u=Identidad.Principal(string.Join('|',p.Value));Caso(PermisosSistema.Tiene(u,p.Key),"unión de roles: "+p.Key);Caso(!PermisosSistema.Tiene(Identidad.Principal("Cliente"),p.Key),"Cliente sin permiso empresarial: "+p.Key);}
 Caso(!PermisosSistema.Tiene(Identidad.Principal("Superadministrador|Administrador"),"usuarios"),"prohibición de ámbito prevalece");
+total+=await PruebasInicializacion.Ejecutar();
 Console.WriteLine("ENDPOINTS="+acciones.Length);Console.WriteLine("TOTAL="+total);await app.StopAsync();
 public sealed class Marcador:IAsyncResourceFilter{public Task OnResourceExecutionAsync(ResourceExecutingContext c,ResourceExecutionDelegate next){c.Result=new OkObjectResult(new{autorizado=true});return Task.CompletedTask;}}
 public sealed class Identidad(IOptionsMonitor<AuthenticationSchemeOptions> o,ILoggerFactory l,UrlEncoder e):AuthenticationHandler<AuthenticationSchemeOptions>(o,l,e){

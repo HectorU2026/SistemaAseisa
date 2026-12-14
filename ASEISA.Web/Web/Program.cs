@@ -67,6 +67,7 @@ builder.Services
     });
 
 var app = builder.Build();
+ValidacionEndpoints.Validar(builder.Configuration, app.Logger);
 
 // Configuración del entorno
 if (!app.Environment.IsDevelopment())

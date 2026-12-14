@@ -44,7 +44,7 @@ namespace Flujo
             return (_super??throw new InvalidOperationException("Servicio no disponible.")).Gestionar(actor,sesion,confirmacion,datos.Canonica(),usuario,inicial,enlace,sobre,ct);
         }        public Task<bool> Consumir(string token,string contrasena,CancellationToken ct)
         {
-            if(token.Length!=64 || !token.All(Uri.IsHexDigit) || string.IsNullOrWhiteSpace(contrasena) || contrasena.Length<12 || contrasena.Length>128)
+            if(token.Length!=64 || !token.All(Uri.IsHexDigit) || !ContrasenasSeguras.ValidaParaEstablecer(contrasena))
                 return Task.FromResult(false);
             return _da.Consumir(Resumen(token),ContrasenasSeguras.Crear(contrasena),ct);
         }

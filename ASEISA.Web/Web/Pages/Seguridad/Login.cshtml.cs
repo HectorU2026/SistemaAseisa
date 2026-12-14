@@ -18,6 +18,7 @@ namespace Web.Pages.Seguridad
     {
         private readonly IConfiguracion _configuracion;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly ILogger<LoginModel>? _logger;
 
         [BindProperty]
         public Login loginInfo { get; set; } = new Login
@@ -31,10 +32,11 @@ namespace Web.Pages.Seguridad
 
         public LoginModel(
             IConfiguracion configuracion,
-            IHttpClientFactory httpClientFactory)
+            IHttpClientFactory httpClientFactory, ILogger<LoginModel>? logger = null)
         {
             _configuracion = configuracion;
             _httpClientFactory = httpClientFactory;
+            _logger = logger;
         }
 
         public IActionResult OnGet()
@@ -50,6 +52,7 @@ namespace Web.Pages.Seguridad
             NormalizarErrores();
             if (!ModelState.IsValid) return Page();
             var correo = loginInfo.Correo.Trim();
+            var etapa = "ResolverRuta";
             try
             {
                 var endpoint = _configuracion.ObtenerMetodo("ApiEndPointsSeguridad", "Login");
@@ -58,6 +61,7 @@ namespace Web.Pages.Seguridad
                 };
                 // Un 401 de este endpoint representa credenciales rechazadas, no una cookie revocada.
                 solicitud.Options.Set(ErroresHttpHandler.CredencialesLogin, true);
+                etapa = "EnviarCredenciales";
                 using var respuesta = await _httpClientFactory.CreateClient().SendAsync(solicitud);
                 if (!respuesta.IsSuccessStatusCode)
                 {
@@ -69,6 +73,7 @@ namespace Web.Pages.Seguridad
                         return new JsonResult(new { status=Response.StatusCode, mensaje=MensajeError }) { StatusCode=Response.StatusCode };
                     return Page();
                 }
+                etapa = "LeerRespuesta";
                 var token = await respuesta.Content.ReadFromJsonAsync<Token>(
                     new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                 if (token?.ValidacionExitosa != true || string.IsNullOrWhiteSpace(token.AccessToken))
@@ -81,6 +86,7 @@ namespace Web.Pages.Seguridad
                         _=>"No fue posible validar su sesión. Verifique sus credenciales." };
                     return Page();
                 }
+                etapa = "ProcesarIdentidad";
                 var jwt = Autenticacion.leerToken(token.AccessToken);
 
                 if (jwt == null)
@@ -112,6 +118,7 @@ namespace Web.Pages.Seguridad
                     AllowRefresh = false
                 };
 
+                etapa = "CrearCookie";
                 await HttpContext.SignInAsync(
                     CookieAuthenticationDefaults.AuthenticationScheme,
                     new ClaimsPrincipal(identidad),
@@ -138,8 +145,9 @@ namespace Web.Pages.Seguridad
                 Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
                 MensajeError = "No fue posible verificar la respuesta del servicio de seguridad. Intente nuevamente más tarde.";
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger?.LogError(new EventId(1203, "FalloLogin"), "Inicio de sesión no completado. Etapa {Etapa}; tipo {Tipo}; referencia {Referencia}.", etapa, ex.GetType().Name, HttpContext.TraceIdentifier);
                 Response.StatusCode = StatusCodes.Status500InternalServerError;
                 MensajeError = "Ocurrió un error inesperado al iniciar sesión. Intente nuevamente más tarde.";
             }

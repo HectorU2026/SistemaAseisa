@@ -1,0 +1,697 @@
+[
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Abstracciones.csproj",
+    "Propuesta": "MIXTO C02/C05"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Modelos/BalanceComprobacionModels.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Modelos/BalanceGeneral.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Modelos/EstadoResultadosModels.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Modelos/FlujoEfectivo.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Modelos/LibroMayor.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Modelos/ReporteCuentaPorCobrarModels.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Abstracciones/Modelos/ReporteCuentasPorPagar.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/API/API.csproj",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/API/Controllers/ContabilidadController.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/API/Controllers/ReportesController.cs",
+    "Propuesta": "MIXTO C05/C07"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/BD.sqlproj",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/AgregarCuentaContable.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/AgregarCuentaContableRaiz.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/EditarCuentaContable.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/FacturarOrdenDeVenta.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/GenerarAsientoOperacion.sql",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/GuardarConfiguracionContable.sql",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ObtenerBalanceComprobacion.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ObtenerBalanceGeneralDetalle.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ObtenerBalanceGeneralTotales.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ObtenerEstadoResultados.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ObtenerFlujoEfectivo.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ObtenerLibroMayor.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ObtenerReporteCuentasPorPagar.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "ASEISA.API/BD/dbo/Stored Procedures/ValidarMonedaReporteContable.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/BD/dbo/Tables/CONFIGURACION_CONTABLE.sql",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "ASEISA.API/BD/dbo/Views/VW_AsientosReconocidos.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/DA/ReportesDA.cs",
+    "Propuesta": "MIXTO C05/C06/C07"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Flujo/ContabilidadFlujo.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Flujo/CuentaContableFlujo.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Flujo/ReportesFlujo.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/ExportadorBalanceComprobacion.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/ExportadorBalanceGeneral.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/ExportadorCuentasPorCobrar.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/ExportadorCuentasPorPagar.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/ExportadorEstadoResultados.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/ExportadorFlujoEfectivo.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/ExportadorLibroMayor.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.API/Servicio/Servicio.csproj",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Abstracciones.csproj",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Modelos/BalanceComprobacionModels.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Modelos/BalanceGeneral.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Modelos/EstadoResultadosModels.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Modelos/FlujoEfectivo.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Modelos/LibroMayor.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Modelos/ReporteCuentaPorCobrarModels.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Abstracciones/Modelos/ReporteCuentasPorPagar.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Banco/RegistrarPago.cshtml.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Contabilidad/Catalogos.cshtml",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Contabilidad/Catalogos.cshtml.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Contabilidad/Detalle_Asiento.cshtml",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Contabilidad/Formulario_CuentaContable.cshtml",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Contabilidad/Formulario_CuentaContable.cshtml.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Plataforma/Administrador.cshtml",
+    "Propuesta": "C01 Administradores"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Plataforma/Administrador.cshtml.cs",
+    "Propuesta": "C01 Administradores"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/BalanceComprobacion.cshtml",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/BalanceComprobacion.cshtml.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/BalanceGeneral.cshtml",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/BalanceGeneral.cshtml.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/EstadoResultados.cshtml",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/EstadoResultados.cshtml.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorCobrar.cshtml",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorCobrar.cshtml.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorPagar.cshtml",
+    "Propuesta": "MIXTO C05/C07"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorPagar.cshtml.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/ReporteFlujoEfectivo.cshtml",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Reportes/ReporteLibroMayor.cshtml",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Pages/Seguridad/Login.cshtml.cs",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Program.cs",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Servicios/ReportesApiService.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "ASEISA.Web/Web/Servicios/ValidacionEndpoints.cs",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "ASEISA.Web/Web/Web.csproj",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "ASEISA.Web/Web/wwwroot/js/configuracion-contable.js",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "ASEISA.Web/Web/wwwroot/js/naturaleza-cuenta.js",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "Compartido/Contabilidad/ContratosContabilidad.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "Compartido/Contabilidad/MonedaContable.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "Compartido/Errores/ErroresSql.cs",
+    "Propuesta": "MIXTO C04/C05"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "Compartido/Errores/MensajesErrores.cs",
+    "Propuesta": "MIXTO C04/C05"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "CONTABILIDAD-COSTO-VENTAS-DIAGNOSTICO.md",
+    "Propuesta": "C08 Cierre/diagnóstico sin implementar"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/ACTUALIZACION-TEMPORAL-NET10-15.md",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/CIERRE-FINANCIERO-AZURE.md",
+    "Propuesta": "C08 Cierre/diagnóstico sin implementar"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/CIERRE-FINANCIERO-GIT.md",
+    "Propuesta": "C08 Cierre/diagnóstico sin implementar"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/CIRCUITO-COBROS.md",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/CORRECCION-MONEDAEMPRESA.md",
+    "Propuesta": "C06 Conexiones reportes"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/CXC-PDF-FECHAS-ISO.md",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/INVENTARIO-CIERRE-GIT.json",
+    "Propuesta": "C08 Cierre/diagnóstico sin implementar"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "deploy/azure/README.md",
+    "Propuesta": "MIXTO documentación por sección"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/REPORTES-CONTABLES.md",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "deploy/azure/SEGURIDAD-CVE-2026-128145.md",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "MODULO-CONTABILIDAD.md",
+    "Propuesta": "MIXTO documentación por sección"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "MODULO-REPORTES.md",
+    "Propuesta": "MIXTO documentación por sección"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Azure-VerificarRuntime-SoloLectura.ps1",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Contabilidad-ActualizarCircuitoCobros.sql",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Contabilidad-ActualizarReportesFinancieros.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Contabilidad-PrevalidacionAzureReportes.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Contabilidad-RepararNaturalezasEmpresaPrueba.sql",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Diagnostico-Cobro-51508-Azure.sql",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Preparar-CircuitoCobrosAzure.ps1",
+    "Propuesta": "MIXTO empaquetado C02/C03/C04/C06/C07"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Preparar-WebAzure.ps1",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/Verificar-PaquetesSeguridad.ps1",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "scripts/VerificarRuntimeKudu.ps1",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "Seguridad/Seguridad.API/API/API.csproj",
+    "Propuesta": "C02 Seguridad/runtime"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "SUPERADMINISTRACION.md",
+    "Propuesta": "MIXTO documentación por sección"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/AdministradoresEmpresa/Integracion/AdministradoresEmpresa.Integracion.csproj",
+    "Propuesta": "C01 Administradores"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/AdministradoresEmpresa/Integracion/Program.cs",
+    "Propuesta": "C01 Administradores"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/AdministradoresEmpresa/Web/AdministradoresEmpresa.Web.csproj",
+    "Propuesta": "C01 Administradores"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/AdministradoresEmpresa/Web/Program.cs",
+    "Propuesta": "C01 Administradores"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/CircuitoCobros.csproj",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/filtros.cjs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/Fixture.sql",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/Http/CircuitoCobros.Http.csproj",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/Http/Program.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/Http/RegresionComercial.sql",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/Migracion/CircuitoCobros.Migracion.csproj",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/Migracion/Program.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/CircuitoCobros/Program.cs",
+    "Propuesta": "C04 Circuito cobros"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ConfiguracionWeb/ConfiguracionWeb.csproj",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ConfiguracionWeb/Program.cs",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "tests/Ejecutar-Regresiones.ps1",
+    "Propuesta": "MIXTO registros C01/C03-C07"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "tests/FechasReportes/Program.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/PublicacionCartera/Program.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/PublicacionCartera/PublicacionCartera.csproj",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/PublicacionCartera/README.md",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/PublicacionWeb/Program.cs",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/PublicacionWeb/PublicacionWeb.csproj",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/PublicacionWeb/README.md",
+    "Propuesta": "C03 Configuración/login/paquete"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ReportesConexion/HttpChecks.cs",
+    "Propuesta": "C06 Conexiones reportes"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ReportesConexion/Program.cs",
+    "Propuesta": "C06 Conexiones reportes"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ReportesConexion/README.md",
+    "Propuesta": "C06 Conexiones reportes"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ReportesConexion/ReportesConexion.csproj",
+    "Propuesta": "C06 Conexiones reportes"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ReportesContables/naturaleza.cjs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ReportesContables/Program.cs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "Nuevo",
+    "Ruta": "tests/ReportesContables/ReportesContables.csproj",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "tests/ReportesVentas/rep002-contratos.cjs",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "tests/ReportesVentas/Web/Program.cs",
+    "Propuesta": "C07 PDF vacío/retornos ISO"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "tests/RevalidacionIdentidad/ASEISA/RevalidacionIdentidad.ASEISA.csproj",
+    "Propuesta": "C05 Conciliación financiera/naturaleza/metadatos"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "tests/RevalidacionIdentidad/PruebasFlujoLogin.cs",
+    "Propuesta": "MIXTO pruebas C04/C05"
+  },
+  {
+    "Estado": "M",
+    "Ruta": "tests/RevalidacionIdentidad/PruebasManejoErrores.cs",
+    "Propuesta": "MIXTO pruebas C04/C05"
+  }
+]

@@ -348,7 +348,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             ["SoloVencidas"] = soloVencidas.ToString().ToLower(),
             ["IdCliente"] = idCliente.HasValue && idCliente.Value > 0 ? idCliente.Value.ToString() : null,
-            ["FechaCorte"] = fechaCorte?.ToString("yyyy-MM-dd")
+            ["FechaCorte"] = fechaCorte?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
         };
 
         var ruta = $"Reportes/ObtenerReporteCuentaPorCobrar?{ConstruirQueryString(parametros)}";
@@ -369,7 +369,7 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
         {
             ["SoloVencidas"] = soloVencidas.ToString().ToLower(),
             ["IdCliente"] = idCliente.HasValue && idCliente.Value > 0 ? idCliente.Value.ToString() : null,
-            ["FechaCorte"] = fechaCorte?.ToString("yyyy-MM-dd")
+            ["FechaCorte"] = fechaCorte?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
         };
 
         var ruta = $"Reportes/ExportarCuentasPorCobrarPdf?{ConstruirQueryString(parametros)}";

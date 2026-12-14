@@ -1,4 +1,5 @@
-﻿@page
+@page
+@using Abstracciones.Modelos
 @model Web.Pages.Reportes.EstadoResultadosModel
 @{
     ViewData["Title"] = "Estado de Resultados";
@@ -86,7 +87,7 @@
                 <div class="kpi-icon success"><i class="bi bi-graph-up-arrow"></i></div>
                 <div>
                     <p class="kpi-label">Total Ingresos</p>
-                    <h4 class="kpi-value">@res.TotalIngresosActual.ToString("C")</h4>
+                    <h4 class="kpi-value">@res.TotalIngresosActual.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -95,7 +96,7 @@
                 <div class="kpi-icon brand"><i class="bi bi-box-seam"></i></div>
                 <div>
                     <p class="kpi-label">Total Costos</p>
-                    <h4 class="kpi-value">@res.TotalCostosActual.ToString("C")</h4>
+                    <h4 class="kpi-value">@res.TotalCostosActual.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -104,7 +105,7 @@
                 <div class="kpi-icon danger"><i class="bi bi-receipt"></i></div>
                 <div>
                     <p class="kpi-label">Total Gastos</p>
-                    <h4 class="kpi-value">@res.TotalGastosActual.ToString("C")</h4>
+                    <h4 class="kpi-value">@res.TotalGastosActual.ComoMoneda(Model.Reporte.Moneda)</h4>
                 </div>
             </div>
         </div>
@@ -116,7 +117,7 @@
                 <div>
                     <p class="kpi-label">Resultado (@res.TipoResultadoActual)</p>
                     <h4 class="kpi-value" style="color: @(esPerdida ? "#a64d42" : (esUtilidad ? "#16804b" : "#202535"));">
-                        @res.ResultadoNetoActual.ToString("C")
+                        @res.ResultadoNetoActual.ComoMoneda(Model.Reporte.Moneda)
                     </h4>
                 </div>
             </div>
@@ -203,7 +204,7 @@
                     @seccion
                 </h5>
                 <span class="proveedor-total @(seccion == "Ingresos" ? "no-debt" : "has-debt")">
-                    Total @seccion: @subtotalActual.ToString("C")
+                    Total @seccion: @subtotalActual.ComoMoneda(Model.Reporte.Moneda)
                 </span>
             </div>
 
@@ -230,12 +231,12 @@
                                 <tr>
                                     <td class="fw-semibold text-dark">@item.CodigoCuenta</td>
                                     <td>@item.NombreCuenta</td>
-                                    <td class="text-end fw-semibold">@item.MontoActual.ToString("C")</td>
+                                    <td class="text-end fw-semibold">@item.MontoActual.ComoMoneda(Model.Reporte.Moneda)</td>
                                     @if (res.EsComparativo)
                                     {
-                                        <td class="text-end text-muted">@item.MontoAnterior.ToString("C")</td>
+                                        <td class="text-end text-muted">@item.MontoAnterior.ComoMoneda(Model.Reporte.Moneda)</td>
                                         <td class="text-end fw-semibold @(item.Variacion >= 0 ? "text-success" : "text-danger")">
-                                            @item.Variacion.ToString("C")
+                                            @item.Variacion.ComoMoneda(Model.Reporte.Moneda)
                                         </td>
                                         <td class="text-end text-muted">@item.PorcentajeVariacion.ToString("N2")%</td>
                                     }
@@ -254,11 +255,11 @@
                     <tfoot>
                         <tr style="background: #fafbfc;">
                             <th colspan="2" class="ps-4 text-dark">TOTAL @seccion.ToUpper()</th>
-                            <th class="text-end text-dark">@subtotalActual.ToString("C")</th>
+                            <th class="text-end text-dark">@subtotalActual.ComoMoneda(Model.Reporte.Moneda)</th>
                             @if (res.EsComparativo)
                             {
-                                <th class="text-end text-muted">@subtotalAnterior.ToString("C")</th>
-                                <th class="text-end @(variacionSeccion >= 0 ? "text-success" : "text-danger")">@variacionSeccion.ToString("C")</th>
+                                <th class="text-end text-muted">@subtotalAnterior.ComoMoneda(Model.Reporte.Moneda)</th>
+                                <th class="text-end @(variacionSeccion >= 0 ? "text-success" : "text-danger")">@variacionSeccion.ComoMoneda(Model.Reporte.Moneda)</th>
                                 <th></th>
                             }
                         </tr>
@@ -280,15 +281,15 @@
                 @if (res.EsComparativo)
                 {
                     <p class="text-muted small mb-0">
-                        Período comparativo: <strong>@res.ResultadoNetoAnterior.ToString("C") (@res.TipoResultadoAnterior)</strong> ·
-                        Variación: <strong class="@(res.VariacionNeta >= 0 ? "text-success" : "text-danger")">@res.VariacionNeta.ToString("C") (@res.PorcentajeVariacionNeta.ToString("N2")%)</strong>
+                        Período comparativo: <strong>@res.ResultadoNetoAnterior.ComoMoneda(Model.Reporte.Moneda) (@res.TipoResultadoAnterior)</strong> ·
+                        Variación: <strong class="@(res.VariacionNeta >= 0 ? "text-success" : "text-danger")">@res.VariacionNeta.ComoMoneda(Model.Reporte.Moneda) (@res.PorcentajeVariacionNeta.ToString("N2")%)</strong>
                     </p>
                 }
             </div>
             <div class="text-end">
                 <div class="small text-muted text-uppercase fw-bold">Monto Neto</div>
                 <div class="display-6 fw-bold" style="color: @(esPerdida ? "#a64d42" : (esUtilidad ? "#16804b" : "#202535"));">
-                    @res.ResultadoNetoActual.ToString("C")
+                    @res.ResultadoNetoActual.ComoMoneda(Model.Reporte.Moneda)
                 </div>
             </div>
         </div>

@@ -99,7 +99,7 @@ namespace Web.Pages.Reportes
                 var archivo = await _apiService.ExportarExcelAsync(
                     "cuentasporpagar", filtros, token, HttpContext.RequestAborted);
 
-                if (archivo == null) return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte, OrdenarPor, Ascendente });
+                if (archivo == null) return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), OrdenarPor, Ascendente });
 
                 return File(archivo.Value.Contenido,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -108,12 +108,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte, OrdenarPor, Ascendente });
+                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), OrdenarPor, Ascendente });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo Excel.";
-                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte, OrdenarPor, Ascendente });
+                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), OrdenarPor, Ascendente });
             }
         }
 
@@ -134,12 +134,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte, OrdenarPor, Ascendente });
+                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), OrdenarPor, Ascendente });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
-                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte, OrdenarPor, Ascendente });
+                return RedirectToPage("./ReporteCuentasPorPagar", new { SoloVencidas, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), OrdenarPor, Ascendente });
             }
         }
     }

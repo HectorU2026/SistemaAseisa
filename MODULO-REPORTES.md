@@ -912,6 +912,10 @@ El primer recorrido completo encontró una DLL ocupada por el servidor de revisi
 
 No se consultó ni modificó ASEISA_BD durante esta fase; no se publicaron los objetos, no se ejecutaron escrituras en ninguna base, no se realizó commit ni push. La validación integral con SQL real queda pendiente de la sincronización y pruebas manuales autorizadas.
 
+## Integración de main posterior a SES008
+
+Se preservaron los PDF y Tablas Dinámicas incorporados por main y las funciones de REP001–005. Las exportaciones quedan restringidas a Administrador/Contador. Ad-Hoc filtra empresa en cada fuente y los errores técnicos conservan el manejo centralizado. Por autorización expresa, el reporte de CxC ahora separa totales por moneda en Web/Excel/PDF y aclara que muestra saldos actuales con fecha de referencia de vencimiento, no saldos históricos. La sincronización financiera dejó de ejecutarse durante consultas. Detalles, scripts, cambios de contrato y pruebas en INTEGRACION-MAIN-SES008.md.
+
 ## Corrección de referencia de vencimiento CxC/CxP
 
 ### Causa y decisión funcional
@@ -1013,3 +1017,50 @@ El usuario confirmó resultados satisfactorios desde la aplicación para el Repo
 - Rebuild del BD autoritativo con Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider: DACPAC generado; sin errores ni advertencias detectadas en el log. Únicamente compilación, sin conexión o publicación a una base.
 - Logs de pruebas: %TEMP%/ASEISA-Reportes-PreCommit/resultados.json y archivos por suite. Compilaciones .NET: %TEMP%/ASEISA-Reportes-PreCommit-{Web,API,Seguridad}.log. DACPAC/log SQL: %TEMP%/ASEISA-Reportes-PreCommit-Sql160/.
 - git diff --check satisfactorio. No se cambiaron fuentes funcionales en esta revisión: sólo se actualizó esta documentación.
+
+### Auditoría del árbol y alcance del commit
+
+Se revisaron git status, git diff y el índice: **50 archivos modificados y 11 nuevos; cero archivos staged**. No se agregaron archivos al índice. Los nuevos archivos son fuentes compartidas, scripts preparados, documentación y pruebas; no aparecieron temporales, logs, bin/obj, DACPAC, PDF/XLSX, certificados o secretos entre los cambios visibles de Git. Los artefactos de esta revisión se guardaron fuera del repositorio, en TEMP.
+
+El examen de líneas añadidas y archivos nuevos no detectó valores de credenciales, claves privadas, tokens GitHub o JWT literales. No hay cambios de appsettings, secrets ni configuración de conexión en el diff. Es una revisión de los cambios pendientes, no una certificación de todo el historial del repositorio.
+
+**El árbol no contiene exclusivamente cambios de Reportes.** Conserva trabajos previos autorizados: integración de CxC operativas (procedimientos de consulta/reparación), limpieza de using de CuentasPorPagarController, inicialización de Comprador/PostDeploy, revalidación multirrol, pruebas de Seguridad y SEGURIDAD-SES008.md. No se eliminaron, revirtieron ni prepararon para commit esos cambios.
+
+La funcionalidad Reportes está validada para su integración, pero no se recomienda incluir automáticamente los 61 archivos en un commit rotulado sólo como selector CxP. Hay archivos compartidos que combinan modificaciones de distintas tareas (ReportesController, ReportesFlujo, ReportesDA, proyectos Abstracciones, servicios y suites). Al preparar el commit debe revisarse el alcance y conservar las dependencias: el selector utiliza FechasReporte y sus enlaces de proyecto; no basta seleccionar únicamente los tres archivos Web si esa dependencia todavía no está versionada. La separación de cambios se debe revisar por archivo/bloque, sin descartar los trabajos anteriores.
+
+### Sincronización de base de datos
+
+El selector CxP, la validación de fechas y sus exportaciones no requieren nuevos objetos SQL ni cambios de datos. No se generó un nuevo script por esta revisión.
+
+El árbol conserva **14 archivos SQL modificados previamente**, que no deben confundirse con nuevas necesidades del selector:
+
+- Cuatro procedimientos: ObtenerCuentasPorCobrar, ObtenerReporteCuentasPorCobrar, SincronizarCuentasPorCobrar y ObtenerReporteAdHoc.
+- Nueve vistas VW_AdHoc: Asientos, Compras, CuentasPorCobrar, CuentasPorPagar, DetalleFacturas, Facturas, Inventario, MovimientosInventario y Ventas.
+- Script.PostDeployment.sql: inicialización del rol Comprador.
+
+Consulte INTEGRACION-MAIN-SES008.md y los scripts preparados de IntegracionMain/SES008. Sin consultar las definiciones instaladas no es posible confirmar si esas diferencias anteriores ya están sincronizadas; no se recomienda ejecutarlas nuevamente por asumir que siguen pendientes. El éxito de la prueba manual CxP no demuestra la instalación de todos los objetos de CxC/Ad-Hoc/Comprador.
+
+No se modificaron bases, no se publicaron cambios, no hubo escrituras, commit, push ni merge. El cierre funcional de CxP es satisfactorio; la preparación del commit debe delimitar los trabajos previos que todavía comparten el árbol.
+
+## Cierre de los pendientes posteriores al commit de Reportes
+
+Los cambios operativos de CxC y el cierre de SES-008 se revisaron separadamente para su incorporación por funcionalidad; no son nuevas funciones de Reportes. Suite conjunta final: 6989 comprobaciones aprobadas en 26 suites. Los procedimientos pendientes coinciden con ASEISA_BD mediante lectura de definiciones; Comprador ya existe activo y no requiere reinserción local. El diagnóstico de Azure, los paquetes locales, las limitaciones de configuración/recursos y el procedimiento de migración no ejecutado están en INTEGRACION-MAIN-SES008.md. No se modificaron bases ni se desplegó el sistema.
+
+## CxC PDF vacío y retornos ISO — 2026-12-14
+Se permite PDF válido sin pendientes, compacto de una página y moneda base empresarial sólo cuando está documentada. Fechas de retorno invariables y filtros conservados en CxC/CxP/Balance General/Resultados/Comprobación. MonedaEmpresa se conserva sin reconstruir conexiones. No hay cambios SQL ni nuevos paquetes de Seguridad. Informe y publicación/reversión: deploy/azure/CXC-PDF-FECHAS-ISO.md.
+
+## Cierre de validación
+
+- Suite general: 34 suites, 7586 comprobaciones aprobadas y 0 fallidas.
+- FechasReportes: 75 (incluidas en la suite general); también repetidas con API/Servicio/contratos exactos extraídos del ZIP, con DA simulada y datos con/sin pendientes.
+- Razor: 349 (incluidas en la suite general); también repetidas en Production con Web.dll exacto del ZIP, antiforgery, es-CR y en-US. El primer intento del ejecutor copiado no encontró sus recursos; se parametrizó sólo su raíz y se repitió satisfactoriamente. No fue un fallo del ERP.
+- Procesos API/Web desde ZIP: 25 aprobadas (incluye PDF/Excel anónimo 401 y Auxiliar 403), fixture existente de cartera pagada, Seguridad simulada local y errores 503 inducidos por proxy sólo de pruebas.
+- MonedaEmpresa: 144 aprobadas sobre el nuevo ZIP de API, consultas consecutivas y exportaciones de los reportes afectados; dos guardas se repiten en la suite general. Sin cambios en la huella financiera.
+- PDF vacío con CRC, sin moneda y final desde Web: una página, mensaje, filtros y fecha comprobados mediante lectura del PDF. Excel vacío válido conservando el comportamiento existente (Reporte/Filtros; no se impone una hoja Resumen inexistente cuando no hay filas).
+- Release API/Web sin errores; advertencias previas NU1510/nulabilidad permanecen sin suprimir. Auditorías NuGet de ambas aplicaciones sin dependencias vulnerables informadas; riesgo residual del runtime 10.0.15 aceptado temporalmente, sin afirmar su corrección.
+- No se ejecutó el antiguo integrador que instala/repara esquema o fixtures SQL; se usaron sólo consultas sobre la fixture ya existente. No hay cambios SQL para publicar.
+
+## Cierre manual financiero Azure — registrado 2026-12-14
+El usuario confirmó regresión satisfactoria de Balance de Comprobación, Resultados, General, Mayor, Efectivo, CxC y CxP, con filtros, Excel/PDF, CRC, ausencia de registros y fechas. MonedaEmpresa/503 y PDF de CxC vacío corregidos. Débitos/créditos CRC 299.450; Bancos 107.350; CxC 0; CxP 84.750; ingresos 95.000; utilidad reportada 20.000; activos 117.100; pasivos 97.100; patrimonio 20.000. Evidencia comunicada por el usuario, no ejecución remota de Codex. Informe: deploy/azure/CIERRE-FINANCIERO-AZURE.md. Diagnóstico separado de Costo de Ventas: CONTABILIDAD-COSTO-VENTAS-DIAGNOSTICO.md; no implementado ni corregido contablemente. Paquetes persistentes: C:\Users\jacru\ASEISA-Respaldos\2026-12-14-Cierre-Financiero. Runtime 10.0.15 conserva deuda temporal. Sin nuevos despliegues, escrituras SQL ni commits.
+
+Comprobación local de cierre: 34 suites y 7586 comprobaciones aprobadas, sin escrituras SQL. Estado Git/inventario y propuesta por responsabilidad: deploy/azure/CIERRE-FINANCIERO-GIT.md. Se verificaron seis copias persistentes con SHA256, sin ZIP en el repositorio. Sin commit/push.

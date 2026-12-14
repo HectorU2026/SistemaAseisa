@@ -1,4 +1,5 @@
-﻿@page
+@page
+@using Abstracciones.Modelos
 @model Web.Pages.Reportes.BalanceGeneralModel
 @{
     ViewData["Title"] = "Balance General";
@@ -105,11 +106,11 @@
                                 <tr>
                                     <td class="ps-4 text-muted">@item.CodigoCuenta</td>
                                     <td class="fw-semibold text-dark">@item.NombreCuenta</td>
-                                    <td class="text-end fw-bold">@item.SaldoActual.ToString("C")</td>
+                                    <td class="text-end fw-bold">@item.SaldoActual.ComoMoneda(Model.Reporte.Moneda)</td>
                                     
                                     @if (Model.FechaCorte2.HasValue)
                                     {
-                                        <td class="text-end text-muted small">@item.SaldoAnterior.ToString("C")</td>
+                                        <td class="text-end text-muted small">@item.SaldoAnterior.ComoMoneda(Model.Reporte.Moneda)</td>
                                     }
                                 </tr>
                             }
@@ -118,12 +119,12 @@
                             <tr class="bg-light">
                                 <td colspan="2" class="ps-4 fw-bold text-uppercase">Total Activo</td>
                                 <td class="text-end fw-bold fs-5 text-dark">
-                                    @(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Activo")?.SaldoActual.ToString("C") ?? "₡0.00")
+                                    @(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Activo")?.SaldoActual.ComoMoneda(Model.Reporte.Moneda) ?? 0m.ComoMoneda(Model.Reporte.Moneda))
                                 </td>
                                 @if (Model.FechaCorte2.HasValue)
                                 {
                                     <td class="text-end text-muted small fw-bold">
-                                        @(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Activo")?.SaldoAnterior.ToString("C") ?? "₡0.00")
+                                        @(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Activo")?.SaldoAnterior.ComoMoneda(Model.Reporte.Moneda) ?? 0m.ComoMoneda(Model.Reporte.Moneda))
                                     </td>
                                 }
                             </tr>
@@ -145,19 +146,19 @@
                                 <tr>
                                     <td class="ps-4 text-muted">@item.CodigoCuenta</td>
                                     <td class="fw-semibold text-dark">@item.NombreCuenta</td>
-                                    <td class="text-end fw-bold">@item.SaldoActual.ToString("C")</td>
+                                    <td class="text-end fw-bold">@item.SaldoActual.ComoMoneda(Model.Reporte.Moneda)</td>
                                     @if (Model.FechaCorte2.HasValue)
                                     {
-                                        <td class="text-end text-muted small">@item.SaldoAnterior.ToString("C")</td>
+                                        <td class="text-end text-muted small">@item.SaldoAnterior.ComoMoneda(Model.Reporte.Moneda)</td>
                                     }
                                 </tr>
                             }
                             <tr class="bg-light border-bottom">
                                 <td colspan="2" class="ps-4 fw-bold text-uppercase small">Total Pasivo</td>
-                                <td class="text-end fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Pasivo")?.SaldoActual.ToString("C") ?? "₡0.00")</td>
+                                <td class="text-end fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Pasivo")?.SaldoActual.ComoMoneda(Model.Reporte.Moneda) ?? 0m.ComoMoneda(Model.Reporte.Moneda))</td>
                                 @if (Model.FechaCorte2.HasValue)
                                 {
-                                    <td class="text-end text-muted small fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Pasivo")?.SaldoAnterior.ToString("C") ?? "₡0.00")</td>
+                                    <td class="text-end text-muted small fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Pasivo")?.SaldoAnterior.ComoMoneda(Model.Reporte.Moneda) ?? 0m.ComoMoneda(Model.Reporte.Moneda))</td>
                                 }
                             </tr>
 
@@ -169,19 +170,19 @@
                                 <tr>
                                     <td class="ps-4 text-muted">@item.CodigoCuenta</td>
                                     <td class="fw-semibold text-dark">@item.NombreCuenta</td>
-                                    <td class="text-end fw-bold">@item.SaldoActual.ToString("C")</td>
+                                    <td class="text-end fw-bold">@item.SaldoActual.ComoMoneda(Model.Reporte.Moneda)</td>
                                     @if (Model.FechaCorte2.HasValue)
                                     {
-                                        <td class="text-end text-muted small">@item.SaldoAnterior.ToString("C")</td>
+                                        <td class="text-end text-muted small">@item.SaldoAnterior.ComoMoneda(Model.Reporte.Moneda)</td>
                                     }
                                 </tr>
                             }
                             <tr class="bg-light">
                                 <td colspan="2" class="ps-4 fw-bold text-uppercase small">Total Patrimonio</td>
-                                <td class="text-end fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Patrimonio")?.SaldoActual.ToString("C") ?? "₡0.00")</td>
+                                <td class="text-end fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Patrimonio")?.SaldoActual.ComoMoneda(Model.Reporte.Moneda) ?? 0m.ComoMoneda(Model.Reporte.Moneda))</td>
                                 @if (Model.FechaCorte2.HasValue)
                                 {
-                                    <td class="text-end text-muted small fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Patrimonio")?.SaldoAnterior.ToString("C") ?? "₡0.00")</td>
+                                    <td class="text-end text-muted small fw-bold">@(Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Patrimonio")?.SaldoAnterior.ComoMoneda(Model.Reporte.Moneda) ?? 0m.ComoMoneda(Model.Reporte.Moneda))</td>
                                 }
                             </tr>
                         </tbody>
@@ -194,13 +195,13 @@
                                         var totalPatrimonio = Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Patrimonio")?.SaldoActual ?? 0;
                                         var suma = totalPasivo + totalPatrimonio;
                                     }
-                                    @suma.ToString("C")
+                                    @suma.ComoMoneda(Model.Reporte.Moneda)
                                 </td>
                                 @if (Model.FechaCorte2.HasValue)
                                 {
                                     var totalPasivoAnt = Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Pasivo")?.SaldoAnterior ?? 0;
                                     var totalPatrimonioAnt = Model.Reporte.Totales.FirstOrDefault(x => x.Clasificacion == "Patrimonio")?.SaldoAnterior ?? 0;
-                                    <td class="text-end text-muted small fw-bold">@((totalPasivoAnt + totalPatrimonioAnt).ToString("C"))</td>
+                                    <td class="text-end text-muted small fw-bold">@((totalPasivoAnt + totalPatrimonioAnt).ComoMoneda(Model.Reporte.Moneda))</td>
                                 }
                             </tr>
                         </tfoot>
