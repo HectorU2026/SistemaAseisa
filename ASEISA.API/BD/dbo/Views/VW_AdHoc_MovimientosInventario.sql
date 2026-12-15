@@ -1,7 +1,8 @@
-﻿
+
 -- MOVIMIENTOS INVENTARIO
 CREATE   VIEW dbo.VW_AdHoc_MovimientosInventario AS
 SELECT
+    mi.id_movimiento_inventario AS AdHocId1, CAST(0 AS int) AS AdHocId2,
     p.id_empresa AS IdEmpresa,
     mi.fecha_movimiento AS FechaMovimiento,
     mi.tipo_movimiento AS TipoMovimiento,

@@ -196,6 +196,8 @@ namespace DA
             }
         }
 
+        public Task<string> EmpresaAdHoc(int empresa) => _sqlConnection.QuerySingleAsync<string>("SELECT razon_social FROM dbo.EMPRESA WHERE id_empresa=@empresa", new { empresa });
+
         public async Task<List<DiccionarioVista>> ObtenerDiccionarioAsync()
         {
             var filas = await _sqlConnection.QueryAsync<dynamic>(
@@ -261,6 +263,8 @@ namespace DA
                 var diccionario = (IDictionary<string, object>)fila;
                 lista.Add(new Dictionary<string, object>(diccionario));
             }
+            request.Truncado=lista.Count>request.Limite;
+            if(request.Truncado)lista.RemoveRange(request.Limite,lista.Count-request.Limite);
             return lista;
         }
 

@@ -1,7 +1,8 @@
-﻿
+
 -- DETALLE FACTURAS
 CREATE   VIEW dbo.VW_AdHoc_DetalleFacturas AS
 SELECT
+    df.id_factura AS AdHocId1, df.id_producto AS AdHocId2, df.id_factura AS AdHocFacturaId,
     f.id_empresa AS IdEmpresa,
     f.numero_factura AS NumeroFactura,
     f.fecha_emision AS FechaEmision,

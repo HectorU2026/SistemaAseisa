@@ -485,6 +485,8 @@ public partial class ReportesApiService(HttpClient cliente, IConfiguration confi
             throw new InvalidOperationException(error);
         }
 
+        request.ConsultaId=respuesta.Headers.TryGetValues("X-AdHoc-Consulta",out var ids)?ids.FirstOrDefault():null;
+        request.Truncado=respuesta.Headers.TryGetValues("X-AdHoc-Truncado",out var tr)&&tr.FirstOrDefault()=="true";
         return await respuesta.Content.ReadFromJsonAsync<List<Dictionary<string, object>>>(_jsonOptions, cancelacion) ?? new();
     }
 

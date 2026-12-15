@@ -1,7 +1,8 @@
-﻿
+
 -- COMPRAS
 CREATE   VIEW dbo.VW_AdHoc_Compras AS
 SELECT
+    oc.id_orden_compra AS AdHocId1, CAST(0 AS int) AS AdHocId2,
     oc.id_empresa AS IdEmpresa,
     oc.numero_orden AS NumeroOrden,
     oc.fecha_emision AS FechaEmision,

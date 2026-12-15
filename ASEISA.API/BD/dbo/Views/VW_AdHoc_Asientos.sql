@@ -2,6 +2,7 @@
 -- ASIENTOS CONTABLES
 CREATE   VIEW dbo.VW_AdHoc_Asientos AS
 SELECT
+    da.id_linea AS AdHocId1, CAST(0 AS int) AS AdHocId2,
     ac.id_empresa AS IdEmpresa,
     ac.numero_asiento AS NumeroAsiento,
     ac.fecha_asiento AS FechaAsiento,

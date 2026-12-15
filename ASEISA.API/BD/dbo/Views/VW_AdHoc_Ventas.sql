@@ -1,7 +1,8 @@
-﻿
+
 CREATE   VIEW dbo.VW_AdHoc_Ventas
 AS
-SELECT 
+SELECT
+    v.id_venta AS AdHocId1, CAST(0 AS int) AS AdHocId2, v.id_venta AS AdHocVentaId,
     v.id_empresa AS id_empresa, -- <--- Necesario para el WHERE del SP
     v.numero_comprobante AS NumeroFactura,
     v.tipo_comprobante AS TipoComprobante,

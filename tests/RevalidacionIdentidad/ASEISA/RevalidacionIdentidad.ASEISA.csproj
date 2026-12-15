@@ -127,4 +127,4 @@
 <Compile Include="../../../ASEISA.Web/Web/Servicios/CuentaContableApiService.cs" Link="Producto/CuentaContableApiService.cs" />
 <Compile Include="../../../ASEISA.Web/Web/Pages/Contabilidad/Listado_CuentaContable.cshtml.cs" Link="Paginas/Listado_CuentaContable.cshtml.cs" />
 <Content Include="../../../ASEISA.Web/Web/Pages/Contabilidad/Listado_CuentaContable.cshtml" Link="Pages/Contabilidad/Listado_CuentaContable.cshtml" />
-</ItemGroup></Project>
+</ItemGroup><ItemGroup><Compile Include="../../../Compartido/Reportes/PresentacionAdHoc.cs" Link="Reportes/PresentacionAdHoc.cs" /></ItemGroup><ItemGroup><Compile Include="../../../ASEISA.API/Servicio/InstantaneasAdHoc.cs" Link="Reportes/InstantaneasAdHoc.cs" /></ItemGroup></Project>
