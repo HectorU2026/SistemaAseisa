@@ -22,6 +22,7 @@ builder.WebHost.UseUrls("http://127.0.0.1:0");builder.Logging.ClearProviders();
 builder.Services.AddScoped(_=>new BitacoraOperacionesApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddScoped(_=>new PanelPrincipalApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddScoped(_=>new ReportesApiService(new HttpClient(transporte),builder.Configuration));
+builder.Services.AddScoped(_=>new CuentaContableApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddAuthentication("Prueba").AddScheme<AuthenticationSchemeOptions,Autenticacion>("Prueba",_=>{}).AddCookie();
 builder.Services.AddHttpContextAccessor();builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler,Web.Seguridad.ManejadorPermisoPagina>();builder.Services.AddAuthorization(o=>o.AddPolicy("SES008",p=>p.RequireAuthenticatedUser().AddRequirements(new Web.Seguridad.RequisitoPermisoPagina())));builder.Services.AddRazorPages(o=>o.Conventions.AuthorizeFolder("/Reportes","SES008")).AddApplicationPart(typeof(AnalisisVentasModel).Assembly);
 await using var app=builder.Build();
@@ -164,8 +165,14 @@ foreach(var rol in new[]{"Administrador","Contador","Auxiliar","Comprador","Vend
  Check(home.Contains("aria-label=\"Acceder a Usuarios\"")==(rol=="Administrador"),"Usuarios enlazado sólo para administrador: "+rol);
  Check(!visible.Contains("Pendiente de integración")&&!visible.Contains("Plataforma en desarrollo")&&!visible.Contains("Entorno de desarrollo"),"no muestra mensajes obsoletos ni entorno falso: "+rol);
  using var cfg=await cliente.GetAsync("/Configuracion");var html=WebUtility.HtmlDecode(await cfg.Content.ReadAsStringAsync());var configuracion=rol is "Administrador" or "Contador" or "Auxiliar";
- Check(cfg.StatusCode==(configuracion?HttpStatusCode.OK:HttpStatusCode.Forbidden),"protección URL de configuración: "+rol);
- if(configuracion){Check(html.Contains("Ámbito de plataforma")&&!html.Contains("href=\"/Plataforma/Empresa"),"empresa reservada a plataforma: "+rol);Check(html.Contains("/Contabilidad/Catalogos/impuestos")&&html.Contains("/Contabilidad/Catalogos/periodos"),"rutas reales de catálogos: "+rol);Check(html.Contains("/TerminoPago/Listado_TerminoPago")== (rol=="Administrador"),"términos conserva permiso actual: "+rol);Check(html.Contains("/Contabilidad/Catalogos/configuracion")== (rol is "Administrador" or "Contador"),"parámetros conserva permiso actual: "+rol);}
+ Check(cfg.StatusCode==(rol=="Administrador"?HttpStatusCode.OK:configuracion?HttpStatusCode.Redirect:HttpStatusCode.Forbidden),"protección URL de configuración: "+rol);
+ if(configuracion){
+  Check(!html.Contains("href=\"/Plataforma/Empresa"),"empresa sigue reservada a plataforma: "+rol);
+  var contabHtml=await cliente.GetStringAsync("/Contabilidad/Index_Contabilidad");
+  Check(contabHtml.Contains("/Contabilidad/Catalogos/impuestos")&&contabHtml.Contains("/Contabilidad/Catalogos/periodos"),"catálogos accesibles en su módulo: "+rol);
+  Check(html.Contains("/TerminoPago/Listado_TerminoPago")== (rol=="Administrador"),"términos conserva permiso actual: "+rol);
+  Check(contabHtml.Contains("/Contabilidad/Catalogos/configuracion")== (rol is "Administrador" or "Contador"),"parámetros conserva permiso actual: "+rol);
+ }
 }
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
 using(var r=await cliente.GetAsync("/?handler=Datos")){var d=await r.Content.ReadFromJsonAsync<PanelPrincipalResponse>();Check(r.IsSuccessStatusCode&&d!.Empresa=="Empresa simulada","handler consulta servicio real y JSON tipado");Check(r.Headers.CacheControl?.NoStore==true,"datos del panel no se almacenan en caché");}
@@ -245,6 +252,20 @@ foreach(var cultura in new[]{"es-CR","en-US"}){
 }
 cliente.DefaultRequestHeaders.Remove("X-Cultura");
 
+
+// Configuración simplificada: mismos permisos de función, sin mantenimientos duplicados.
+foreach(var roles in new[]{"Administrador","Administrador|Vendedor","Administrador|Auxiliar","Contador","Auxiliar","Vendedor|Contador","Contador|Auxiliar","Comprador","Vendedor","Cliente","Superadministrador"}){
+ cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol",roles);
+ using var centroConfig=await cliente.GetAsync("/Configuracion");
+ var admin=roles.Split('|').Contains("Administrador");var contable=roles.Split('|').Any(r=>r is "Contador" or "Auxiliar");
+ if(admin){var html=WebUtility.HtmlDecode(await centroConfig.Content.ReadAsStringAsync());Check(centroConfig.IsSuccessStatusCode,"Configuración accesible "+roles);Check(html.Contains("/TerminoPago/Listado_TerminoPago")&&html.Contains("/MetodoPago/Listado_MetodoPago"),"dos catálogos conservados "+roles);Check(!html.Contains("Ámbito de plataforma")&&!html.Contains("<h3 class=\"h5 mt-3\">Impuestos")&&System.Text.RegularExpressions.Regex.Matches(html,"<article class=\"card h-100").Count==2,"sin tarjetas contables ni marcadores innecesarios "+roles);}
+ else if(contable)Check(centroConfig.StatusCode==HttpStatusCode.Redirect&&centroConfig.Headers.Location!.ToString().Contains("/Contabilidad/Index_Contabilidad"),"marcador anterior conserva acceso por Contabilidad "+roles);
+ else if(roles=="Superadministrador")Check(centroConfig.StatusCode==HttpStatusCode.Redirect&&centroConfig.Headers.Location!.ToString().StartsWith("/Plataforma"),"plataforma permanece separada");
+ else Check(centroConfig.StatusCode==HttpStatusCode.Forbidden,"no se amplían permisos de catálogos "+roles);
+ if(admin||contable){var contabilidad=await cliente.GetStringAsync("/Contabilidad/Index_Contabilidad");Check(contabilidad.Contains("/Contabilidad/Listado_CuentaContable")&&contabilidad.Contains("/Contabilidad/Listado_DistribucionAnalitica")&&contabilidad.Contains("/Contabilidad/Catalogos/impuestos")&&contabilidad.Contains("/Contabilidad/Catalogos/diarios")&&contabilidad.Contains("/Contabilidad/Catalogos/periodos"),"mantenimientos contables siguen accesibles "+roles);Check(contabilidad.Contains("/Contabilidad/Catalogos/configuracion")==roles.Split('|').Any(r=>r is "Administrador" or "Contador"),"parámetros contables conservan su autorización "+roles);if(!admin)Check(!contabilidad.Contains("href=\"/Configuracion\""),"menú sin grupo vacío de configuración "+roles);}
+}
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
+
 await app.StopAsync();Console.WriteLine("TOTAL="+total);
 
 public sealed class ApiSimulada:HttpMessageHandler
@@ -252,7 +273,7 @@ public sealed class ApiSimulada:HttpMessageHandler
  public int Solicitudes; public Uri? UltimaCartera; public Uri? UltimaCxP;
  public int ConsultasExistencias;public bool ExistenciasVacias;public int ConsultasCompras;public bool ComprasVacias;public int ConsultasCliente;public bool VacioCliente;public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
- Solicitudes++; if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value)); if(request.RequestUri!.AbsolutePath.Contains("ObtenerReporteCuentaPorCobrar"))UltimaCartera=request.RequestUri;
+ Solicitudes++; if(request.RequestUri!.AbsolutePath=="/api/CuentaContable")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(Array.Empty<CuentaContableApiService.CuentaFila>())}); if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value)); if(request.RequestUri!.AbsolutePath.Contains("ObtenerReporteCuentaPorCobrar"))UltimaCartera=request.RequestUri;
   if(request.RequestUri!.AbsolutePath.Contains("CuentaPorPagar")||request.RequestUri.AbsolutePath.Contains("CuentasPorPagar")||request.RequestUri.Query.Contains("reporte=cuentasporpagar")){
    UltimaCxP=request.RequestUri;
    if(request.RequestUri.AbsolutePath.Contains("Exportar"))return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent([1,2,3])});

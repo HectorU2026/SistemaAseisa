@@ -523,3 +523,11 @@ Consulta de sólo lectura en JACP-DESKTOP130 / ASEISA_BD, ID 5: existe un único
 Regresión final conjunta: 6989 comprobaciones aprobadas en 26 suites, sin fallidas. Incluye SES008 API/Web/Seguridad, revocación de identidad, restricciones de exportación, aislamiento y datos sensibles. Son pruebas aisladas con dobles SQL, no una certificación integral contra Azure. Logs: %TEMP%/ASEISA-Cierre-Azure-Pruebas-Final/.
 
 La prueba del script combinado se corrigió para tolerar exclusivamente CRLF/LF: conserva la igualdad de contenido y añade una comprobación de que un cambio SQL real siga siendo distinto. No se eliminaron ni deshabilitaron pruebas. Todos los cambios previos quedaron respaldados antes de preparar los commits independientes.
+
+## Confirmación manual posterior a publicación API/Web — 2026-12-14
+
+Resultados informados por el usuario desde Azure: navegación satisfactoria de Administrador, Contador, Auxiliar, Vendedor y Cliente; conservación de Contabilidad; Auxiliar autorizado en Existencias; Vendedor y Cliente reciben HTTP 403 en el Centro de Reportes. El usuario confirmó mediante SQL las siete asignaciones activas de Reportes: tres de Administrador (consultar, existencias, exportar), tres de Contador (consultar, existencias, exportar) y una de Auxiliar (existencias). Ninguna corresponde a Vendedor o Cliente. Esto coincide con el Excel oficial y la matriz SES-008, presente ya en f096cc2; no es una regresión de Configuración General.
+
+Límite explícito: NO se comprobó manualmente en Azure la denegación por acceso directo a exportaciones Excel/PDF del Auxiliar. Se conserva como comprobación manual pendiente, respaldada por la matriz y las pruebas automatizadas. Reejecución local de autorización: Web 2.361 y API 2.514 comprobaciones aprobadas; 4.875 en total con servicios/datos simulados, sin acceso a Azure. No sumar esta repetición como cobertura única adicional a la regresión general.
+
+Consulta corregida y conservada en scripts/Diagnostico-PermisosReportes-Azure.sql: las columnas de estado son ESTADO.nombre_estado (no ESTADO.nombre). Sólo contiene SELECT; no fue ejecutada por Codex. El catálogo ROL_PERMISO no sustituye la matriz de autorización por roles de Web/API.

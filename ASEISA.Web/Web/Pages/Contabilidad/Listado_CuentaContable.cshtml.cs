@@ -49,23 +49,23 @@ public class Listado_CuentaContableModel(CuentaContableApiService servicio) : Pa
         return Page();
     }
 
-    public async Task<IActionResult> OnPostCambiarEstadoAsync(int id, bool habilitar, CancellationToken ct)
+    public async Task<IActionResult> OnPostCambiarEstadoAsync(int id, bool? habilitar, CancellationToken ct)
     {
         if (!PuedeCambiarEstado) return Forbid();
-        if (!ModelState.IsValid || id <= 0) return BadRequest();
+        if (!ModelState.IsValid || id <= 0 || !habilitar.HasValue) return BadRequest();
         var token = User.FindFirst("Token")?.Value;
         if (string.IsNullOrWhiteSpace(token)) return RedirectToPage("/Seguridad/Login");
         try
         {
             Estados=await servicio.EstadosAsync(token,ct);
-            var error = await servicio.CambiarEstadoAsync(id, habilitar, token, ct);
+            var error = await servicio.CambiarEstadoAsync(id, habilitar.Value, token, ct);
             if (error is not null)
             {
                 TempData["ErrorCuenta"] = error;
-                return RedirectToPage();
+                return RedirectToPage("./Listado_CuentaContable", new { Busqueda, Estado });
             }
 
-            TempData["MensajeCuenta"] = habilitar ? "Cuenta contable habilitada con éxito."
+            TempData["MensajeCuenta"] = habilitar.Value ? "Cuenta contable habilitada con éxito."
                 : "Cuenta contable inhabilitada con éxito.";
             return RedirectToPage("./Listado_CuentaContable",
                 new { Busqueda, Estado });
@@ -77,7 +77,7 @@ public class Listado_CuentaContableModel(CuentaContableApiService servicio) : Pa
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         { TempData["ErrorCuenta"] = "No se encontró la cuenta contable."; }
         catch (Exception ex) when (EsErrorDeCarga(ex, ct))
-        { TempData["ErrorCuenta"] = "No fue posible cambiar el estado, debido a que la cuenta raíz se encuentra inhabilitada."; }
-        return RedirectToPage();
+        { TempData["ErrorCuenta"] = "No fue posible confirmar el cambio de estado. Consulte el registro antes de intentar nuevamente."; }
+        return RedirectToPage("./Listado_CuentaContable", new { Busqueda, Estado });
     }
 }
