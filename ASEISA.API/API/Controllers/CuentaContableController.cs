@@ -88,6 +88,16 @@ public sealed class FiltroCuentaContableAttribute : ExceptionFilterAttribute
 {
     public override void OnException(ExceptionContext context)
     {
+        if (context.Exception is SqlException sql)
+        {
+            var error = ASEISA.Errores.Api.ErroresSql.Traducir(sql.Number, sql.Procedure);
+            if (error.Codigo is "CUENTA_SUBCUENTAS_ACTIVAS" or "CUENTA_PRINCIPAL_INACTIVA")
+            {
+                context.Result = new ObjectResult(new { codigo = error.Codigo, mensaje = error.Mensaje }) { StatusCode = error.Estado };
+                context.ExceptionHandled = true;
+                return;
+            }
+        }
         int? estado = context.Exception switch
         {
             ValidationException => 400,

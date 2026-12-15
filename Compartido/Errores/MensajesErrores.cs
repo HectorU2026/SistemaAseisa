@@ -36,6 +36,8 @@ public static class MensajesErrores
         var baseError=Estado(estado);
         var mensaje=codigo switch {
             "CATALOGO_COTIZACION_NO_CONFIGURADO"=>"El estado inicial de cotización no está configurado o está duplicado. Contacte a la administración del sistema.",
+            "CUENTA_SUBCUENTAS_ACTIVAS"=>"No puede inhabilitar esta cuenta porque tiene subcuentas activas. Inhabilite primero las subcuentas.",
+            "CUENTA_PRINCIPAL_INACTIVA"=>"Para habilitar esta cuenta, habilite primero su cuenta principal.",
             "CONTABILIDAD_51502"=>"Revise los datos: cuentas, líneas, importes y campos obligatorios.",
             "CONTABILIDAD_51503"=>"El registro fue modificado. Vuelva a consultarlo antes de guardar.",
             "CONTABILIDAD_51505"=>"No se pueden realizar movimientos sin un período abierto. Revise también si hay borradores pendientes de cierre.",
