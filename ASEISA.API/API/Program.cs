@@ -158,6 +158,7 @@ builder.Services.AddScoped<IReportesFlujo, ReportesFlujo>();
 builder.Services.AddScoped<IActivoFijoDA, ActivoFijoDA>();
 builder.Services.AddScoped<IActivoFijoFlujo, ActivoFijoFlujo>();
 
+builder.Services.AddSingleton<Servicio.InstantaneasAdHoc>();
 var app = builder.Build();
 app.UseMiddleware<API.Seguridad.ErroresUsuariosMiddleware>();
 app.UseStatusCodePages(c=>ASEISA.Errores.Api.RespuestaErrorApi.Escribir(c.HttpContext,ASEISA.Errores.MensajesErrores.Estado(c.HttpContext.Response.StatusCode)));

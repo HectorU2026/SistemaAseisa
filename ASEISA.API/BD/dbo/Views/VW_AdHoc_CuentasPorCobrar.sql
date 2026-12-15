@@ -1,7 +1,8 @@
-﻿
+
 -- CUENTAS POR COBRAR
 CREATE   VIEW dbo.VW_AdHoc_CuentasPorCobrar AS
 SELECT
+    cxc.id_cuenta_cobrar AS AdHocId1, CAST(0 AS int) AS AdHocId2,
     cl.id_empresa AS IdEmpresa,
     cl.nombre_razon_social AS Cliente,
     cl.identificacion AS IdentificacionCliente,

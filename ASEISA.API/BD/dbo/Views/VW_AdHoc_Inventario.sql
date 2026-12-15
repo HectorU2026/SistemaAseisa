@@ -1,7 +1,8 @@
-﻿
+
 -- INVENTARIO
 CREATE   VIEW dbo.VW_AdHoc_Inventario AS
 SELECT
+    ex.id_existencia AS AdHocId1, CAST(0 AS int) AS AdHocId2,
     p.id_empresa AS IdEmpresa,
     p.codigo AS CodigoProducto,
     p.nombre AS Producto,

@@ -1,7 +1,8 @@
-﻿
+
 -- CUENTAS POR PAGAR
 CREATE   VIEW dbo.VW_AdHoc_CuentasPorPagar AS
 SELECT
+    cpp.id_cuenta_pagar AS AdHocId1, CAST(0 AS int) AS AdHocId2,
     oc.id_empresa AS IdEmpresa,
     pr.nombre_razon_social AS Proveedor,
     pr.identificacion AS IdentificacionProveedor,

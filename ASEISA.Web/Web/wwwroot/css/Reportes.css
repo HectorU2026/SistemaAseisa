@@ -1,4 +1,4 @@
-﻿
+
 .reporte-container {
     max-width: 1400px;
     margin: 0 auto;
@@ -437,3 +437,11 @@
  .reporte-cxc .kpi-card>div:last-child{min-width:0}
  .reporte-cxc .kpi-value{overflow-wrap:anywhere}
 }
+
+/* Constructor Ad-Hoc: reglas limitadas al componente. */
+.reporte-adhoc .adhoc-main{min-width:0;flex-basis:600px;}
+.reporte-adhoc th{min-width:130px;white-space:normal;}
+.reporte-adhoc td{white-space:nowrap;}
+.reporte-adhoc thead{position:sticky;top:0;background:#f8fafc;z-index:1;}
+.reporte-adhoc form{margin:0;}
+@media(max-width:767px){.reporte-adhoc .adhoc-sidebar{flex-basis:100%;position:static;max-height:none;}.reporte-adhoc .adhoc-main{flex-basis:100%;}}

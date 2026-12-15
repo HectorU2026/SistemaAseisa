@@ -19,9 +19,11 @@ namespace API.Controllers
     {
         private readonly IUsuarioFlujo _usuarioFlujo;
         private readonly IReportesFlujo _reportesFlujo;
+        private readonly InstantaneasAdHoc _instantaneas;
 
-        public ReportesController(IReportesFlujo reportesFlujo, IUsuarioFlujo usuarioFlujo)
+        public ReportesController(IReportesFlujo reportesFlujo, IUsuarioFlujo usuarioFlujo, InstantaneasAdHoc? instantaneas=null)
         {
+            _instantaneas=instantaneas??new InstantaneasAdHoc();
             _usuarioFlujo = usuarioFlujo;
             _reportesFlujo = reportesFlujo;
         }
@@ -455,12 +457,12 @@ namespace API.Controllers
                     var columnas = JsonSerializer.Deserialize<List<AdHocColumnaRequest>>(columnasJson);
                     var requestAdHoc = new AdHocRequest { Columnas = columnas! };
 
-                    var datosAdHoc = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, requestAdHoc);
+                    requestAdHoc.ConsultaId=filtros.GetValueOrDefault("consultaId");
+                    using var reserva=_instantaneas.Exportar();
+                    var consulta=_instantaneas.Leer(idEmpresa,contexto.Value.IdUsuario,requestAdHoc);
+                    var datosAdHoc=consulta.Filas;requestAdHoc.Truncado=consulta.Truncado;
 
-                    if (datosAdHoc == null || !datosAdHoc.Any())
-                        return BadRequest("No existen datos para exportar.");
-
-                    excelBytes = ExcelHelper.GenerarExcelGenerico(datosAdHoc, "Reporte Ad-Hoc", "ASEISA");
+                    excelBytes = ExportadorReporteAdHoc.Excel(datosAdHoc, requestAdHoc, consulta.Empresa, consulta.Diccionario);
                     nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                 }
                 else
@@ -489,19 +491,18 @@ namespace API.Controllers
 
             try
             {
-                var datos = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, request);
+                using var reserva=_instantaneas.Exportar();
+                var consulta = _instantaneas.Leer(idEmpresa, contexto.Value.IdUsuario, request);
+                var datos=consulta.Filas;request.Truncado=consulta.Truncado;
 
-                if (datos == null || !datos.Any())
-                    return BadRequest("No existen datos para exportar con las columnas seleccionadas.");
-
-                byte[] excelBytes = ExcelHelper.GenerarExcelGenerico(datos, "Reporte Ad-Hoc", "ASEISA");
+                byte[] excelBytes = ExportadorReporteAdHoc.Excel(datos, request, consulta.Empresa, consulta.Diccionario);
                 string nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
 
                 return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
             }
             catch (ValidationException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { codigo = (ex as ValidacionAdHocException)?.Codigo ?? "ADHOC_CONFIGURACION" });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -520,19 +521,18 @@ namespace API.Controllers
 
             try
             {
-                var datos = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, request);
+                using var reserva=_instantaneas.Exportar();
+                var consulta = _instantaneas.Leer(idEmpresa, contexto.Value.IdUsuario, request);
+                var datos=consulta.Filas;request.Truncado=consulta.Truncado;
 
-                if (datos == null || !datos.Any())
-                    return BadRequest("No existen datos para exportar con las columnas seleccionadas.");
-
-                byte[] pdfBytes = ExportadorReporteAdHoc.Pdf(datos, request);
+                byte[] pdfBytes = ExportadorReporteAdHoc.Pdf(datos, request, consulta.Empresa, consulta.Diccionario);
                 string nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
 
                 return File(pdfBytes, "application/pdf", nombreArchivo);
             }
             catch (ValidationException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { codigo = (ex as ValidacionAdHocException)?.Codigo ?? "ADHOC_CONFIGURACION" });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -557,11 +557,14 @@ namespace API.Controllers
             try
             {
                 var resultado = await _reportesFlujo.EjecutarReporteAsync(contexto.Value.IdEmpresa, request);
+                var datos=new InstantaneasAdHoc.Datos(resultado,await _reportesFlujo.ObtenerDiccionarioAsync(),await _reportesFlujo.EmpresaAdHoc(contexto.Value.IdEmpresa),request.Truncado);
+                Response.Headers["X-AdHoc-Consulta"]=_instantaneas.Guardar(contexto.Value.IdEmpresa,contexto.Value.IdUsuario,request,datos);
+                Response.Headers["X-AdHoc-Truncado"]=request.Truncado?"true":"false";
                 return Ok(resultado);
             }
             catch (ValidationException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { codigo = (ex as ValidacionAdHocException)?.Codigo ?? "ADHOC_CONFIGURACION" });
             }
             catch (UnauthorizedAccessException ex)
             {

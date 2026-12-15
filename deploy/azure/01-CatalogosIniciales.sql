@@ -246,7 +246,7 @@ BEGIN TRY
         AND c.name NOT LIKE 'Id%' AND c.name NOT LIKE 'id[_]%' THEN 1 ELSE 0 END,v.modulo,NULL
  FROM @vistas v JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+v.vista)
  JOIN sys.types t ON t.user_type_id=c.user_type_id
- WHERE c.name NOT IN('IdEmpresa','id_empresa')
+ WHERE c.name NOT IN('IdEmpresa','id_empresa') AND c.name NOT LIKE 'AdHoc%'
  AND NOT EXISTS(SELECT 1 FROM dbo.DICCIONARIO_DATOS d WHERE d.vista=v.vista AND d.columna=c.name);
  COMMIT TRANSACTION;
  SELECT N'Catálogos iniciales listos. Sin usuarios, empresas ni operaciones comerciales.' AS Resultado;

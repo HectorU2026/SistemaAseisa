@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE dbo.ObtenerDiccionarioDatos
+CREATE   PROCEDURE dbo.ObtenerDiccionarioDatos
 AS
 BEGIN
     SELECT 
@@ -9,5 +9,6 @@ BEGIN
         tipo_dato AS TipoDato,
         es_medida AS EsMedida
     FROM dbo.DICCIONARIO_DATOS
+    WHERE columna NOT LIKE 'AdHoc%'
     ORDER BY modulo, vista, columna;
 END

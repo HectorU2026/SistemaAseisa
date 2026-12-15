@@ -193,6 +193,27 @@ foreach(var pagina in new[]{"TablasDinamicas","ReporteAdHoc"}){
  foreach(var rol in new[]{"Administrador","Contador","Vendedor|Contador"}){cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol",rol);var html=await cliente.GetStringAsync("/Reportes/"+pagina);Check(html.Contains("VW_AdHoc_Prueba")&&html.Contains("__RequestVerificationToken"),"nuevo reporte renderiza fuente y antiforgery "+pagina+rol);}
  cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");foreach(var estado in new[]{HttpStatusCode.Forbidden,HttpStatusCode.ServiceUnavailable}){transporte.Error=estado;Check((await cliente.GetAsync("/Reportes/"+pagina)).StatusCode==estado,"nuevo reporte conserva error central "+pagina+estado);}transporte.Error=null;
 }
+// Constructor Ad-Hoc: Razor real, antiforgery y binding, servicios externos simulados.
+cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");
+string TokenAdHoc(string html){var m=System.Text.RegularExpressions.Regex.Match(html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");return WebUtility.HtmlDecode(m.Groups[1].Value);}
+var inicioAdHoc=WebUtility.HtmlDecode(await cliente.GetStringAsync("/Reportes/ReporteAdHoc"));
+Check(inicioAdHoc.Contains("Consulta todavía no ejecutada")&&!inicioAdHoc.Contains("id=\"exportacionesAdHoc\""),"AdHoc inicial sin exportaciones");
+var tokenAdHoc=TokenAdHoc(inicioAdHoc);var columnaAdHoc=System.Text.Json.JsonSerializer.Serialize(new{Vista="VW_AdHoc_Prueba",Columna="Monto"});
+async Task<string> EjecutarAdHoc(bool columnas=true){var pares=new List<KeyValuePair<string,string>>{new("__RequestVerificationToken",tokenAdHoc),new("Modulo","Ventas")};if(columnas)pares.Add(new("ColumnasSeleccionadasJson",columnaAdHoc));using var r=await cliente.PostAsync("/Reportes/ReporteAdHoc?handler=Ejecutar",new FormUrlEncodedContent(pares));Check(r.StatusCode==HttpStatusCode.OK,"AdHoc POST válido conserva página");return WebUtility.HtmlDecode(await r.Content.ReadAsStringAsync());}
+var resultadoAdHoc=await EjecutarAdHoc();
+Check(resultadoAdHoc.Contains("1 registro · Ventas")&&!resultadoAdHoc.Contains("1 registros"),"AdHoc singular correcto");
+Check(resultadoAdHoc.Contains("consulta-sintetica"),"Razor conserva el identificador de instantánea emitido por API");
+Check(resultadoAdHoc.Contains("value=\"Ventas\" selected")&&resultadoAdHoc.Contains("VW_AdHoc_Prueba"),"AdHoc módulo/columnas conservados");
+Check(System.Text.RegularExpressions.Regex.Matches(resultadoAdHoc,"Exportar a Excel").Count==1&&System.Text.RegularExpressions.Regex.Matches(resultadoAdHoc,"Exportar a PDF").Count==1,"AdHoc un botón por formato");
+Check(resultadoAdHoc.Contains("reporte-adhoc.js")&&!resultadoAdHoc.Contains("reporte-adhoc.css"),"AdHoc scripts seguros y CSS existente");
+transporte.AdHocVacio=true;var vacioAdHoc=await EjecutarAdHoc();Check(vacioAdHoc.Contains("Consulta ejecutada correctamente. No existen registros")&&vacioAdHoc.Contains("Exportar a Excel"),"AdHoc vacío válido exportable");transporte.AdHocVacio=false;
+transporte.AdHocFalla=true;var fallidoAdHoc=await EjecutarAdHoc();Check(fallidoAdHoc.Contains("relación configurada")&&fallidoAdHoc.Contains("value=\"Ventas\" selected")&&!fallidoAdHoc.Contains("id=\"exportacionesAdHoc\""),"AdHoc error funcional conserva selección sin exportar");transporte.AdHocFalla=false;
+var sinColumnasAdHoc=await EjecutarAdHoc(false);Check(sinColumnasAdHoc.Contains("Debe seleccionar al menos una columna"),"AdHoc selección mínima");
+foreach(var formato in new[]{"Excel","Pdf"}){using var x=await cliente.PostAsync("/Reportes/ReporteAdHoc?handler=Exportar"+formato,new FormUrlEncodedContent(new Dictionary<string,string>{{"__RequestVerificationToken",tokenAdHoc},{"Modulo","Ventas"},{"columnasJson",System.Text.Json.JsonSerializer.Serialize(new[]{columnaAdHoc})}}));Check(x.IsSuccessStatusCode&&x.Content.Headers.ContentDisposition is not null,"AdHoc exporta selección con antiforgery "+formato);}
+transporte.AdHocFalla=true;using(var x=await cliente.PostAsync("/Reportes/ReporteAdHoc?handler=ExportarPdf",new FormUrlEncodedContent(new Dictionary<string,string>{{"__RequestVerificationToken",tokenAdHoc},{"Modulo","Ventas"},{"columnasJson",System.Text.Json.JsonSerializer.Serialize(new[]{columnaAdHoc})}}))){var html=WebUtility.HtmlDecode(await x.Content.ReadAsStringAsync());Check(x.IsSuccessStatusCode&&html.Contains("value=\"Ventas\" selected")&&html.Contains("VW_AdHoc_Prueba"),"AdHoc exportación fallida conserva configuración sin redirección");}transporte.AdHocFalla=false;
+using(var x=await cliente.PostAsync("/Reportes/ReporteAdHoc?handler=Ejecutar",new FormUrlEncodedContent(new Dictionary<string,string>{{"Modulo","Ventas"}})))Check(x.StatusCode==HttpStatusCode.BadRequest,"AdHoc antiforgery activo");
+using(var x=await cliente.PostAsync("/Reportes/ReporteAdHoc?handler=Ejecutar",new FormUrlEncodedContent(new Dictionary<string,string>{{"__RequestVerificationToken",tokenAdHoc}}))){Check((await x.Content.ReadAsStringAsync()).Contains("Debe seleccionar al menos una columna"),"AdHoc constructor inicial conserva selección mínima sin módulo");}
+var limpioAdHoc=await cliente.GetStringAsync("/Reportes/ReporteAdHoc");Check(limpioAdHoc.Contains("data-estado=\"inicial\""),"AdHoc Limpiar vuelve a estado inicial");
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Contador");var cartera=WebUtility.HtmlDecode(await cliente.GetStringAsync("/Reportes/ReporteCuentasPorCobrar"));Check(cartera.Contains("CRC")&&cartera.Contains("USD")&&cartera.Contains(103000m.ToString("N2",System.Globalization.CultureInfo.GetCultureInfo("es-CR")))&&cartera.Contains("80,00"),"CxC real Razor separado por moneda");var idsCartera=System.Text.RegularExpressions.Regex.Matches(cartera,"id=\"(collapse-cli-[^\"]+)\"").Select(m=>m.Groups[1].Value).ToArray();Check(idsCartera.Length==2&&idsCartera.Distinct().Count()==2,"acordeones únicos para el mismo cliente en monedas distintas");
 Check(cartera.Contains("no reconstruye saldos históricos"),"CxC real aclara fecha de referencia");
 // Fechas CxC: páginas Razor reales, sin llamadas a una API real.
@@ -270,6 +291,7 @@ await app.StopAsync();Console.WriteLine("TOTAL="+total);
 
 public sealed class ApiSimulada:HttpMessageHandler
 {
+ public bool AdHocVacio,AdHocFalla;
  public int Solicitudes; public Uri? UltimaCartera; public Uri? UltimaCxP;
  public int ConsultasExistencias;public bool ExistenciasVacias;public int ConsultasCompras;public bool ComprasVacias;public int ConsultasCliente;public bool VacioCliente;public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
@@ -287,6 +309,12 @@ public sealed class ApiSimulada:HttpMessageHandler
   if(!Error.HasValue&&request.RequestUri!.AbsolutePath=="/api/Reportes/Diccionario")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(new[]{new DiccionarioVista{Vista="VW_AdHoc_Prueba",Modulo="Ventas",Columnas=[new(){Columna="Monto",NombreAmigable="Monto",TipoDato="decimal",EsMedida=true}]}})});
   if(!Error.HasValue&&request.RequestUri!.AbsolutePath=="/api/Reportes/ObtenerReporteCuentaPorCobrar")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(ConsolidacionCuentasPorCobrar.Crear(new[]{new ReporteCuentaPorCobrarDetalle{IdCuentaCobrar=1,IdCliente=1,Cliente="Cliente multimoneda",NumeroFactura="FAC-CRC",Moneda="CRC",MontoOriginal=113000,SaldoPendiente=103000,EstadoVencimiento="Vigente"},new(){IdCuentaCobrar=2,IdCliente=1,Cliente="Cliente multimoneda",NumeroFactura="FAC-USD",Moneda="USD",MontoOriginal=100,SaldoPendiente=80,EstadoVencimiento="Vencida"}},DateTime.Today))});
   if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value));
+  if(request.RequestUri!.AbsolutePath.StartsWith("/api/Reportes/")&&(request.RequestUri.AbsolutePath.EndsWith("/Ejecutar")||request.RequestUri.AbsolutePath.Contains("/ExportarAdHoc"))){
+   if(AdHocFalla)return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest){Content=JsonContent.Create(new{codigo="ADHOC_RELACION"})});
+   if(request.RequestUri.AbsolutePath.EndsWith("/Ejecutar")){var consulta=new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(AdHocVacio?new object[]{}:new object[]{new{Monto=107350m}})};consulta.Headers.Add("X-AdHoc-Consulta","consulta-sintetica");consulta.Headers.Add("X-AdHoc-Truncado","false");return Task.FromResult(consulta);}
+   var exportado=new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent([1,2,3])};exportado.Content.Headers.ContentDisposition=new("attachment"){FileNameStar="AdHoc-prueba.pdf"};return Task.FromResult(exportado);
+  }
+
   if(request.RequestUri!.AbsolutePath.StartsWith("/api/Reportes/Existencias")){
    var existenciasDatos=new ExistenciasResponse{Empresa="Empresa Prueba",Catalogos=new(){Productos=[new(){IdProducto=1,Codigo="PROD-000000000001",Nombre="Bien de prueba"}],Bodegas=[new(){IdBodega=2,Nombre="Bodega principal"}],Tipos=["bienes","servicios","combo"]}};
    if(request.RequestUri.AbsolutePath.EndsWith("Catalogos"))return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(existenciasDatos.Catalogos)});

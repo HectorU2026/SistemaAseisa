@@ -35,6 +35,12 @@ public static class MensajesErrores
     {
         var baseError=Estado(estado);
         var mensaje=codigo switch {
+            "ADHOC_INSTANTANEA_LIMITE"=>"No hay espacio disponible para conservar esta consulta. Espere cinco minutos o reduzca columnas y límite.",
+            "ADHOC_INSTANTANEA_CADUCADA"=>"La consulta caducó o no está disponible. Genere nuevamente el reporte antes de exportar.",
+            "ADHOC_CONFIGURACION"=>"Revise el módulo y las columnas permitidas. Seleccione entre 1 y 64 columnas y un límite entre 1 y 10000.",
+            "ADHOC_DUPLICADA"=>"No seleccione la misma columna más de una vez.",
+            "ADHOC_ALIAS"=>"Las columnas seleccionadas tienen nombres de salida repetidos. Seleccione una combinación sin ambigüedades.",
+            "ADHOC_RELACION"=>"No existe una relación configurada y verificable entre estas fuentes. Conserve su selección y consulte cada origen por separado mientras se configura la relación.",
             "CATALOGO_COTIZACION_NO_CONFIGURADO"=>"El estado inicial de cotización no está configurado o está duplicado. Contacte a la administración del sistema.",
             "CUENTA_SUBCUENTAS_ACTIVAS"=>"No puede inhabilitar esta cuenta porque tiene subcuentas activas. Inhabilite primero las subcuentas.",
             "CUENTA_PRINCIPAL_INACTIVA"=>"Para habilitar esta cuenta, habilite primero su cuenta principal.",
