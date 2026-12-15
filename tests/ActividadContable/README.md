@@ -1,0 +1,3 @@
+# Pruebas de actividad contable
+
+Ejecutor optativo con escrituras exclusivamente en una NUEVA base LocalDB sintética vacía ASEISA_Cobros_Pruebas_yyyyMMddHHmmss. ASEISA_PRUEBA_ACTIVIDAD_SQL se establece sólo en el proceso local; rechaza servidores reales/Azure y bases con empresas existentes. Instala únicamente la fixture sintética de tests/CircuitoCobros para esta base nueva. No forma parte del runner general sin SQL. Ejecuta la API local Release/Production con HTTPS localhost y JWT de prueba; valida actividad, roles, empresa, rowversion, dependencias de cuentas raíz y diario usado, auditoría y conservación de historia. Nunca usar ASEISA_BD ni datos reales.

@@ -33,7 +33,7 @@ internal static class PruebasFlujoLogin
         var transporte=new ApiFalsa();builder.Services.AddSingleton(transporte);
         builder.Services.AddTransient<ErroresHttpHandler>();
         builder.Services.ConfigureHttpClientDefaults(c=>c.AddHttpMessageHandler<ErroresHttpHandler>().ConfigurePrimaryHttpMessageHandler(()=>transporte));
-        builder.Configuration["ApiEndPoints:UrlBase"]="https://api.example.invalid/api";builder.Services.AddHttpClient<ContabilidadApiService>();builder.Services.AddHttpClient();builder.Services.AddHttpClient("SesionSeguridad");builder.Services.AddHttpClient<PlataformaApiService>();builder.Services.AddHttpClient<ComprasApiService>();builder.Services.AddHttpClient<ProductoApiService>();builder.Services.AddHttpClient<FacturaApiService>();builder.Services.AddHttpClient<TerminoPagoApiService>();
+        builder.Configuration["ApiEndPoints:UrlBase"]="https://api.example.invalid/api";builder.Services.AddHttpClient<ContabilidadApiService>();builder.Services.AddHttpClient<CuentaContableApiService>();builder.Services.AddHttpClient();builder.Services.AddHttpClient("SesionSeguridad");builder.Services.AddHttpClient<PlataformaApiService>();builder.Services.AddHttpClient<ComprasApiService>();builder.Services.AddHttpClient<ProductoApiService>();builder.Services.AddHttpClient<FacturaApiService>();builder.Services.AddHttpClient<TerminoPagoApiService>();
         builder.Services.AddScoped<SesionCookieEvents>();builder.Services.AddScoped<EventosCookieErrores>();builder.Services.AddScoped<RenderizadorErrores>();
         builder.Services.AddAuthentication("Cookies").AddCookie(o=>{o.LoginPath="/Seguridad/Login";o.EventsType=typeof(EventosCookieErrores);});
         builder.Services.AddRazorPages(o=>{o.Conventions.AuthorizeFolder("/");foreach(var p in new[]{"/Seguridad/Login","/Seguridad/Logout","/Error"})o.Conventions.AllowAnonymousToPage(p);}).AddMvcOptions(o=>o.Filters.Add<FiltroErroresPagina>());
@@ -316,6 +316,37 @@ internal static class PruebasFlujoLogin
         var periodoGuardado=await Enviar("/Contabilidad/Catalogos/periodos?handler=Periodo","POST",periodoCampos);Caso(periodoGuardado.Estado==302&&transporte.PeriodosGenerados==1,"Períodos válidos no validan formularios de catálogos ajenos");
         periodosPagina=await Enviar("/Contabilidad/Catalogos/periodos");periodoCampos["__RequestVerificationToken"]=Antiforgery(periodosPagina);periodoCampos["Anio"]="1899";periodoGuardado=await Enviar("/Contabilidad/Catalogos/periodos?handler=Periodo","POST",periodoCampos);
         Caso(periodoGuardado.Estado==400&&periodoGuardado.Html.Contains("año entre 1900 y 9998")&&periodoGuardado.Html.Contains("value=\"1899\"")&&transporte.PeriodosGenerados==1,"Año inválido conserva formulario y muestra validación específica");
+
+        // Enviar los valores realmente renderizados, no un booleano escrito a mano.
+        foreach(var apartado in new[]{"impuestos","diarios"})foreach(var habilitar in new[]{false,true}){
+            var paginaActividad=await Enviar("/Contabilidad/Catalogos/"+apartado);
+            var actionForm=Regex.Match(paginaActividad.Html,@"<form[^>]*action=""[^""]*handler=Actividad[^""]*""[^>]*>([\s\S]*?)</form>").Groups[1].Value;
+            var objetivo=Regex.Match(actionForm,@"name=""habilitar""[^>]*value=""([^""]*)""").Groups[1].Value;
+            Caso(objetivo==habilitar.ToString().ToLowerInvariant(),"HTML actividad "+apartado+" serializa booleano explícito "+habilitar);
+            var camposEstado=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(paginaActividad)},{"registro","1"},{"habilitar",objetivo},{"version",Convert.ToBase64String(new byte[8])}};
+            var cambio=await Enviar("/Contabilidad/Catalogos/"+apartado+"?handler=Actividad","POST",camposEstado);
+            Caso(cambio.Estado==302&&(apartado=="impuestos"?transporte.ImpuestoActivo:transporte.DiarioActivo)==habilitar,"POST real "+apartado+" llega a API y cambia sólo actividad "+habilitar);
+        }
+        foreach(var apartado in new[]{"impuestos","diarios"})foreach(var incorrecto in new[]{"","no-es-bool"}){
+            var antes=transporte.Actividades;var paginaActividad=await Enviar("/Contabilidad/Catalogos/"+apartado);
+            var rechazo=await Enviar("/Contabilidad/Catalogos/"+apartado+"?handler=Actividad","POST",new(){{"__RequestVerificationToken",Antiforgery(paginaActividad)},{"registro","1"},{"habilitar",incorrecto},{"version",Convert.ToBase64String(new byte[8])}});
+            Caso(rechazo.Estado==400&&transporte.Actividades==antes,"actividad inválida no escribe "+apartado);
+        }
+        var cuentaPagina=await Enviar("/Contabilidad/Listado_CuentaContable");
+        foreach(var habilitar in new[]{false,true}){
+            var cambio=await Enviar("/Contabilidad/Listado_CuentaContable?handler=CambiarEstado&Busqueda=Caja&Estado=1","POST",new(){{"__RequestVerificationToken",Antiforgery(cuentaPagina)},{"id","1"},{"habilitar",habilitar.ToString().ToLowerInvariant()}});
+            Caso(cambio.Estado==302&&transporte.AccionCuenta==(habilitar?"habilitar":"inhabilitar"),"Cuenta envía acción explícita "+habilitar);
+        }
+        transporte.ErrorCuenta=HttpStatusCode.Conflict;
+        var bloqueoCuenta=await Enviar("/Contabilidad/Listado_CuentaContable?handler=CambiarEstado&Busqueda=Caja&Estado=1","POST",new(){{"__RequestVerificationToken",Antiforgery(cuentaPagina)},{"id","1"},{"habilitar","false"}});
+        var conservaCuenta=await Enviar("/Contabilidad/Listado_CuentaContable?Busqueda=Caja&Estado=1");
+        Caso(bloqueoCuenta.Estado==302&&conservaCuenta.Html.Contains("subcuentas activas"),"restricción de cuenta conserva mensaje funcional");
+        transporte.ErrorCuenta=HttpStatusCode.ServiceUnavailable;
+        await Enviar("/Contabilidad/Listado_CuentaContable?handler=CambiarEstado","POST",new(){{"__RequestVerificationToken",Antiforgery(cuentaPagina)},{"id","1"},{"habilitar","false"}});
+        conservaCuenta=await Enviar("/Contabilidad/Listado_CuentaContable");
+        Caso(!conservaCuenta.Html.Contains("cuenta raíz se encuentra inhabilitada"),"fallo técnico no se atribuye falsamente a la principal");
+        transporte.ErrorCuenta=null;
+
         var actividad=await Enviar("/Contabilidad/Catalogos/impuestos");
         var actividadCampos=new Dictionary<string,string>{{"__RequestVerificationToken",Antiforgery(actividad)},{"registro","1"},{"habilitar","false"},{"version",Convert.ToBase64String(new byte[8])}};
         transporte.ConflictoActividad=true;
@@ -344,6 +375,7 @@ internal static class PruebasFlujoLogin
     private sealed class ApiFalsa:HttpMessageHandler{
         public bool RutaExistenciaNoEncontrada;
         public Abstracciones.Modelos.CotizacionRequest? CotizacionRecibida;public bool CatalogoCotizacionAusente,FalloCotizacion;public int CotizacionesEditadas;public int CotizacionesGuardadas;public int RecepcionesEnviadas;public bool Comprador;public bool CompraListaFacturar,CompraParcial,CompraContado,FacturaRegistrada,FacturaFallo;public int FacturasCompraGuardadas;public int DiariosGuardados,ImpuestosGuardados,ConfiguracionesGuardadas,PeriodosGenerados;public bool DiarioRechazado;public bool Super,NoDisponible,Revocada,Multirrol,Cliente;public bool CompraCancelada,ConflictoCompra,FalloCatalogo;public int ComprasGuardadas,ComprasEditadas,ComprasConsultadas;public bool CompraConTotalesManipulados;public HttpStatusCode EstadoTerminos=HttpStatusCode.OK,EstadoCuentas=HttpStatusCode.OK;public int FacturasConsultadas,Pagos;public string? CodigoCobro;public bool FalloCobroTecnico;public int SolicitudesCobro;public bool PagoRechazado,ClientesVacios;private string tokenEmitido="";public bool JwtIncorrecto;public int Auxiliares,Logins;public HttpStatusCode EstadoLogin=HttpStatusCode.OK;
+        public bool ImpuestoActivo=true,DiarioActivo=true; public int Actividades; public string? AccionCuenta;public HttpStatusCode? ErrorCuenta;
         public bool ConflictoActividad;public bool AsientoRevertido;public int CorreccionesContables;public int EstadosContables;public int AsientosEditados;public HttpStatusCode FalloEstadoContable=HttpStatusCode.OK;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
             var rol=Super?"Superadministrador":Cliente?"Cliente":Comprador?"Comprador":"Administrador";var roles=Multirrol&&!Cliente?new[]{"Administrador","Contador"}:new[]{rol};
@@ -358,15 +390,21 @@ internal static class PruebasFlujoLogin
                 var jwt=new JwtSecurityToken(claims:claims,expires:DateTime.UtcNow.AddMinutes(10));
                 tokenEmitido=new JwtSecurityTokenHandler().WriteToken(jwt);return Json(new{ValidacionExitosa=true,AccessToken=tokenEmitido});
             }
-            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/impuestos/1")return ConflictoActividad?new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51503",mensaje="El registro fue modificado. Vuelva a consultarlo antes de guardar."})}:Json(1);
-            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/catalogos")return Json(new Abstracciones.Modelos.CatalogosContabilidad{Diarios=[new(){Id=1,Tipo="Compras",Nombre="Compras",Activo=true},new(){Id=2,Tipo="Ventas",Nombre="Ventas",Activo=true},new(){Id=3,Tipo="Bancos",Nombre="Bancos",Activo=true}],Distribuciones=[new(){Id=1,Nombre="Distribución sintética",Activo=true}],Impuestos=[new(){Id=1,Nombre="IVA",Porcentaje=13,Activo=true,Version=new byte[8]}],Cuentas=[new(){Id=1,Nombre="Caja General",Activo=true,Movimientos=true},new(){Id=2,Nombre="Otros ingresos",Activo=true,Movimientos=true},new(){Id=3,Nombre="Otros gastos",Activo=true,Movimientos=true}]});
+            if(request.RequestUri.AbsolutePath is "/api/Contabilidad/impuestos/1" or "/api/Contabilidad/diarios/1"){
+                if(ConflictoActividad)return new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51503",mensaje="El registro fue modificado. Vuelva a consultarlo antes de guardar."})};
+                using var contenido=JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));var activo=contenido.RootElement.GetProperty("activo").GetBoolean();Actividades++;if(request.RequestUri.AbsolutePath.Contains("impuestos"))ImpuestoActivo=activo;else DiarioActivo=activo;return Json(1);
+            }
+            if(request.RequestUri.AbsolutePath=="/api/CuentaContable")return Json(new[]{new CuentaContableApiService.CuentaFila(1,"1.01","Caja","Activo","Deudora",1,1,"Activo",null,null,false,null,null)});
+            if(request.RequestUri.AbsolutePath.StartsWith("/api/CuentaContable/1/")){AccionCuenta=request.RequestUri.Segments.Last();return ErrorCuenta.HasValue?new(ErrorCuenta.Value){Content=JsonContent.Create(new{codigo="CUENTA_SUBCUENTAS_ACTIVAS",mensaje="No puede inhabilitar esta cuenta porque tiene subcuentas activas. Inhabilite primero las subcuentas."})}:new(HttpStatusCode.NoContent);}
+
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/catalogos")return Json(new Abstracciones.Modelos.CatalogosContabilidad{Diarios=[new(){Id=1,Tipo="Compras",Nombre="Compras",Prefijo="COM",Efectivo=1,Ganancia=2,Perdida=3,Activo=DiarioActivo,Version=new byte[8]},new(){Id=2,Tipo="Ventas",Nombre="Ventas",Prefijo="VEN",Efectivo=1,Ganancia=2,Perdida=3,Activo=true,Version=new byte[8]},new(){Id=3,Tipo="Bancos",Nombre="Bancos",Prefijo="BAN",Efectivo=1,Ganancia=2,Perdida=3,Activo=true,Version=new byte[8]}],Distribuciones=[new(){Id=1,Nombre="Distribución sintética",Activo=true}],Impuestos=[new(){Id=1,Nombre="IVA",Porcentaje=13,Activo=ImpuestoActivo,Version=new byte[8]}],Cuentas=[new(){Id=1,Nombre="Caja General",Activo=true,Movimientos=true},new(){Id=2,Nombre="Otros ingresos",Activo=true,Movimientos=true},new(){Id=3,Nombre="Otros gastos",Activo=true,Movimientos=true}]});
             if(request.RequestUri.AbsolutePath=="/api/Contabilidad/diarios"){if(DiarioRechazado)return new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51506",mensaje="Ya existe un registro con ese nombre o prefijo."})};var d=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.DiarioContable>(cancellationToken:ct);if(d?.Tipo!="Compras"||d.Nombre!="Diario de compras"||d.Prefijo!="COM"||d.Efectivo!=1||d.Ganancia!=2||d.Perdida!=3)throw new Exception("Contrato de diario incorrecto");DiariosGuardados++;return Json(1);}
             if(request.RequestUri.AbsolutePath=="/api/Contabilidad/impuestos"){ImpuestosGuardados++;return Json(1);}
             if(request.RequestUri.AbsolutePath=="/api/Contabilidad/configuracion"){ConfiguracionesGuardadas++;return Json(1);}
             if(request.RequestUri.AbsolutePath=="/api/Contabilidad/periodos/2026"){PeriodosGenerados++;return Json(1);}
             if(request.Headers.Authorization?.Scheme!="Bearer"||request.Headers.Authorization.Parameter!=tokenEmitido)JwtIncorrecto=true;
             if(request.RequestUri.AbsolutePath.EndsWith("/Sesion"))return Revocada?new(HttpStatusCode.Unauthorized){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:NoDisponible?new(HttpStatusCode.ServiceUnavailable){Content=new StringContent("{}",Encoding.UTF8,"application/json")}:Json(new{IdUsuario=7,IdEmpresa=Super?(int?)null:8,NombreUsuario="persona",Correo="persona@example.invalid",Roles=roles,ExpiraUtc=DateTimeOffset.UtcNow.AddMinutes(10)});
-            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/catalogos")return Json(new Abstracciones.Modelos.CatalogosContabilidad{Diarios=[new(){Id=1,Tipo="Compras",Nombre="Compras",Activo=true},new(){Id=2,Tipo="Ventas",Nombre="Ventas",Activo=true},new(){Id=3,Tipo="Bancos",Nombre="Bancos",Activo=true}],Distribuciones=[new(){Id=1,Nombre="Distribución sintética",Activo=true}],Cuentas=[new(){Id=1,Nombre="Caja General",Activo=true,Movimientos=true},new(){Id=2,Nombre="Otros ingresos",Activo=true,Movimientos=true},new(){Id=3,Nombre="Otros gastos",Activo=true,Movimientos=true}]});
+            if(request.RequestUri.AbsolutePath=="/api/Contabilidad/catalogos")return Json(new Abstracciones.Modelos.CatalogosContabilidad{Diarios=[new(){Id=1,Tipo="Compras",Nombre="Compras",Prefijo="COM",Efectivo=1,Ganancia=2,Perdida=3,Activo=DiarioActivo,Version=new byte[8]},new(){Id=2,Tipo="Ventas",Nombre="Ventas",Prefijo="VEN",Efectivo=1,Ganancia=2,Perdida=3,Activo=true,Version=new byte[8]},new(){Id=3,Tipo="Bancos",Nombre="Bancos",Prefijo="BAN",Efectivo=1,Ganancia=2,Perdida=3,Activo=true,Version=new byte[8]}],Distribuciones=[new(){Id=1,Nombre="Distribución sintética",Activo=true}],Cuentas=[new(){Id=1,Nombre="Caja General",Activo=true,Movimientos=true},new(){Id=2,Nombre="Otros ingresos",Activo=true,Movimientos=true},new(){Id=3,Nombre="Otros gastos",Activo=true,Movimientos=true}]});
             if(request.RequestUri.AbsolutePath=="/api/Contabilidad/diarios"){if(DiarioRechazado)return new(HttpStatusCode.Conflict){Content=JsonContent.Create(new{codigo="CONTABILIDAD_51506",mensaje="Ya existe un registro con ese nombre o prefijo."})};var d=await request.Content!.ReadFromJsonAsync<Abstracciones.Modelos.DiarioContable>(cancellationToken:ct);if(d?.Tipo!="Compras"||d.Nombre!="Diario de compras"||d.Prefijo!="COM"||d.Efectivo!=1||d.Ganancia!=2||d.Perdida!=3)throw new Exception("Contrato de diario incorrecto");DiariosGuardados++;return Json(1);}
             if(request.RequestUri.AbsolutePath=="/api/Contabilidad/impuestos"){ImpuestosGuardados++;return Json(1);}
             if(request.RequestUri.AbsolutePath=="/api/Contabilidad/configuracion"){ConfiguracionesGuardadas++;return Json(1);}
