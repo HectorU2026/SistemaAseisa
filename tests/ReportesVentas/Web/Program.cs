@@ -23,11 +23,12 @@ builder.Services.AddScoped(_=>new BitacoraOperacionesApiService(new HttpClient(t
 builder.Services.AddScoped(_=>new PanelPrincipalApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddScoped(_=>new ReportesApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddScoped(_=>new CuentaContableApiService(new HttpClient(transporte),builder.Configuration));
+builder.Services.AddScoped(_=>new ContabilidadApiService(new HttpClient(transporte),builder.Configuration));
 builder.Services.AddAuthentication("Prueba").AddScheme<AuthenticationSchemeOptions,Autenticacion>("Prueba",_=>{}).AddCookie();
 builder.Services.AddHttpContextAccessor();builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler,Web.Seguridad.ManejadorPermisoPagina>();builder.Services.AddAuthorization(o=>o.AddPolicy("SES008",p=>p.RequireAuthenticatedUser().AddRequirements(new Web.Seguridad.RequisitoPermisoPagina())));builder.Services.AddRazorPages(o=>o.Conventions.AuthorizeFolder("/Reportes","SES008")).AddApplicationPart(typeof(AnalisisVentasModel).Assembly);
 await using var app=builder.Build();
 app.Use(async(ctx,next)=>{try{await next();}catch(HttpRequestException e){ctx.Response.StatusCode=(int)(e.StatusCode??HttpStatusCode.ServiceUnavailable);}});
-if(visual)app.Use(async(ctx,next)=>{ctx.Request.Headers["X-Rol"]="Administrador";await next();});
+if(visual)app.Use(async(ctx,next)=>{ctx.Request.Headers["X-Rol"]="Administrador";transporte.Visuales.SinRegistros=ctx.Request.Query["escenario"]=="vacio";await next();});
 app.Use(async(ctx,next)=>{var anterior=System.Globalization.CultureInfo.CurrentCulture;var ui=System.Globalization.CultureInfo.CurrentUICulture;try{if(ctx.Request.Headers["X-Cultura"].ToString() is "es-CR" or "en-US"){System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.GetCultureInfo(ctx.Request.Headers["X-Cultura"].ToString());System.Globalization.CultureInfo.CurrentUICulture=System.Globalization.CultureInfo.CurrentCulture;}await next();}finally{System.Globalization.CultureInfo.CurrentCulture=anterior;System.Globalization.CultureInfo.CurrentUICulture=ui;}});
 app.UseStaticFiles(new StaticFileOptions{FileProvider=new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(raiz.FullName,"ASEISA.Web/Web/wwwroot"))});app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.MapRazorPages();await app.StartAsync();
 if(visual){Console.WriteLine("VISTA FICTICIA: "+app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()+"/Reportes/AnalisisVentas");await app.WaitForShutdownAsync();return;}
@@ -287,14 +288,17 @@ foreach(var roles in new[]{"Administrador","Administrador|Vendedor","Administrad
 }
 cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Administrador");
 
+await PruebasCatalogosVisuales.Ejecutar(cliente,transporte.Visuales,Check);
 await app.StopAsync();Console.WriteLine("TOTAL="+total);
 
 public sealed class ApiSimulada:HttpMessageHandler
 {
+ public FixtureCatalogosVisuales Visuales { get; } = new();
  public bool AdHocVacio,AdHocFalla;
  public int Solicitudes; public Uri? UltimaCartera; public Uri? UltimaCxP;
  public int ConsultasExistencias;public bool ExistenciasVacias;public int ConsultasCompras;public bool ComprasVacias;public int ConsultasCliente;public bool VacioCliente;public Uri? Ultima;public int Consultas;public int ConsultasVendedor;public bool VacioVendedor;public bool Vacio;public HttpStatusCode? Error;
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
+ var visual=Visuales.Responder(request);if(visual!=null)return Task.FromResult(visual);
  Solicitudes++; if(request.RequestUri!.AbsolutePath=="/api/CuentaContable")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(Array.Empty<CuentaContableApiService.CuentaFila>())}); if(Error.HasValue)return Task.FromResult(new HttpResponseMessage(Error.Value)); if(request.RequestUri!.AbsolutePath.Contains("ObtenerReporteCuentaPorCobrar"))UltimaCartera=request.RequestUri;
   if(request.RequestUri!.AbsolutePath.Contains("CuentaPorPagar")||request.RequestUri.AbsolutePath.Contains("CuentasPorPagar")||request.RequestUri.Query.Contains("reporte=cuentasporpagar")){
    UltimaCxP=request.RequestUri;
