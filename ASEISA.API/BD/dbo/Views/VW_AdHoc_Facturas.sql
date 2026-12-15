@@ -1,6 +1,7 @@
-﻿-- FACTURAS
+-- FACTURAS
 CREATE   VIEW dbo.VW_AdHoc_Facturas AS
 SELECT
+    f.id_factura AS AdHocId1, CAST(0 AS int) AS AdHocId2, f.id_factura AS AdHocFacturaId, f.id_venta AS AdHocVentaId,
     f.id_empresa AS IdEmpresa,
     f.numero_factura AS NumeroFactura,
     f.fecha_emision AS FechaEmision,

@@ -1064,3 +1064,54 @@ Se permite PDF válido sin pendientes, compacto de una página y moneda base emp
 El usuario confirmó regresión satisfactoria de Balance de Comprobación, Resultados, General, Mayor, Efectivo, CxC y CxP, con filtros, Excel/PDF, CRC, ausencia de registros y fechas. MonedaEmpresa/503 y PDF de CxC vacío corregidos. Débitos/créditos CRC 299.450; Bancos 107.350; CxC 0; CxP 84.750; ingresos 95.000; utilidad reportada 20.000; activos 117.100; pasivos 97.100; patrimonio 20.000. Evidencia comunicada por el usuario, no ejecución remota de Codex. Informe: deploy/azure/CIERRE-FINANCIERO-AZURE.md. Diagnóstico separado de Costo de Ventas: CONTABILIDAD-COSTO-VENTAS-DIAGNOSTICO.md; no implementado ni corregido contablemente. Paquetes persistentes: C:\Users\jacru\ASEISA-Respaldos\2026-12-14-Cierre-Financiero. Runtime 10.0.15 conserva deuda temporal. Sin nuevos despliegues, escrituras SQL ni commits.
 
 Comprobación local de cierre: 34 suites y 7586 comprobaciones aprobadas, sin escrituras SQL. Estado Git/inventario y propuesta por responsabilidad: deploy/azure/CIERRE-FINANCIERO-GIT.md. Se verificaron seis copias persistentes con SHA256, sin ZIP en el repositorio. Sin commit/push.
+
+## REP-005 — cierre manual de permisos Auxiliar en Azure (2026-12-14)
+
+Resultados confirmados por el usuario con una sesión que posee únicamente el rol Auxiliar:
+
+| Comprobación manual en Web | Resultado |
+|---|---|
+| Acceso y consulta de Existencias | Permitidos; resultados consistentes con Inventario |
+| Botones de exportación Excel y PDF | Ocultos |
+| GET /Reportes/Existencias?handler=Exportar&formato=Excel | HTTP 403 |
+| GET /Reportes/Existencias?handler=Exportar&formato=Pdf | HTTP 403 |
+| Página de acceso denegado | Visualización correcta |
+
+Las solicitudes GET se realizaron desde la sesión actual del navegador y no requieren token antifalsificación. Queda completada la comprobación manual pendiente de ambas exportaciones en Web. No se probaron directamente los endpoints de API en Azure; su cobertura automatizada y la matriz SES-008 permanecen como evidencia separada, no como prueba manual remota. Fuente: resultados informados por el usuario; Codex no accedió a Azure. Sólo actualización documental, sin cambios funcionales, SQL, despliegues, commits ni push.
+
+## Ad-Hoc — estabilización local autorizada (2026-12-15)
+
+Interfaz conserva módulo/columnas y distingue cinco estados; elimina Excel duplicado y resultados obsoletos. Presentación compartida y exportador Ad-Hoc exclusivo preservan columnas, IdentificacionCliente, tipos Excel, empresa y vacíos. PDF divide columnas en bloques legibles. Validaciones de duplicados/alias/módulo y códigos funcionales seguros; SES008 intacta. No cambian helpers genéricos ni cálculos financieros. Moneda sólo documentada de la propia fuente seleccionada; sin conversión horaria.
+
+Informe y archivos: ADHOC-ESTABILIZACION.md. Relaciones Facturas/Detalle/Ventas, claves, cardinalidades y semántica contable quedan propuestas, sin implementar SQL. Las exportaciones reconsultan; no se garantiza instantánea ni subconjunto TOP estable. scripts/Diagnostico-AdHoc-Relaciones.sql es sólo lectura y no se ejecutó. Sin bases modificadas, Azure, paquetes, commit o push. Se preservan las pruebas manuales de REP005 documentadas previamente.
+
+Validación final Ad-Hoc: 37 suites/7776 comprobaciones aprobadas, cero fallidas; API/Web Release sin errores. 99 específicas, 10 JS y 402 Razor incluidas en ese total. No hubo pruebas contra Azure ni autenticación SQL real; relaciones nuevas e instantánea exacta pendientes de decisión. Evidencias, advertencias previas y guía manual en ADHOC-ESTABILIZACION.md. No hay cambios SQL de publicación ni paquetes definitivos.
+
+## Ad-Hoc — relaciones e instantáneas (fase 2 local, 2026-12-15)
+
+Sustituye los pendientes de relaciones, TOP e instantánea descritos en la fase anterior: implementados los pares Facturas–Detalle por id_factura (fila física) y Facturas–Ventas por id_venta (factura base), con aislamiento por empresa y sin DISTINCT. Las nueve vistas tienen orden físico verificable antes del límite; sonda de una fila adicional determina truncamiento sin falsos positivos. Claves técnicas ocultas del diccionario/semilla y no seleccionables. Medidas de encabezado repetidas se etiquetan no sumables por línea.
+
+API conserva instantáneas privadas de cinco minutos, hasta 2 MiB por consulta/8 MiB globales/cuatro por usuario-empresa y dos exportaciones simultáneas. ID opaco ligado a contexto y selección; caducidad/reinicio pide regenerar, sin reconsulta silenciosa. Web/Excel/PDF usan los mismos registros capturados, incluido vacío. Semántica histórica de vendedor y reconocimiento contable sigue sin modificar.
+
+Actualización y reversión: scripts/AdHoc-ActualizarRelaciones.sql y scripts/AdHoc-RevertirRelaciones.sql; aprobación desactivada y guardas Azure, no ejecutados remotamente. Definiciones de proyecto y semilla de instalaciones nuevas sincronizadas. No hay cambios de tablas ni registros comerciales. Detalle, advertencias de compatibilidad, pruebas y mantenimiento en ADHOC-ESTABILIZACION.md. No hay paquetes definitivos, despliegue, commit ni push.
+
+Cierre fase 2: **37 suites/7797 comprobaciones aprobadas**, más **26 SQL reales sintéticas y 7 de actualización/reversión**. Release API/Web, Sql160 y Azure SQL correctos; 24 bloques ScriptDom sin errores. Autenticación SQL real sigue pendiente (LocalDB integrada no la acredita). Instancia sintética nueva detenida y conservada. No hubo Azure, bases reales, paquetes definitivos, commit ni push. Actualización SQL y API/Web deben coordinarse en mantenimiento después de autorización; exportar requiere ConsultaId, no hay fallback silencioso a reconsulta. Evidencias y reversión en ADHOC-ESTABILIZACION.md.
+
+### Preparación consolidada del 15/12/2026
+
+Entrega local y guía: `deploy/azure/REPORTES-CONSOLIDADO.md`. API/Web Release en `C:\Users\jacru\ASEISA-Respaldos\2026-12-15-Reportes-Consolidado-112940`; hashes SHA256 en SHA256.json. Seguridad compilada pero no empaquetada. Regresión repetida: 37 suites/7797 comprobaciones, cero fallos; pruebas adicionales sobre ensamblados de los ZIP: AdHoc 117 y Razor Production 403. Migración/reversión repetida en LocalDB sintética: 7/7; integración SQL previa sin cambios funcionales: 26/26. Modelos Sql160 y AzureV12 compilados; cuatro scripts completos validados con ScriptDom. No se probó autenticación SQL real ni se accedió a Azure.
+
+Se agregaron consultas exclusivamente de lectura `AdHoc-RespaldarDefiniciones.sql` y `AdHoc-VerificarActualizacion.sql`. La guía exige respaldo de once definiciones instaladas y contraste antes de usar la reversión del repositorio. No ejecutar inicializadores ni publicar DACPAC completo. Inventario perpetuo permanece sólo como documentación. Las correcciones financieras y de inhabilitación se conservaron.
+
+Advertencia pendiente: Seguridad resuelve Microsoft.AspNetCore.Mvc.Core 2.3.12 (NU1903, GHSA-c35g-x539-955v/CVE-2026-133298); el mismo aviso afecta ASP.NET Core 10.0.15. No se cambió la dependencia ni el mínimo temporal autorizado. Requiere revisión/aceptación explícita antes del despliegue; no se declara ausencia de vulnerabilidades. No hubo publicación, cambios remotos, commit ni push.
+
+
+## Cierre manual confirmado en Azure — 15/12/2026
+
+Estado actual: despliegue consolidado completado por el usuario. Las secciones de implementación local y preparación siguientes se conservan como historial; las referencias antiguas a «sin despliegue» o a propuestas de relaciones/instantáneas no describen este cierre.
+
+El usuario confirmó actualización de nueve vistas y dos procedimientos, publicación de los paquetes API y Web y resultado satisfactorio de las once pruebas principales PA-01 a PA-11. Confirmó relaciones Facturas–Detalle y Facturas–Ventas, rechazo controlado de combinaciones no autorizadas, columnas/registros de Excel y PDF, conservación de configuración, cambio de módulo, limpieza y caducidad de la instantánea. Los reportes financieros/comerciales conservaron sus resultados esperados. Los logs descargados de API/Web fueron revisados por el usuario sin coincidencias con los patrones SQL, HTTP y errores inesperados buscados. Esa búsqueda no demuestra ausencia absoluta de errores ni constituye inspección remota realizada por Codex.
+
+Evidencia automatizada independiente: 37 suites y 7797 comprobaciones satisfactorias en la preparación local; no confundirlas con las once pruebas manuales ni sumar nuevamente las 117 AdHoc/403 Razor incluidas. Los logs originales y las pruebas sobre ZIP se conservan fuera de Git en las rutas de preparación documentadas. El resumen de la última repetición previa al commit se registra en el cierre de validación local.
+
+Pendientes expresos: inventario perpetuo (sin iniciar ninguna etapa); reconocimiento y clasificación de Costo de Ventas (sin alterar el tratamiento validado); dependencias/runtime vulnerables pospuestos temporalmente; diferencias de zona horaria (sin conversión histórica implementada); comprobaciones manuales complementarias de aislamiento entre empresas/usuarios e inmutabilidad del snapshot en Azure. No se acredita prueba manual específica de cada exportación financiera, de cada origen individual ni de cada celda de exportación cuando no exista registro detallado de ese recorrido. Las validaciones de rondas anteriores conservan su fecha y alcance, sin extenderlas a este despliegue.

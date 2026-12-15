@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -8,6 +8,8 @@ namespace Abstracciones.Modelos
     {
         public List<AdHocColumnaRequest> Columnas { get; set; } = new();
         public int Limite { get; set; } = 1000;
+        public string? ConsultaId { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore] public bool Truncado { get; set; }
     }
 
     public class AdHocColumnaRequest

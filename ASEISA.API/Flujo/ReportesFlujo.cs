@@ -621,6 +621,8 @@ namespace Flujo
 
         private static Dictionary<string,object> Fila(params (string Nombre,object? Valor)[] campos)=>campos.ToDictionary(x=>x.Nombre,x=>x.Valor??"");
 
+        public Task<string> EmpresaAdHoc(int empresa) { ValidarContextoYPermisosFiltro(empresa); return _reportesDA.EmpresaAdHoc(empresa); }
+
         public async Task<List<DiccionarioVista>> ObtenerDiccionarioAsync()
         {
             return await _reportesDA.ObtenerDiccionarioAsync();
@@ -630,9 +632,9 @@ namespace Flujo
         {
             ValidarContextoYPermisosFiltro(idEmpresa);
 
-            if(request is null || request.Limite<1 || request.Limite>10000) throw new ValidationException("Revise la configuración y el límite (1 a 10000).");
+            if(request is null || request.Limite<1 || request.Limite>10000) throw new ValidacionAdHocException("ADHOC_CONFIGURACION", "Revise la configuración y el límite (1 a 10000).");
             if (request.Columnas == null || !request.Columnas.Any() || request.Columnas.Count>64 || request.Columnas.Any(c=>c is null || string.IsNullOrWhiteSpace(c.Vista)||string.IsNullOrWhiteSpace(c.Columna)))
-                throw new ValidationException("Debe seleccionar al menos una columna.");
+                throw new ValidacionAdHocException("ADHOC_CONFIGURACION", "Debe seleccionar al menos una columna.");
 
             var diccionario = await _reportesDA.ObtenerDiccionarioAsync();
 
@@ -643,20 +645,29 @@ namespace Flujo
                     v.Columnas.Any(c => c.Columna.Equals(col.Columna, StringComparison.OrdinalIgnoreCase)));
 
                 if (!existe)
-                    throw new ValidationException($"La columna '{col.Columna}' de la vista '{col.Vista}' no está permitida.");
+                    throw new ValidacionAdHocException("ADHOC_CONFIGURACION", $"La columna '{col.Columna}' de la vista '{col.Vista}' no está permitida.");
             }
 
+            if(request.Columnas.Select(c=>c.Vista+"|"+c.Columna).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=request.Columnas.Count)
+                throw new ValidacionAdHocException("ADHOC_DUPLICADA", "No seleccione la misma columna más de una vez.");
+            var fuentes=request.Columnas.Select(c=>diccionario.Single(v=>v.Vista.Equals(c.Vista,StringComparison.OrdinalIgnoreCase))).ToList();
+            if(fuentes.Select(v=>v.Modulo).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=1)
+                throw new ValidacionAdHocException("ADHOC_CONFIGURACION", "Seleccione columnas de un mismo módulo con una relación definida.");
+            var meta=PresentacionAdHoc.Columnas(request,diccionario);
+            if(meta.Select(c=>c.Clave).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=meta.Count)
+                throw new ValidacionAdHocException("ADHOC_ALIAS", "Las columnas seleccionadas tienen nombres de salida repetidos. Seleccione una combinación sin ambigüedades.");
             try
             {
-                return await _reportesDA.EjecutarAsync(idEmpresa, request);
+                var filas = await _reportesDA.EjecutarAsync(idEmpresa, request);
+                return filas; // Orden físico estable definido por ObtenerReporteAdHoc antes de TOP.
             }
             catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 50001 or 50002 or 50004)
             {
-                throw new ValidationException("Una de las columnas seleccionadas no es válida. Recargue la página e intente de nuevo.");
+                throw new ValidacionAdHocException("ADHOC_CONFIGURACION", "Una de las columnas seleccionadas no es válida. Recargue la página e intente de nuevo.");
             }
             catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50003)
             {
-                throw new ValidationException("Las tablas seleccionadas no tienen relación entre sí. Por favor, seleccione columnas de tablas que compartan datos (Ej: Facturas y Clientes).");
+                throw new ValidacionAdHocException("ADHOC_RELACION", "No existe una relación configurada y verificable entre estas fuentes. Conserve su selección y consulte cada origen por separado mientras se configura la relación.");
             }
         }
 

@@ -3,161 +3,47 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Text.Json;
 using Web.Servicios;
-
-namespace Web.Pages.Reportes
+namespace Web.Pages.Reportes;
+public sealed class ReporteAdHocModel(ReportesApiService api):PageModel
 {
-    public class ReporteAdHocModel : PageModel
-    {
-        private readonly ReportesApiService _apiService;
-
-        public List<DiccionarioVista> Diccionario { get; set; } = new();
-        public List<Dictionary<string, object>> Resultados { get; set; } = new();
-        public List<string> ColumnasParaMostrar { get; set; } = new();
-
-        [BindProperty]
-        public List<string> ColumnasSeleccionadasJson { get; set; } = new();
-
-        [TempData]
-        public string? MensajeError { get; set; }
-
-        public ReporteAdHocModel(ReportesApiService apiService)
-        {
-            _apiService = apiService;
-        }
-
-        public async Task<IActionResult> OnGetAsync()
-        {
-            var token = User.FindFirst("Token")?.Value;
-            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
-
-            try
-            {
-                Diccionario = await _apiService.ObtenerDiccionarioAdHocAsync(token, HttpContext.RequestAborted);
-                return Page();
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
-            {
-                MensajeError = "No se pudo cargar el diccionario de datos.";
-                return Page();
-            }
-        }
-
-        public async Task<IActionResult> OnPostEjecutarAsync()
-        {
-            var token = User.FindFirst("Token")?.Value;
-            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
-
-            try
-            {
-                Diccionario = await _apiService.ObtenerDiccionarioAdHocAsync(token, HttpContext.RequestAborted);
-
-                if (ColumnasSeleccionadasJson == null || !ColumnasSeleccionadasJson.Any())
-                {
-                    MensajeError = "Debe seleccionar al menos una columna.";
-                    return Page();
-                }
-
-                var columnas = ColumnasSeleccionadasJson
-                    .Select(json => JsonSerializer.Deserialize<AdHocColumnaRequest>(json))
-                    .Where(x => x != null)
-                    .ToList();
-
-                var request = new AdHocRequest { Columnas = columnas! };
-                Resultados = await _apiService.EjecutarReporteAdHocAsync(request, token, HttpContext.RequestAborted);
-
-                ColumnasParaMostrar = Resultados.FirstOrDefault()?.Keys.ToList() ?? new List<string>();
-
-                return Page();
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
-            {
-                MensajeError = "Error al ejecutar el reporte: " + (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
-                return Page();
-            }
-        }
-
-        public async Task<IActionResult> OnPostExportarExcelAsync([FromForm] string columnasJson)
-        {
-            var token = User.FindFirst("Token")?.Value;
-            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
-
-            if (string.IsNullOrEmpty(columnasJson))
-            {
-                TempData["Error"] = "No hay columnas seleccionadas para exportar.";
-                return RedirectToPage("./ReporteAdHoc");
-            }
-
-            try
-            {
-                var listaDeStrings = System.Text.Json.JsonSerializer.Deserialize<List<string>>(columnasJson);
-
-                if (listaDeStrings == null || !listaDeStrings.Any())
-                {
-                    TempData["Error"] = "No se encontraron columnas válidas.";
-                    return RedirectToPage("./ReporteAdHoc");
-                }
-
-                var columnasObjetos = listaDeStrings
-                    .Select(json => System.Text.Json.JsonSerializer.Deserialize<AdHocColumnaRequest>(json))
-                    .Where(x => x != null)
-                    .ToList();
-
-                var request = new AdHocRequest { Columnas = columnasObjetos! };
-
-                var archivo = await _apiService.ExportarAdHocAsync(request, token, HttpContext.RequestAborted);
-
-                if (archivo == null) return RedirectToPage("./ReporteAdHoc");
-
-                return File(archivo.Value.Contenido,
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    archivo.Value.NombreArchivo);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
-            {
-                TempData["Error"] = "Error al exportar: " + (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
-                return RedirectToPage("./ReporteAdHoc");
-            }
-        }
-
-        public async Task<IActionResult> OnPostExportarPdfAsync([FromForm] string columnasJson)
-        {
-            var token = User.FindFirst("Token")?.Value;
-            if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
-
-            if (string.IsNullOrEmpty(columnasJson))
-            {
-                TempData["Error"] = "No hay columnas seleccionadas para exportar.";
-                return RedirectToPage("./ReporteAdHoc");
-            }
-
-            try
-            {
-                var listaDeStrings = JsonSerializer.Deserialize<List<string>>(columnasJson);
-
-                if (listaDeStrings == null || !listaDeStrings.Any())
-                {
-                    TempData["Error"] = "No se encontraron columnas válidas.";
-                    return RedirectToPage("./ReporteAdHoc");
-                }
-
-                var columnasObjetos = listaDeStrings
-                    .Select(json => JsonSerializer.Deserialize<AdHocColumnaRequest>(json))
-                    .Where(x => x != null)
-                    .ToList();
-
-                var request = new AdHocRequest { Columnas = columnasObjetos! };
-
-                var archivo = await _apiService.ExportarAdHocPdfAsync(request, token, HttpContext.RequestAborted);
-
-                if (archivo == null) return RedirectToPage("./ReporteAdHoc");
-
-                return File(archivo.Value.Contenido, "application/pdf", archivo.Value.NombreArchivo);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
-            {
-                TempData["Error"] = "Error al exportar a PDF: " + (ex is JsonException?"Revise la configuración seleccionada.":ex.Message);
-                return RedirectToPage("./ReporteAdHoc");
-            }
-        }
-    }
+ public List<DiccionarioVista> Diccionario {get;set;}=new();
+ public List<Dictionary<string,object>> Resultados {get;set;}=new();
+ public List<ColumnaAdHoc> Columnas {get;set;}=new();
+ [BindProperty] public List<string> ColumnasSeleccionadasJson {get;set;}=new();
+ [BindProperty] public string? Modulo {get;set;}
+ [BindProperty] public string? ConsultaId {get;set;}
+ public bool Truncado {get;set;}
+ public string Estado {get;set;}="inicial";
+ public string? MensajeError {get;set;}
+ public string SeleccionJson=>JsonSerializer.Serialize(ColumnasSeleccionadasJson);
+ string Token=>User.FindFirst("Token")?.Value??"";
+ public async Task<IActionResult> OnGetAsync(){if(Token=="")return Challenge();await Cargar();return Page();}
+ async Task Cargar()=>Diccionario=await api.ObtenerDiccionarioAdHocAsync(Token,HttpContext.RequestAborted);
+ AdHocRequest Solicitud(){
+  if(ColumnasSeleccionadasJson.Count==0)throw new InvalidOperationException("Debe seleccionar al menos una columna.");
+  if(!ModelState.IsValid)throw new InvalidOperationException("Revise la configuración seleccionada.");
+  if(ColumnasSeleccionadasJson.Count>64)throw new InvalidOperationException("Seleccione como máximo 64 columnas.");
+  var r=new AdHocRequest{Columnas=ColumnasSeleccionadasJson.Select(s=>JsonSerializer.Deserialize<AdHocColumnaRequest>(s)??throw new JsonException()).ToList()};
+  var modulos=r.Columnas.Select(c=>Diccionario.FirstOrDefault(v=>v.Vista==c.Vista)?.Modulo).ToList();
+  if(modulos.Any(m=>m is null)||modulos.Distinct().Count()!=1)throw new InvalidOperationException("Seleccione columnas permitidas de un mismo módulo.");
+  if(string.IsNullOrEmpty(Modulo))Modulo=modulos[0]!;
+  if(modulos.Any(m=>m!=Modulo))throw new InvalidOperationException("Las columnas no corresponden al módulo seleccionado.");
+  Columnas=PresentacionAdHoc.Columnas(r,Diccionario);return r;
+ }
+ public async Task<IActionResult> OnPostEjecutarAsync(){
+  if(Token=="")return Challenge();
+  try{await Cargar();var r=Solicitud();Resultados=await api.EjecutarReporteAdHocAsync(r,Token,HttpContext.RequestAborted);ConsultaId=r.ConsultaId;Truncado=r.Truncado;Estado=Resultados.Count==0?"vacia":"resultados";}
+  catch(Exception e) when(e is InvalidOperationException or JsonException){Estado="fallida";MensajeError=e is JsonException?"Revise la configuración seleccionada.":e.Message;}
+  return Page();
+ }
+ public Task<IActionResult> OnPostExportarExcelAsync(string columnasJson)=>Exportar(columnasJson,false);
+ public Task<IActionResult> OnPostExportarPdfAsync(string columnasJson)=>Exportar(columnasJson,true);
+ async Task<IActionResult> Exportar(string columnasJson,bool pdf){
+  if(Token=="")return Challenge();
+  try{await Cargar();ColumnasSeleccionadasJson=JsonSerializer.Deserialize<List<string>>(columnasJson??"")??new();var r=Solicitud();r.ConsultaId=ConsultaId;
+   var archivo=pdf?await api.ExportarAdHocPdfAsync(r,Token,HttpContext.RequestAborted):await api.ExportarAdHocAsync(r,Token,HttpContext.RequestAborted);
+   if(archivo is null)throw new InvalidOperationException("No se pudo completar la exportación. Conserve su selección e intente nuevamente.");
+   return File(archivo.Value.Contenido,pdf?"application/pdf":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",archivo.Value.NombreArchivo);
+  }catch(Exception e) when(e is InvalidOperationException or JsonException){Estado="fallida";MensajeError=e is JsonException?"Revise la configuración seleccionada.":e.Message;return Page();}
+ }
 }
