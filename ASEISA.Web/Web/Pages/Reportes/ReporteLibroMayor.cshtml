@@ -197,8 +197,8 @@
                                     <td class="ps-4 text-muted">@mov.Fecha.ToString("dd/MM/yyyy")</td>
                                     <td class="fw-semibold text-dark">@mov.Referencia</td>
                                     <td class="text-muted small">@(mov.Descripcion ?? "-")</td>
-                                    <td class="text-end text-success fw-semibold">@(mov.Debito > 0 ? mov.Debito.ToString("N2") : "-")</td>
-                                    <td class="text-end text-danger fw-semibold">@(mov.Credito > 0 ? mov.Credito.ToString("N2") : "-")</td>
+                                    <td class="text-end text-success fw-semibold">@(mov.Debito > 0 ? mov.Debito.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-CR")) : "-")</td>
+                                    <td class="text-end text-danger fw-semibold">@(mov.Credito > 0 ? mov.Credito.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-CR")) : "-")</td>
                                     <td class="text-end fw-bold text-dark pe-4">@mov.SaldoAcumulado.ComoMoneda(Model.Reporte.Moneda)</td>
                                 </tr>
                             }
