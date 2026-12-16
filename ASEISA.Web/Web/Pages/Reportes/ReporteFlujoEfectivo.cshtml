@@ -1,4 +1,5 @@
-﻿@page
+@page
+@using Abstracciones.Modelos
 @model Web.Pages.Reportes.ReporteFlujoEfectivoModel
 @{
     ViewData["Title"] = "Flujo de Efectivo";
@@ -139,7 +140,7 @@
                     <div class="kpi-icon brand"><i class="bi bi-bank"></i></div>
                     <div>
                         <p class="kpi-label">Saldo Inicial</p>
-                        <h4 class="kpi-value">@r.Resumen.SaldoInicial.ToString("C")</h4>
+                        <h4 class="kpi-value">@r.Resumen.SaldoInicial.ComoMoneda(Model.Reporte.Moneda)</h4>
                     </div>
                 </div>
             </div>
@@ -148,7 +149,7 @@
                     <div class="kpi-icon @(r.Resumen.VariacionNeta < 0 ? "danger" : "success")"><i class="bi bi-arrow-left-right"></i></div>
                     <div>
                         <p class="kpi-label">Variación Neta</p>
-                        <h4 class="kpi-value @ClaseMonto(r.Resumen.VariacionNeta)">@r.Resumen.VariacionNeta.ToString("C")</h4>
+                        <h4 class="kpi-value @ClaseMonto(r.Resumen.VariacionNeta)">@r.Resumen.VariacionNeta.ComoMoneda(Model.Reporte.Moneda)</h4>
                     </div>
                 </div>
             </div>
@@ -157,7 +158,7 @@
                     <div class="kpi-icon brand"><i class="bi bi-wallet2"></i></div>
                     <div>
                         <p class="kpi-label">Saldo Final</p>
-                        <h4 class="kpi-value">@r.Resumen.SaldoFinal.ToString("C")</h4>
+                        <h4 class="kpi-value">@r.Resumen.SaldoFinal.ComoMoneda(Model.Reporte.Moneda)</h4>
                     </div>
                 </div>
             </div>
@@ -231,9 +232,9 @@
                             if (c.Categoria == "Sin clasificar" && c.Entradas == 0 && c.Salidas == 0) continue;
                             <tr>
                                 <td class="fw-semibold text-dark">@Etiqueta(c.Categoria)</td>
-                                <td class="text-end text-success">@c.Entradas.ToString("C")</td>
-                                <td class="text-end text-danger">@c.Salidas.ToString("C")</td>
-                                <td class="text-end fw-bold @ClaseMonto(c.FlujoNeto)">@c.FlujoNeto.ToString("C")</td>
+                                <td class="text-end text-success">@c.Entradas.ComoMoneda(Model.Reporte.Moneda)</td>
+                                <td class="text-end text-danger">@c.Salidas.ComoMoneda(Model.Reporte.Moneda)</td>
+                                <td class="text-end fw-bold @ClaseMonto(c.FlujoNeto)">@c.FlujoNeto.ComoMoneda(Model.Reporte.Moneda)</td>
                             </tr>
                         }
                     </tbody>
@@ -241,9 +242,9 @@
                         <!-- El tfoot se queda igual, ya que muestra los totales calculados en el C# -->
                         <tr class="fw-bold">
                             <td>Variación neta del efectivo</td>
-                            <td class="text-end text-success">@totalEntradas.ToString("C")</td>
-                            <td class="text-end text-danger">@totalSalidas.ToString("C")</td>
-                            <td class="text-end @ClaseMonto(totalNeto)">@totalNeto.ToString("C")</td>
+                            <td class="text-end text-success">@totalEntradas.ComoMoneda(Model.Reporte.Moneda)</td>
+                            <td class="text-end text-danger">@totalSalidas.ComoMoneda(Model.Reporte.Moneda)</td>
+                            <td class="text-end @ClaseMonto(totalNeto)">@totalNeto.ComoMoneda(Model.Reporte.Moneda)</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -270,7 +271,7 @@
                             <tr>
                                 <td><span class="badge @ClaseEstado(e.EstadoConciliacion)">@e.EstadoConciliacion</span></td>
                                 <td class="text-center">@e.Movimientos</td>
-                                <td class="text-end @ClaseMonto(e.Neto)">@e.Neto.ToString("C")</td>
+                                <td class="text-end @ClaseMonto(e.Neto)">@e.Neto.ComoMoneda(Model.Reporte.Moneda)</td>
                                 <td class="text-center">@(e.Incluido ? "Incluido" : "Excluido")</td>
                             </tr>
                         }

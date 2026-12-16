@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -9,6 +9,7 @@ public static class ExportadorCuentasPorPagar
 
     public static byte[] Pdf(ReporteCuentaPorPagarResponse datos, ReporteCuentaPorPagarRequest request, string empresa = "ASEISA")
     {
+        string FormatearMoneda(decimal valor)=>valor.ComoMoneda(datos.Moneda);
         var res = datos.Resumen;
         DateTime fechaCorte = request.FechaCorte ?? res.FechaCorte;
 
@@ -92,6 +93,19 @@ public static class ExportadorCuentasPorPagar
             ]);
         }
 
+        // Mensaje informativo cuando no existen facturas
+        if (filas.Count == 0)
+        {
+            filas.Add([
+                "No existen cuentas por pagar para los filtros seleccionados.",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+            ]);
+        }
         // Fila final de totales generales
         filas.Add([
             "TOTAL GENERAL",
@@ -110,10 +124,8 @@ public static class ExportadorCuentasPorPagar
             indicadores,
             columnas,
             filas,
-            "Detalle de obligaciones pendientes por proveedor"
+            "Detalle de obligaciones pendientes por proveedor",
+            modoCompacto: true
         );
     }
-
-    private static string FormatearMoneda(decimal valor) =>
-        $"₡{valor.ToString("N2", CulturaCr)}";
 }

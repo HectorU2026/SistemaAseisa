@@ -114,6 +114,7 @@
 
         public class CotizacionFiltro
         {
+            public bool SoloOrdenesFacturables {get;set;}
             public int? IdEmpresa { get; set; }
             public int? Pagina { get; set; }
             public int? TamanoPagina { get; set; }

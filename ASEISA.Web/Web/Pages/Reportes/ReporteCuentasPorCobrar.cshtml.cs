@@ -1,4 +1,5 @@
 using Abstracciones.Modelos;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Web.Helpers;
@@ -36,10 +37,35 @@ namespace Web.Pages.Reportes
             _apiService = apiService;
         }
 
+        private bool ValidarFiltros()
+        {
+            if (ModelState.TryGetValue(nameof(FechaCorte), out var entrada) && entrada.Errors.Count > 0)
+            {
+                entrada.Errors.Clear();
+                ModelState.AddModelError(nameof(FechaCorte), "Indique una fecha completa y válida, igual o posterior al 01/01/1753.");
+            }
+            if (ModelState.IsValid)
+            {
+                try { FechasReporte.Validar(FechaCorte); }
+                catch (ValidationException ex) { ModelState.AddModelError(nameof(FechaCorte), ex.Message); }
+            }
+            if (!ModelState.IsValid)
+            {
+                MensajeError = "Revise los filtros indicados antes de continuar.";
+                // Conservar la selección sin consultar un catálogo con una fecha inválida.
+                if (IdCliente is > 0)
+                    ListaClientes.Add((IdCliente.Value, "Cliente seleccionado"));
+                return false;
+            }
+            return true;
+        }
+
         public async Task<IActionResult> OnGetAsync()
         {
             var token = User.FindFirst("Token")?.Value;
             if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            if (!ValidarFiltros()) return Page();
 
             try
             {
@@ -52,6 +78,9 @@ namespace Web.Pages.Reportes
                     .Distinct()
                     .OrderBy(c => c.NombreCliente)
                     .ToList();
+
+                if (IdCliente is > 0 && !ListaClientes.Any(c => c.IdCliente == IdCliente.Value))
+                    ListaClientes.Add((IdCliente.Value, "Cliente seleccionado (sin facturas pendientes)"));
 
                 // Cargar el reporte aplicando los filtros seleccionados
                 if (IdCliente.HasValue || SoloVencidas)
@@ -84,12 +113,14 @@ namespace Web.Pages.Reportes
             var token = User.FindFirst("Token")?.Value;
             if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
 
+            if (!ValidarFiltros()) return Page();
+
             try
             {
                 var filtros = new Dictionary<string, string>
                 {
                     { "solo_vencidas", SoloVencidas.ToString().ToLower() },
-                    { "fecha_corte", FechaCorte.ToString("yyyy-MM-dd") }
+                    { "fecha_corte", FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }
                 };
 
                 if (IdCliente.HasValue && IdCliente.Value > 0)
@@ -99,7 +130,7 @@ namespace Web.Pages.Reportes
                     "cuentasporcobrar", filtros, token, HttpContext.RequestAborted);
 
                 if (archivo == null)
-                    return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+                    return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, OrdenarPor, Ascendente, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
 
                 return File(archivo.Value.Contenido,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -108,12 +139,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, OrdenarPor, Ascendente, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo Excel.";
-                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, OrdenarPor, Ascendente, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
             }
         }
 
@@ -121,6 +152,8 @@ namespace Web.Pages.Reportes
         {
             var token = User.FindFirst("Token")?.Value;
             if (string.IsNullOrEmpty(token)) return RedirectToPage("/Seguridad/Login");
+
+            if (!ValidarFiltros()) return Page();
 
             try
             {
@@ -132,12 +165,12 @@ namespace Web.Pages.Reportes
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, OrdenarPor, Ascendente, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
             }
             catch (Exception)
             {
                 TempData["Error"] = "Ocurrió un error al generar el archivo PDF.";
-                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, FechaCorte });
+                return RedirectToPage("./ReporteCuentasPorCobrar", new { IdCliente, SoloVencidas, OrdenarPor, Ascendente, FechaCorte = FechaCorte.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
             }
         }
     }

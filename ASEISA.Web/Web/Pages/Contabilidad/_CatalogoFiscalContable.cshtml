@@ -1,0 +1,125 @@
+@model Web.Pages.Contabilidad.CatalogosModel
+@{
+    var impuesto = Model.Apartado == "impuestos";
+    var singular = impuesto ? "impuesto" : "diario contable";
+    var titulo = Model.Formulario ? (Model.SoloLectura ? "Detalle del " : Model.Id.HasValue ? "Editar " : "Nuevo ") + singular : Model.Titulo;
+    var icono = impuesto ? "bi-percent" : "bi-journal-text";
+    var hayRegistros = impuesto ? Model.Datos.Impuestos.Count > 0 : Model.Datos.Diarios.Count > 0;
+    var hayCoincidencias = impuesto ? Model.Datos.Impuestos.Any(x => (Model.Activo == null || x.Activo == Model.Activo) && (string.IsNullOrWhiteSpace(Model.Busqueda) || x.Nombre.Contains(Model.Busqueda, StringComparison.OrdinalIgnoreCase))) : Model.Datos.Diarios.Any(x => (Model.Activo == null || x.Activo == Model.Activo) && (string.IsNullOrWhiteSpace(Model.Busqueda) || x.Nombre.Contains(Model.Busqueda, StringComparison.OrdinalIgnoreCase)));
+}
+<div class="contactos-page conta-gestion conta-catalogo">
+    <div class="contactos-header">
+        <div>
+            <div class="contactos-breadcrumb"><i class="bi bi-bank" aria-hidden="true"></i><span>Contabilidad / @Model.Titulo</span></div>
+            <h1>@titulo</h1>
+            <p>@(impuesto ? "Consulte y administre los impuestos de su empresa." : "Consulte y administre los diarios contables de su empresa.")</p>
+        </div>
+        <div class="conta-catalogo-encabezado-acciones">
+            <a asp-page="Index_Contabilidad" class="btn btn-contacto-outline"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a Contabilidad</a>
+            <a asp-route-nuevo="true" asp-route-id="" class="btn btn-contacto-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo @singular</a>
+        </div>
+    </div>
+    @if (TempData["MensajeExito"] is string mensaje) { <div class="alert alert-success" role="status">@mensaje</div> }
+    @if (!ViewData.ModelState.IsValid) { <partial name="_ErroresContables" /> }
+    @if (Model.Formulario)
+    {
+        <section class="contacto-form-section">
+            <div class="contacto-form-heading">
+                <i class="bi @icono" aria-hidden="true"></i>
+                <div><h2>@(impuesto ? "Información del impuesto" : "Información del diario contable")</h2><p>@(Model.SoloLectura ? "Consulte la información registrada." : "Complete los campos obligatorios identificados con un asterisco.")</p></div>
+                @if (Model.Id.HasValue)
+                {
+                    var activo = impuesto ? Model.Impuesto.Activo : Model.Diario.Activo;
+                    <span class="contacto-estado @(activo ? "activo" : "inactivo") conta-catalogo-estado-form"><span class="estado-punto" aria-hidden="true"></span>@(activo ? "Activo" : "Inactivo")</span>
+                }
+            </div>
+            <form method="post">
+                <fieldset disabled="@Model.SoloLectura">
+                    <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="Nuevo" /><input type="hidden" asp-for="Editar" />
+                    @if (impuesto)
+                    {
+                        <input type="hidden" asp-for="Impuesto.Version" value="@(Model.Impuesto.Version is null ? null : Convert.ToBase64String(Model.Impuesto.Version))" /><input type="hidden" asp-for="Impuesto.Activo" />
+                        <div class="row g-3">
+                            <div class="col-md-8"><label asp-for="Impuesto.Nombre" class="form-label">Nombre *</label><input asp-for="Impuesto.Nombre" class="form-control" required maxlength="150" /><span asp-validation-for="Impuesto.Nombre" class="text-danger"></span></div>
+                            <div class="col-md-4"><label asp-for="Impuesto.Porcentaje" class="form-label">Porcentaje *</label>@if (Model.SoloLectura) { <input id="Impuesto_Porcentaje" name="Impuesto.Porcentaje" type="text" value="@Model.Impuesto.Porcentaje?.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CR"))" class="form-control" disabled /> } else { <input asp-for="Impuesto.Porcentaje" type="number" min="0" max="100" step="0.0001" required class="form-control" /> }<span asp-validation-for="Impuesto.Porcentaje" class="text-danger"></span></div>
+                        </div>
+                        <p class="text-muted mt-3 mb-0">Modificar el porcentaje no recalcula los documentos históricos.</p>
+                    }
+                    else
+                    {
+                        <input type="hidden" asp-for="Diario.Version" value="@(Model.Diario.Version is null ? null : Convert.ToBase64String(Model.Diario.Version))" /><input type="hidden" asp-for="Diario.Activo" />
+                        <div class="row g-3">
+                            <div class="col-md-6"><label asp-for="Diario.Nombre" class="form-label">Nombre *</label><input asp-for="Diario.Nombre" class="form-control" required maxlength="150" /><span asp-validation-for="Diario.Nombre" class="text-danger"></span></div>
+                            <div class="col-md-3"><label asp-for="Diario.Tipo" class="form-label">Tipo *</label><select asp-for="Diario.Tipo" class="form-select"><option value="">Seleccione</option>@foreach (var t in new[] { "Compras", "Ventas", "Bancos", "General" }) { <option>@t</option> }</select><span asp-validation-for="Diario.Tipo" class="text-danger"></span></div>
+                            <div class="col-md-3"><label asp-for="Diario.Prefijo" class="form-label">Prefijo *</label><input asp-for="Diario.Prefijo" class="form-control" required maxlength="15" pattern="[A-Za-z0-9-]+" /><span asp-validation-for="Diario.Prefijo" class="text-danger"></span></div>
+                            <div class="col-12"><h3 class="conta-catalogo-subtitulo">Cuentas contables asociadas</h3></div>
+                            @foreach (var campo in new[] { ("Efectivo", "Cuenta de efectivo", Model.Diario.Efectivo), ("Ganancia", "Cuenta de ganancias", Model.Diario.Ganancia), ("Perdida", "Cuenta de pérdidas", Model.Diario.Perdida) })
+                            {
+                                <div class="col-lg-4"><label for="Diario_@campo.Item1" class="form-label">@campo.Item2 *</label><select id="Diario_@campo.Item1" name="Diario.@campo.Item1" required class="form-select"><option value="">Seleccione</option>@foreach (var c in Model.Datos.Cuentas.Where(c => c.Activo && c.Movimientos || c.Id == campo.Item3)) { <option value="@c.Id" selected="@(c.Id == campo.Item3)">@c.Nombre @(!c.Activo ? "(inactiva)" : "")</option> }</select>@Html.ValidationMessage("Diario." + campo.Item1, null, new { @class = "text-danger" })</div>
+                            }
+                        </div>
+                    }
+                </fieldset>
+                <div class="contacto-form-actions conta-catalogo-form-acciones">
+                    <a asp-page="Catalogos" asp-route-apartado="@Model.Apartado" class="btn btn-contacto-outline"><i class="bi @(Model.SoloLectura ? "bi-arrow-left" : "bi-x-lg")" aria-hidden="true"></i>@(Model.SoloLectura ? "Volver al listado" : "Cancelar")</a>
+                    @if (!Model.SoloLectura) { <button class="btn btn-contacto-primary" data-conta-guardar><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar</button> }
+                    else { <a asp-route-id="@Model.Id" asp-route-editar="true" class="btn btn-contacto-primary"><i class="bi bi-pencil" aria-hidden="true"></i> Editar @singular</a> }
+                </div>
+            </form>
+        </section>
+    }
+    else
+    {
+        <form method="get" class="contactos-panel conta-contenido row g-3 mb-3">
+            <div class="col-md-6"><label for="Busqueda" class="form-label">Buscar</label><input asp-for="Busqueda" class="form-control" /></div>
+            <div class="col-md-3"><label for="Activo" class="form-label">Estado</label><select asp-for="Activo" class="form-select"><option value="">Todos</option><option value="true">Activo</option><option value="false">Inactivo</option></select></div>
+            <div class="col-md-3 d-flex align-items-end gap-2"><button class="btn btn-contacto-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Buscar</button><a asp-page="Catalogos" asp-route-apartado="@Model.Apartado" class="btn btn-contacto-outline"><i class="bi bi-x-lg" aria-hidden="true"></i> Limpiar</a></div>
+        </form>
+        <section class="contactos-panel conta-catalogo-listado">
+            <div class="table-responsive">
+                <table class="table contactos-table align-middle">
+                    <thead><tr><th scope="col">Nombre</th>@if (impuesto) { <th scope="col" class="text-end">Porcentaje</th> } else { <th scope="col">Tipo</th><th scope="col">Prefijo</th> }<th scope="col">Estado</th><th scope="col" class="text-end">Acciones</th></tr></thead>
+                    <tbody>
+                        @if (impuesto)
+                        {
+                            @foreach (var d in Model.Datos.Impuestos.Where(x => (Model.Activo == null || x.Activo == Model.Activo) && (string.IsNullOrWhiteSpace(Model.Busqueda) || x.Nombre.Contains(Model.Busqueda, StringComparison.OrdinalIgnoreCase))).Skip((Math.Max(1, Model.Pagina) - 1) * 20).Take(20))
+                            {
+                                <tr><td class="conta-catalogo-nombre"><strong>@d.Nombre</strong></td><td class="text-end conta-importe">@d.Porcentaje.GetValueOrDefault().ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CR")) %</td><td><span class="contacto-estado @(d.Activo ? "activo" : "inactivo")"><span class="estado-punto" aria-hidden="true"></span>@(d.Activo ? "Activo" : "Inactivo")</span></td><td><div class="conta-acciones">
+                                    <a asp-route-id="@d.Id" class="btn btn-contacto-action" title="Ver detalle" aria-label="Ver detalle de @d.Nombre"><i class="bi bi-eye" aria-hidden="true"></i></a>
+                                    <a asp-route-id="@d.Id" asp-route-editar="true" class="btn btn-contacto-action" title="Editar impuesto" aria-label="Editar impuesto @d.Nombre"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                    @if (Model.Administrar) { <form method="post" asp-page-handler="Actividad" data-conta-confirmar="¿Cambiar el estado de este impuesto?" data-conta-actividad="@(d.Activo ? "inhabilitar" : "habilitar")" data-conta-entidad="el impuesto" data-conta-nombre="@d.Nombre"><input type="hidden" name="registro" value="@d.Id" /><input type="hidden" name="habilitar" value="@((!d.Activo).ToString().ToLowerInvariant())" /><input type="hidden" name="version" value="@Convert.ToBase64String(d.Version!)" /><button class="btn btn-contacto-estado @(d.Activo ? "btn-contacto-desactivar" : "btn-contacto-activar")"><i class="bi @(d.Activo ? "bi-slash-circle" : "bi-check-circle")" aria-hidden="true"></i>@(d.Activo ? "Inhabilitar" : "Habilitar")</button></form> }
+                                </div></td></tr>
+                            }
+                        }
+                        else
+                        {
+                            @foreach (var d in Model.Datos.Diarios.Where(x => (Model.Activo == null || x.Activo == Model.Activo) && (string.IsNullOrWhiteSpace(Model.Busqueda) || x.Nombre.Contains(Model.Busqueda, StringComparison.OrdinalIgnoreCase))).Skip((Math.Max(1, Model.Pagina) - 1) * 20).Take(20))
+                            {
+                                <tr><td class="conta-catalogo-nombre"><strong>@d.Nombre</strong></td><td>@d.Tipo</td><td class="text-nowrap"><span class="contacto-tipo">@d.Prefijo</span></td><td><span class="contacto-estado @(d.Activo ? "activo" : "inactivo")"><span class="estado-punto" aria-hidden="true"></span>@(d.Activo ? "Activo" : "Inactivo")</span></td><td><div class="conta-acciones">
+                                    <a asp-route-id="@d.Id" class="btn btn-contacto-action" title="Ver detalle" aria-label="Ver detalle de @d.Nombre"><i class="bi bi-eye" aria-hidden="true"></i></a>
+                                    <a asp-route-id="@d.Id" asp-route-editar="true" class="btn btn-contacto-action" title="Editar diario" aria-label="Editar diario @d.Nombre"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                    @if (Model.Administrar) { <form method="post" asp-page-handler="Actividad" data-conta-confirmar="¿Cambiar el estado de este diario?" data-conta-actividad="@(d.Activo ? "inhabilitar" : "habilitar")" data-conta-entidad="el diario contable" data-conta-nombre="@d.Nombre"><input type="hidden" name="registro" value="@d.Id" /><input type="hidden" name="habilitar" value="@((!d.Activo).ToString().ToLowerInvariant())" /><input type="hidden" name="version" value="@Convert.ToBase64String(d.Version!)" /><button class="btn btn-contacto-estado @(d.Activo ? "btn-contacto-desactivar" : "btn-contacto-activar")"><i class="bi @(d.Activo ? "bi-slash-circle" : "bi-check-circle")" aria-hidden="true"></i>@(d.Activo ? "Inhabilitar" : "Habilitar")</button></form> }
+                                </div></td></tr>
+                            }
+                        }
+                        @if (!hayCoincidencias && ViewData.ModelState.IsValid)
+                        {
+                            <tr><td colspan="@(impuesto ? 4 : 5)" class="contactos-empty text-center">
+                                <i class="bi @(hayRegistros ? "bi-search" : "bi-inbox")" aria-hidden="true"></i>
+                                <strong>@(hayRegistros ? impuesto ? "No hay impuestos que coincidan con los filtros." : "No hay diarios contables que coincidan con los filtros." : impuesto ? "Todavía no hay impuestos registrados." : "Todavía no hay diarios contables registrados.")</strong>
+                                <span>@(hayRegistros ? "Revise los criterios de búsqueda o limpie los filtros." : impuesto ? "Utilice Nuevo impuesto para registrar el primero." : "Utilice Nuevo diario contable para registrar el primero.")</span>
+                            </td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="contactos-footer d-flex gap-2 align-items-center">
+                @if (Model.Pagina > 1) { <a asp-route-pagina="@(Model.Pagina-1)" asp-route-busqueda="@Model.Busqueda" asp-route-activo="@Model.Activo" class="btn btn-contacto-outline">Anterior</a> }
+                <span>Página @Model.Pagina</span>
+                @if ((impuesto ? Model.Datos.Impuestos.Count(x => (Model.Activo == null || x.Activo == Model.Activo) && (string.IsNullOrWhiteSpace(Model.Busqueda) || x.Nombre.Contains(Model.Busqueda, StringComparison.OrdinalIgnoreCase))) : Model.Datos.Diarios.Count(x => (Model.Activo == null || x.Activo == Model.Activo) && (string.IsNullOrWhiteSpace(Model.Busqueda) || x.Nombre.Contains(Model.Busqueda, StringComparison.OrdinalIgnoreCase)))) > Model.Pagina * 20)
+                { <a asp-route-pagina="@(Model.Pagina+1)" asp-route-busqueda="@Model.Busqueda" asp-route-activo="@Model.Activo" class="btn btn-contacto-outline">Siguiente</a> }
+            </div>
+        </section>
+    }
+</div>
+<partial name="_ConfirmacionContable" />

@@ -79,3 +79,32 @@ END CATCH;
 -- Versiones históricas: mantenerlas en los reportes, pero no tratarlas como origen vigente.
 UPDATE a SET es_vigente=0 FROM dbo.ASIENTO_CONTABLE a JOIN dbo.ESTADO e ON e.id_estado=a.id_estado
 WHERE a.es_vigente=1 AND (e.nombre_estado='Cancelado' OR EXISTS(SELECT 1 FROM dbo.ASIENTO_CONTABLE r WHERE r.id_asiento_revertido=a.id_asiento));
+
+-- SES008-COMPRADOR-INICIO
+-- Semilla de catálogo: no asigna permisos a usuarios ni reactiva roles existentes.
+SET XACT_ABORT ON;
+BEGIN TRY
+ BEGIN TRANSACTION;
+ DECLARE @activo_rol_comprador INT,@cantidad_rol_comprador INT,@bloqueo_rol_comprador INT;
+ -- ROL no tiene unicidad por nombre: serializar comprobación e inserción del catálogo.
+ SELECT @bloqueo_rol_comprador=COUNT(*) FROM dbo.ESTADO WITH(TABLOCKX,HOLDLOCK);
+ SELECT @bloqueo_rol_comprador=COUNT(*) FROM dbo.ROL WITH(TABLOCKX,HOLDLOCK);
+ IF (SELECT COUNT(*) FROM dbo.ESTADO WHERE LTRIM(RTRIM(nombre_estado))='Activo')<>1
+  THROW 51508,'Configure un único estado Activo antes de inicializar Comprador.',1;
+ SELECT @activo_rol_comprador=id_estado FROM dbo.ESTADO WHERE LTRIM(RTRIM(nombre_estado))='Activo';
+ SELECT @cantidad_rol_comprador=COUNT(*) FROM dbo.ROL
+ WHERE LTRIM(RTRIM(nombre)) COLLATE Latin1_General_100_CI_AI='Comprador';
+ IF @cantidad_rol_comprador>1
+  THROW 51508,'Hay roles Comprador duplicados; revise el catálogo sin reasignar usuarios automáticamente.',1;
+ IF EXISTS(SELECT 1 FROM dbo.ROL WHERE LTRIM(RTRIM(nombre)) COLLATE Latin1_General_100_CI_AI='Comprador'
+           AND (id_estado<>@activo_rol_comprador OR CONVERT(VARBINARY(100),nombre)<>CONVERT(VARBINARY(100),'Comprador')))
+  THROW 51508,'El rol Comprador existente no está activo o su nombre no es canónico; revíselo expresamente.',1;
+ IF @cantidad_rol_comprador=0
+  INSERT dbo.ROL(nombre,id_estado) VALUES('Comprador',@activo_rol_comprador);
+ COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+ IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+ THROW;
+END CATCH;
+-- SES008-COMPRADOR-FIN

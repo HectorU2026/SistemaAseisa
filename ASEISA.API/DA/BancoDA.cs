@@ -29,6 +29,7 @@ namespace DA
                 new
                 {
                     id_empresa = request.IdEmpresa,
+                    actor = request.IdUsuario,
                     numero_cuenta = request.NumeroCuenta,
                     id_tipo_cuenta = request.IdTipoCuenta,
                     moneda = request.Moneda,

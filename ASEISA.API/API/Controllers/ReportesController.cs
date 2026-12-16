@@ -1,4 +1,4 @@
-﻿using Abstracciones.Interfaces.Flujo;
+using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
 using Flujo;
 using Flujo.Helpers;
@@ -14,20 +14,22 @@ using System.Text.Json;
 namespace API.Controllers
 {
     [Route("api/[controller]")]
-    [ApiController]
+    [ApiController,Authorize(Roles="Administrador,Contador")]
     public class ReportesController : Controller
     {
         private readonly IUsuarioFlujo _usuarioFlujo;
         private readonly IReportesFlujo _reportesFlujo;
+        private readonly InstantaneasAdHoc _instantaneas;
 
-        public ReportesController(IReportesFlujo reportesFlujo, IUsuarioFlujo usuarioFlujo)
+        public ReportesController(IReportesFlujo reportesFlujo, IUsuarioFlujo usuarioFlujo, InstantaneasAdHoc? instantaneas=null)
         {
+            _instantaneas=instantaneas??new InstantaneasAdHoc();
             _usuarioFlujo = usuarioFlujo;
             _reportesFlujo = reportesFlujo;
         }
 
         [HttpGet("ObtenerFlujoEfectivo")]
-        [Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Authorize(Roles="Administrador,Contador")]
         public async Task<IActionResult> ObtenerFlujoEfectivo([FromQuery] FlujoEfectivoRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -51,7 +53,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarFlujoEfectivoPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarFlujoEfectivoPdf([FromQuery] FlujoEfectivoRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -82,7 +84,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerBalanceGeneral")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerBalanceGeneral([FromQuery] BalanceGeneralFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -110,7 +112,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarBalanceGeneralPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarBalanceGeneralPdf([FromQuery] BalanceGeneralFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -141,7 +143,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerLibroMayor")]
-        [Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Authorize(Roles="Administrador,Contador")]
         public async Task<IActionResult> ObtenerLibroMayor([FromQuery] LibroMayorRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -169,7 +171,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarLibroMayorPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarLibroMayorPdf([FromQuery] LibroMayorRequest request)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -201,9 +203,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerReporteCuentaPorPagar")]
-        [Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Authorize(Roles="Administrador,Contador")]
         public async Task<IActionResult> ObtenerReporteCuentaPorPagar([FromQuery] ReporteCuentaPorPagarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -228,9 +232,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ExportarCuentasPorPagarPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarCuentasPorPagarPdf([FromQuery] ReporteCuentaPorPagarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -238,9 +244,9 @@ namespace API.Controllers
             try
             {
                 var resultado = await _reportesFlujo.ObtenerReporteCuentaPorPagar(contexto.Value.IdEmpresa, request);
-                if (resultado == null || resultado.Proveedores == null || !resultado.Proveedores.Any())
+                if (resultado == null || resultado.Proveedores == null)
                 {
-                    return BadRequest(resultado?.Resumen.Mensaje ?? "No existen cuentas por pagar para exportar con los filtros seleccionados.");
+                    return BadRequest("No fue posible generar el reporte de cuentas por pagar.");
                 }
 
                 var pdfBytes = ExportadorCuentasPorPagar.Pdf(resultado, request);
@@ -260,7 +266,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerEstadoResultados")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerEstadoResultados([FromQuery] EstadoResultadosFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -284,7 +290,7 @@ namespace API.Controllers
 
 
         [HttpGet("ExportarEstadoResultadosPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarEstadoResultadosPdf([FromQuery] EstadoResultadosFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -315,7 +321,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerBalanceComprobacion")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerBalanceComprobacion([FromQuery] BalanceComprobacionFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -338,7 +344,7 @@ namespace API.Controllers
         }
 
         [HttpGet("ExportarBalanceComprobacionPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarBalanceComprobacionPdf([FromQuery] BalanceComprobacionFiltro filtro)
         {
             var contexto = await ObtenerContextoUsuario();
@@ -369,9 +375,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ObtenerReporteCuentaPorCobrar")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ObtenerReporteCuentaPorCobrar([FromQuery] ReporteCuentaPorCobrarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -392,9 +400,11 @@ namespace API.Controllers
         }
 
         [HttpGet("ExportarCuentasPorCobrarPdf")]
-        [Authorize(Roles = "Administrador,Contador,Auxiliar")]
+        [Authorize(Roles = "Administrador,Contador")]
         public async Task<IActionResult> ExportarCuentasPorCobrarPdf([FromQuery] ReporteCuentaPorCobrarRequest request)
         {
+            if (Request.Query.TryGetValue("FechaCorte", out var fecha) && string.IsNullOrWhiteSpace(fecha.ToString()))
+                return BadRequest("Indique una fecha de referencia completa y válida.");
             var contexto = await ObtenerContextoUsuario();
             if (!contexto.HasValue)
                 return Unauthorized("Usuario no registrado");
@@ -402,9 +412,9 @@ namespace API.Controllers
             try
             {
                 var resultado = await _reportesFlujo.ObtenerReporteCuentaPorCobrar(contexto.Value.IdEmpresa, request);
-                if (resultado == null || resultado.Clientes == null || !resultado.Clientes.Any())
+                if (resultado == null || resultado.Clientes == null)
                 {
-                    return BadRequest(resultado?.Resumen.Mensaje ?? "No existen cuentas por cobrar para exportar con los filtros seleccionados.");
+                    return BadRequest("No fue posible generar el reporte de cuentas por cobrar.");
                 }
 
                 var pdfBytes = ExportadorCuentasPorCobrar.Pdf(resultado, request);
@@ -447,17 +457,17 @@ namespace API.Controllers
                     var columnas = JsonSerializer.Deserialize<List<AdHocColumnaRequest>>(columnasJson);
                     var requestAdHoc = new AdHocRequest { Columnas = columnas! };
 
-                    var datosAdHoc = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, requestAdHoc);
+                    requestAdHoc.ConsultaId=filtros.GetValueOrDefault("consultaId");
+                    using var reserva=_instantaneas.Exportar();
+                    var consulta=_instantaneas.Leer(idEmpresa,contexto.Value.IdUsuario,requestAdHoc);
+                    var datosAdHoc=consulta.Filas;requestAdHoc.Truncado=consulta.Truncado;
 
-                    if (datosAdHoc == null || !datosAdHoc.Any())
-                        return BadRequest("No existen datos para exportar.");
-
-                    excelBytes = ExcelHelper.GenerarExcelGenerico(datosAdHoc, "Reporte Ad-Hoc", "ASEISA");
+                    excelBytes = ExportadorReporteAdHoc.Excel(datosAdHoc, requestAdHoc, consulta.Empresa, consulta.Diccionario);
                     nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                 }
                 else
                 {
-                    if(!User.IsInRole("Administrador")&&!User.IsInRole("Contador")&&!User.IsInRole("Auxiliar"))return Forbid();
+                    if(!User.IsInRole("Administrador")&&!User.IsInRole("Contador"))return Forbid();
                     excelBytes = await _reportesFlujo.ExportarExcelAsync(reporte, idEmpresa, filtros);
                     nombreArchivo = $"{reporte}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                 }
@@ -481,27 +491,22 @@ namespace API.Controllers
 
             try
             {
-                var datos = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, request);
+                using var reserva=_instantaneas.Exportar();
+                var consulta = _instantaneas.Leer(idEmpresa, contexto.Value.IdUsuario, request);
+                var datos=consulta.Filas;request.Truncado=consulta.Truncado;
 
-                if (datos == null || !datos.Any())
-                    return BadRequest("No existen datos para exportar con las columnas seleccionadas.");
-
-                byte[] excelBytes = ExcelHelper.GenerarExcelGenerico(datos, "Reporte Ad-Hoc", "ASEISA");
+                byte[] excelBytes = ExportadorReporteAdHoc.Excel(datos, request, consulta.Empresa, consulta.Diccionario);
                 string nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
 
                 return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
             }
             catch (ValidationException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { codigo = (ex as ValidacionAdHocException)?.Codigo ?? "ADHOC_CONFIGURACION" });
             }
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error interno: {ex.Message}");
             }
         }
 
@@ -516,27 +521,22 @@ namespace API.Controllers
 
             try
             {
-                var datos = await _reportesFlujo.EjecutarReporteAsync(idEmpresa, request);
+                using var reserva=_instantaneas.Exportar();
+                var consulta = _instantaneas.Leer(idEmpresa, contexto.Value.IdUsuario, request);
+                var datos=consulta.Filas;request.Truncado=consulta.Truncado;
 
-                if (datos == null || !datos.Any())
-                    return BadRequest("No existen datos para exportar con las columnas seleccionadas.");
-
-                byte[] pdfBytes = ExportadorReporteAdHoc.Pdf(datos, request);
+                byte[] pdfBytes = ExportadorReporteAdHoc.Pdf(datos, request, consulta.Empresa, consulta.Diccionario);
                 string nombreArchivo = $"AdHoc_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
 
                 return File(pdfBytes, "application/pdf", nombreArchivo);
             }
             catch (ValidationException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { codigo = (ex as ValidacionAdHocException)?.Codigo ?? "ADHOC_CONFIGURACION" });
             }
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error interno: {ex.Message}");
             }
         }
 
@@ -557,11 +557,14 @@ namespace API.Controllers
             try
             {
                 var resultado = await _reportesFlujo.EjecutarReporteAsync(contexto.Value.IdEmpresa, request);
+                var datos=new InstantaneasAdHoc.Datos(resultado,await _reportesFlujo.ObtenerDiccionarioAsync(),await _reportesFlujo.EmpresaAdHoc(contexto.Value.IdEmpresa),request.Truncado);
+                Response.Headers["X-AdHoc-Consulta"]=_instantaneas.Guardar(contexto.Value.IdEmpresa,contexto.Value.IdUsuario,request,datos);
+                Response.Headers["X-AdHoc-Truncado"]=request.Truncado?"true":"false";
                 return Ok(resultado);
             }
             catch (ValidationException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { codigo = (ex as ValidacionAdHocException)?.Codigo ?? "ADHOC_CONFIGURACION" });
             }
             catch (UnauthorizedAccessException ex)
             {

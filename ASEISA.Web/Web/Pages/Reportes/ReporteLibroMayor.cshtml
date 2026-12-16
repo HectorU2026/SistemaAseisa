@@ -1,4 +1,5 @@
-﻿@page
+@page
+@using Abstracciones.Modelos
 @model Web.Pages.Reportes.ReporteLibroMayorModel
 @{
     ViewData["Title"] = "Libro Mayor";
@@ -80,19 +81,19 @@
                         <div class="row w-100 text-center">
                             <div class="col-6 col-md-3 border-end">
                                 <p class="text-muted small text-uppercase fw-bold mb-1">Saldo Inicial</p>
-                                <h5 class="fw-bold mb-0 text-secondary">@Model.Reporte.Cuenta.SaldoInicial.ToString("C")</h5>
+                                <h5 class="fw-bold mb-0 text-secondary">@Model.Reporte.Cuenta.SaldoInicial.ComoMoneda(Model.Reporte.Moneda)</h5>
                             </div>
                             <div class="col-6 col-md-3 border-end">
                                 <p class="text-muted small text-uppercase fw-bold mb-1">Débitos</p>
-                                <h5 class="fw-bold mb-0 text-success">@Model.Reporte.Cuenta.TotalDebito.ToString("C")</h5>
+                                <h5 class="fw-bold mb-0 text-success">@Model.Reporte.Cuenta.TotalDebito.ComoMoneda(Model.Reporte.Moneda)</h5>
                             </div>
                             <div class="col-6 col-md-3 border-end">
                                 <p class="text-muted small text-uppercase fw-bold mb-1">Créditos</p>
-                                <h5 class="fw-bold mb-0 text-danger">@Model.Reporte.Cuenta.TotalCredito.ToString("C")</h5>
+                                <h5 class="fw-bold mb-0 text-danger">@Model.Reporte.Cuenta.TotalCredito.ComoMoneda(Model.Reporte.Moneda)</h5>
                             </div>
                             <div class="col-6 col-md-3">
                                 <p class="text-muted small text-uppercase fw-bold mb-1">Saldo Final</p>
-                                <h5 class="fw-bold mb-0 text-dark">@Model.Reporte.Cuenta.SaldoFinal.ToString("C")</h5>
+                                <h5 class="fw-bold mb-0 text-dark">@Model.Reporte.Cuenta.SaldoFinal.ComoMoneda(Model.Reporte.Moneda)</h5>
                             </div>
                         </div>
                     </div>
@@ -196,9 +197,9 @@
                                     <td class="ps-4 text-muted">@mov.Fecha.ToString("dd/MM/yyyy")</td>
                                     <td class="fw-semibold text-dark">@mov.Referencia</td>
                                     <td class="text-muted small">@(mov.Descripcion ?? "-")</td>
-                                    <td class="text-end text-success fw-semibold">@(mov.Debito > 0 ? mov.Debito.ToString("N2") : "-")</td>
-                                    <td class="text-end text-danger fw-semibold">@(mov.Credito > 0 ? mov.Credito.ToString("N2") : "-")</td>
-                                    <td class="text-end fw-bold text-dark pe-4">@mov.SaldoAcumulado.ToString("C")</td>
+                                    <td class="text-end text-success fw-semibold">@(mov.Debito > 0 ? mov.Debito.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-CR")) : "-")</td>
+                                    <td class="text-end text-danger fw-semibold">@(mov.Credito > 0 ? mov.Credito.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-CR")) : "-")</td>
+                                    <td class="text-end fw-bold text-dark pe-4">@mov.SaldoAcumulado.ComoMoneda(Model.Reporte.Moneda)</td>
                                 </tr>
                             }
                         }

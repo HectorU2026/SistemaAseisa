@@ -2,6 +2,8 @@
 {
     public class CuentaBancariaRequest
     {
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int IdUsuario { get; set; }
         public int IdEmpresa { get; set; }
         public string NumeroCuenta { get; set; } = string.Empty;
         public int IdTipoCuenta { get; set; }

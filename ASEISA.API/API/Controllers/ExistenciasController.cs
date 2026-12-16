@@ -32,9 +32,9 @@ public sealed class ExistenciasController(IExistenciasFlujo flujo,IUsuarioFlujo 
   var empresa=await Empresa();if(!empresa.HasValue)return Unauthorized();
   return Ok(await flujo.Catalogos(empresa.Value,ct));
  }
- [HttpGet("Excel")]
+ [HttpGet("Excel"),Authorize(Roles="Administrador,Contador")]
  public Task<IActionResult> Excel([FromQuery] ExistenciasFiltro filtro,CancellationToken ct)=>Exportar(filtro,false,ct);
- [HttpGet("Pdf")]
+ [HttpGet("Pdf"),Authorize(Roles="Administrador,Contador")]
  public Task<IActionResult> Pdf([FromQuery] ExistenciasFiltro filtro,CancellationToken ct)=>Exportar(filtro,true,ct);
  private async Task<IActionResult> Exportar(ExistenciasFiltro filtro,bool pdf,CancellationToken ct)
  {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -13,6 +13,7 @@ namespace Abstracciones.Modelos
 
     public class ReporteCuentaPorPagarResponse
     {
+ public string Moneda {get;set;}=string.Empty;
         public ReporteCuentaPorPagarResumen Resumen { get; set; } = new();
         public List<ReporteCuentaPorPagarProveedor> Proveedores { get; set; } = new();
     }
@@ -38,6 +39,7 @@ namespace Abstracciones.Modelos
 
     public class ReporteCuentaPorPagarDetalle
     {
+ public string? Moneda {get;set;}
         public int IdProveedor { get; set; }
         public string Proveedor { get; set; } = string.Empty;
         public int IdCuentaPagar { get; set; }

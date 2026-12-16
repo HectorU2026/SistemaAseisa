@@ -179,3 +179,26 @@
 .conta-tarjeta>div{display:flex;flex-direction:column;flex:1;min-width:0;align-self:stretch}.conta-tarjeta .conta-enlace{margin-top:auto;padding-top:16px}
 
 .conta-valor{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.5}.conta-importe{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Presentación exclusiva de Impuestos y Diarios; los otros apartados conservan sus estilos. */
+.conta-catalogo .conta-catalogo-encabezado-acciones { display:flex; gap:10px; flex-wrap:wrap; }
+.conta-catalogo .contactos-breadcrumb { display:flex; align-items:center; gap:8px; }
+.conta-catalogo .contactos-table { white-space:normal; }
+.conta-catalogo .conta-catalogo-nombre { width:38%; min-width:170px; overflow-wrap:anywhere; }
+.conta-catalogo .conta-catalogo-nombre strong { color:#252a39; font-weight:650; }
+.conta-catalogo .conta-acciones { flex-wrap:nowrap; }
+.conta-catalogo .conta-acciones form { margin:0; }
+.conta-catalogo .contactos-footer { border-top:1px solid #edf0f4; flex-wrap:wrap; }
+.conta-catalogo .contacto-form-heading { align-items:center; }
+.conta-catalogo .contacto-form-heading h2 { margin:0 0 5px; }
+.conta-catalogo .conta-catalogo-estado-form { margin-left:auto; white-space:nowrap; }
+.conta-catalogo .conta-catalogo-subtitulo { font-size:1rem; font-weight:650; margin:10px 0 0; padding-top:20px; border-top:1px solid #edf0f4; }
+.conta-catalogo .conta-catalogo-form-acciones { margin-top:24px; display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
+.conta-catalogo fieldset:disabled .form-control, .conta-catalogo fieldset:disabled .form-select { opacity:1; color:#535c6c; }
+@media(max-width:767px) {
+    .conta-catalogo .contacto-form-section { padding:18px; }
+    .conta-catalogo .contacto-form-heading { flex-wrap:wrap; gap:10px; }
+    .conta-catalogo .conta-catalogo-estado-form { margin-left:0; }
+    .conta-catalogo .conta-catalogo-encabezado-acciones { width:100%; }
+    .conta-catalogo .conta-catalogo-encabezado-acciones .btn { flex:1 1 auto; }
+}

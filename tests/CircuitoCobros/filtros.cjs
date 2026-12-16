@@ -1,0 +1,12 @@
+const fs = require('fs'), vm = require('vm');
+let n=0; const caso=(ok,m)=>{if(!ok)throw Error(m);n++;};
+const cuenta={disabled:false,required:true}, ayuda={textContent:''}, campo={hidden:false};
+const opciones=[{value:'',dataset:{}},{value:'1',dataset:{tipo:'Ventas',activo:'true'}},{value:'2',dataset:{tipo:'Bancos',activo:'true'}},{value:'3',dataset:{tipo:'Compras',activo:'true'}},{value:'4',dataset:{tipo:'Bancos',activo:'false'}}];
+let cambiar;const clave={selectedOptions:[{dataset:{tipoDiario:'Bancos',sinCuenta:'true',ayuda:'Cobros sin cuentas duplicadas'}}],addEventListener:(e,f)=>cambiar=f};
+const diario={options:opciones,value:'1'};
+const panel={querySelector:s=>s.includes('Clave')?clave:s.includes('Diario')?diario:s.includes('Cuenta')?cuenta:s.includes('data-ayuda')?ayuda:campo};
+vm.runInNewContext(fs.readFileSync('ASEISA.Web/Web/wwwroot/js/configuracion-contable.js','utf8'),{document:{querySelector:()=>panel}});
+caso(cuenta.disabled&&!cuenta.required&&campo.hidden,'circuito no solicita cuenta');caso(opciones[1].disabled&&opciones[1].hidden,'Ventas no se ofrece para cobro');caso(!opciones[2].disabled,'Bancos activo permitido');caso(opciones[4].disabled,'Bancos inactivo rechazado');caso(diario.value==='1','no sustituye la selección del usuario');caso(ayuda.textContent.includes('Cobros'),'ayuda visible');
+clave.selectedOptions=[{dataset:{tipoDiario:'Compras',sinCuenta:'false',ayuda:'Reconocimiento de compras'}}];cambiar();caso(!cuenta.disabled&&cuenta.required&&!campo.hidden,'compra exige cuenta');caso(!opciones[3].disabled&&opciones[2].disabled,'tipo Compras aplicado');
+clave.selectedOptions=[{dataset:{tipoDiario:'',sinCuenta:'false',ayuda:'Cuenta CxC'}}];cambiar();caso(!opciones[1].disabled&&!opciones[2].disabled,'CxC sin restricción arbitraria de tipo');caso(opciones[4].disabled,'actividad siempre requerida');
+console.log('TOTAL='+n);

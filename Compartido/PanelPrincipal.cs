@@ -2,7 +2,7 @@ using System.Security.Claims;
 namespace Abstracciones.Modelos;
 public sealed class PermisosPanel{
  public bool Inventario{get;set;}public bool Bitacora{get;set;}public bool BitacoraCompleta{get;set;}public bool Finanzas{get;set;}public bool Productos{get;set;}public bool ActividadInventario{get;set;}
- public static PermisosPanel Desde(ClaimsPrincipal usuario)=>new(){Inventario=new[]{"Administrador","Contador","Auxiliar"}.Any(usuario.IsInRole),Bitacora=usuario.IsInRole("Administrador")||usuario.IsInRole("Contador"),BitacoraCompleta=usuario.IsInRole("Administrador"),Finanzas=usuario.IsInRole("Administrador")||usuario.IsInRole("Contador"),Productos=new[]{"Administrador","Contador","Auxiliar","Comprador","Vendedor"}.Any(usuario.IsInRole),ActividadInventario=new[]{"Administrador","Contador","Comprador"}.Any(usuario.IsInRole)};
+ public static PermisosPanel Desde(ClaimsPrincipal usuario)=>new(){Inventario=ASEISA.Autorizacion.PermisosSistema.Tiene(usuario,"reportes.existencias"),Bitacora=ASEISA.Autorizacion.PermisosSistema.Tiene(usuario,"bitacora"),BitacoraCompleta=ASEISA.Autorizacion.PermisosSistema.Tiene(usuario,"usuarios"),Finanzas=ASEISA.Autorizacion.PermisosSistema.Tiene(usuario,"reportes.consultar"),Productos=ASEISA.Autorizacion.PermisosSistema.Tiene(usuario,"inventario.consultar"),ActividadInventario=ASEISA.Autorizacion.PermisosSistema.Tiene(usuario,"inventario.gestionar")};
 }
 public sealed class ImportePanel{public string Moneda{get;set;}="";public decimal? Total{get;set;}public int Documentos{get;set;}}
 public sealed class MesVentaPanel{public DateTime Mes{get;set;}public string Moneda{get;set;}="";public decimal? Total{get;set;}public int Documentos{get;set;}}

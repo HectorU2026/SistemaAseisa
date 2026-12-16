@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Abstracciones.Interfaces.DA;
 using Abstracciones.Interfaces.Flujo;
 using Abstracciones.Modelos;
@@ -21,6 +21,7 @@ public class CuentaContableFlujo(ICuentaContableDA da) : ICuentaContableFlujo
     public Task<int> AgregarRaiz(int idEmpresa, int idUsuario, AgregarCuentaRaizRequest datos)
     {
         Validator.ValidateObject(datos, new ValidationContext(datos), true);
+        if(!MonedaContable.NaturalezaValida(datos.TipoCuenta,datos.Naturaleza)) throw new ValidationException("La naturaleza no corresponde al tipo de cuenta. Revise la clasificación contable.");
         return da.AgregarRaiz(idEmpresa, idUsuario, datos);
     }
 

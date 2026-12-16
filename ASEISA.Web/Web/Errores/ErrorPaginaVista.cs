@@ -8,6 +8,7 @@ public sealed class ErrorPaginaVista
     public bool ConfirmarSalida{get;init;}
     public string Retorno{get;init;}="/";
     public string Referencia{get;init;}="";
+    public bool Consulta{get;init;}
     public string Titulo=>ConfirmarSalida?"Cerrar sesión":Sesion?"No pudimos verificar su sesión":Error.Estado==404?"Página no encontrada":Error.Titulo;
 }
 public static class RutasError

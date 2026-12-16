@@ -29,7 +29,8 @@ internal static class PruebasPanelPrincipal{
  c.DefaultRequestHeaders.Remove("X-Rol");c.DefaultRequestHeaders.Add("X-Rol","Administrador");c.DefaultRequestHeaders.Add("X-Usuario","999");Caso((await c.GetAsync(ruta)).StatusCode==HttpStatusCode.Unauthorized&&da.Consultas==antes,"actor sin empresa no ejecuta DA");c.DefaultRequestHeaders.Remove("X-Usuario");
  da.Fallar=true;using(var error=await c.GetAsync(ruta)){var texto=await error.Content.ReadAsStringAsync();Caso(error.StatusCode==HttpStatusCode.ServiceUnavailable,"fallo técnico mantiene 503 centralizado");Caso(!texto.Contains("dato-privado"),"sin detalles internos en errores");}da.Fallar=false;
  da.Vacio=true;var vacio=(await c.GetFromJsonAsync<PanelPrincipalResponse>(ruta))!;Caso(vacio.VentasMes.Count==0&&vacio.VentasSemestre.Count==0&&vacio.Actividad.Count==0&&vacio.ProductosActivos==0&&vacio.FacturasPendientes==0,"empresa sin movimientos distingue cero y colección vacía");
- var multirrol=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.Role,"Auxiliar"),new Claim(ClaimTypes.Role,"Contador")}));var permisos=PermisosPanel.Desde(multirrol);Caso(permisos.Finanzas&&permisos.Productos&&permisos.ActividadInventario,"acumulación multirrol");
+ var multirrol=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.Role,"Auxiliar"),new Claim(ClaimTypes.Role,"Contador")},"Prueba"));var permisos=PermisosPanel.Desde(multirrol);Caso(permisos.Finanzas&&permisos.Productos&&permisos.ActividadInventario,"acumulación multirrol");
+ Caso(!PermisosPanel.Desde(new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.Role,"Administrador")}))).Finanzas,"claims sin autenticación no conceden permisos");
  Caso(typeof(ActividadPanel).GetProperties().Select(p=>p.Name).SequenceEqual(new[]{"Modulo","Accion","Referencia","Fecha"}),"contrato de actividad excluye valores y datos personales");
  await app.StopAsync();return n;
  }

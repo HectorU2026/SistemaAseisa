@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
@@ -53,6 +53,7 @@ namespace Abstracciones.Modelos
 
     public class EstadoResultadosResponse
     {
+ public string Moneda {get;set;}=string.Empty;
         public List<EstadoResultadosDetalle> Detalle { get; set; } = new();
         public EstadoResultadosResumen Resumen { get; set; } = new();
     }

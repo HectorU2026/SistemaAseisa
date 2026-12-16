@@ -36,6 +36,7 @@ BEGIN
     DECLARE @numero_generado VARCHAR(50);
     DECLARE @numero_asiento VARCHAR(50);
     DECLARE @recurso_applock NVARCHAR(255);
+    DECLARE @diario_factura INT,@distribucion_factura INT,@contacto_factura NVARCHAR(200);
     DECLARE @id_cuenta_cxc INT;
     DECLARE @id_cuenta_impuesto_ventas INT;
     DECLARE @id_cuenta_ingreso_defecto INT;
@@ -180,20 +181,31 @@ BEGIN
         /* ---------- Asiento contable (Solo si la empresa tiene CxC configurada) ---------- */
         IF @id_cuenta_cxc IS NOT NULL
         BEGIN
+            SELECT @diario_factura=c.id_diario,@distribucion_factura=c.id_distribucion_analitica
+            FROM dbo.CONFIGURACION_CONTABLE c WITH(HOLDLOCK)
+            JOIN dbo.DIARIO_CONTABLE d WITH(HOLDLOCK) ON d.id_diario=c.id_diario AND d.id_empresa=c.id_empresa AND d.tipo='Ventas' AND d.activo=1
+            JOIN dbo.DISTRIBUCION_ANALITICA da ON da.id_distribucion_analitica=c.id_distribucion_analitica AND da.id_empresa=c.id_empresa
+            JOIN dbo.ESTADO ed ON ed.id_estado=da.id_estado AND ed.nombre_estado='Activo'
+            WHERE c.id_empresa=@id_empresa AND c.clave='CUENTA_CXC';
+            IF @diario_factura IS NULL THROW 51508,'Configure CUENTA_CXC con diario activo de Ventas y distribución activa para nuevas facturas.',1;
+            IF NULLIF(TRIM(@moneda),'') IS NULL OR @moneda<>(SELECT moneda_base FROM dbo.EMPRESA WHERE id_empresa=@id_empresa) OR ISNULL(@tipo_cambio,0)<>1
+             THROW 51508,'La facturación contable requiere moneda base y tipo de cambio 1; no se admite conversión histórica no implementada.',1;
+            SELECT @contacto_factura=nombre_razon_social FROM dbo.CLIENTE WHERE id_cliente=@id_cliente AND id_empresa=@id_empresa;
+            IF @contacto_factura IS NULL THROW 51508,'El cliente de la factura no pertenece a la empresa.',1;
             SET @numero_asiento = CONCAT('AST-FAC-', CONVERT(VARCHAR(11), @id_factura));
             
-            INSERT INTO ASIENTO_CONTABLE (id_empresa, numero_asiento, fecha_asiento, descripcion, tipo_origen, total_debe, total_haber, id_estado, id_usuario)
-            VALUES (@id_empresa, @numero_asiento, CAST(SYSDATETIME() AS DATE), CONCAT('Factura ', @numero_generado), 'Factura', @total, @total, @id_estado_borrador, @id_usuario);
+            INSERT INTO ASIENTO_CONTABLE (id_empresa, numero_asiento, fecha_asiento, descripcion, tipo_origen, total_debe, total_haber, id_estado, id_usuario,id_diario,moneda_documento,tipo_cambio_historico,referencia,contacto,origen_id)
+            VALUES (@id_empresa, @numero_asiento, CAST(SYSDATETIME() AS DATE), CONCAT('Factura ', @numero_generado), 'Factura', @total, @total, @id_estado_borrador, @id_usuario,@diario_factura,@moneda,@tipo_cambio,@numero_generado,@contacto_factura,@id_factura);
             
             SET @id_asiento = CAST(SCOPE_IDENTITY() AS INT);
 
             -- Cargo a CxC
             INSERT INTO DETALLE_ASIENTO (id_asiento, id_cuenta_contable, id_distribucion_analitica, descripcion, debe, haber)
-            VALUES (@id_asiento, @id_cuenta_cxc, NULL, CONCAT('CXC factura ', @numero_generado), @total, 0);
+            VALUES (@id_asiento, @id_cuenta_cxc, @distribucion_factura, CONCAT('CXC factura ', @numero_generado), @total, 0);
 
             -- Abono a Cuentas de Ingreso
             INSERT INTO DETALLE_ASIENTO (id_asiento, id_cuenta_contable, id_distribucion_analitica, descripcion, debe, haber)
-            SELECT @id_asiento, COALESCE(p.id_cuenta_ingreso, @id_cuenta_ingreso_defecto), NULL, CONCAT('Ingreso factura ', @numero_generado), 0, SUM(df.subtotal)
+            SELECT @id_asiento, COALESCE(p.id_cuenta_ingreso, @id_cuenta_ingreso_defecto), @distribucion_factura, CONCAT('Ingreso factura ', @numero_generado), 0, SUM(df.subtotal)
             FROM DETALLE_FACTURA df
             INNER JOIN PRODUCTO p ON p.id_producto = df.id_producto
             WHERE df.id_factura = @id_factura AND COALESCE(p.id_cuenta_ingreso, @id_cuenta_ingreso_defecto) IS NOT NULL
@@ -204,7 +216,7 @@ BEGIN
             IF @impuesto > 0 AND @id_cuenta_impuesto_ventas IS NOT NULL
             BEGIN
                 INSERT INTO DETALLE_ASIENTO (id_asiento, id_cuenta_contable, id_distribucion_analitica, descripcion, debe, haber)
-                VALUES (@id_asiento, @id_cuenta_impuesto_ventas, NULL, CONCAT('Impuesto factura ', @numero_generado), 0, @impuesto);
+                VALUES (@id_asiento, @id_cuenta_impuesto_ventas, @distribucion_factura, CONCAT('Impuesto factura ', @numero_generado), 0, @impuesto);
             END;
         END;
 

@@ -59,9 +59,10 @@ namespace Web.Pages.Banco
             // Requerido por BancoFlujo.RegistrarPagoCliente
             Pago.IdEstado = 1;
 
+            try{
             string endpoint = _configuracion.ObtenerMetodo("ApiEndPoints", "RegistrarPagoCliente");
             var cliente = ObtenerClienteConToken();
-            var respuesta = await cliente.PostAsJsonAsync(endpoint, Pago);
+            using var respuesta = await cliente.PostAsJsonAsync(endpoint, Pago);
 
             if (respuesta.IsSuccessStatusCode)
             {
@@ -77,8 +78,17 @@ namespace Web.Pages.Banco
                 await CargarCatalogos();
                 return Page();
             }
+            }catch(HttpRequestException ex){
+                var estado=ex.StatusCode.HasValue?(int)ex.StatusCode.Value:503;
+                Response.StatusCode=estado;
+                MensajeError=ASEISA.Errores.MensajesErrores.ParaEscritura(estado);
+                try{await CargarCatalogos();}catch(HttpRequestException){/* Conservar valores y clave; no repetir el POST. */}
+                return Page();
+            }catch(TaskCanceledException){
+                Response.StatusCode=504;MensajeError=ASEISA.Errores.MensajesErrores.ParaEscritura(504);
+                return Page();
+            }
         }
-
         private async Task CargarCatalogos()
         {
             var cliente = ObtenerClienteConToken();
@@ -100,7 +110,8 @@ namespace Web.Pages.Banco
             if (contexto != null && !string.IsNullOrWhiteSpace(endpointCxc))
             {
                 var (idEmpresa, idUsuario) = contexto.Value;
-                string urlCxc = $"{endpointCxc}/{idEmpresa}/usuario/{idUsuario}";
+                string cuentasBase=_configuracion.ObtenerMetodo("ApiEndPoints", "ObtenerCuentasBancarias");
+                string urlCxc=new Uri(new Uri(cuentasBase),"catalogo-cobros").AbsoluteUri;
                 var respCxc = await cliente.GetAsync(urlCxc);
                 if (respCxc.IsSuccessStatusCode)
                 {

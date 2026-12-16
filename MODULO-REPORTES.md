@@ -911,3 +911,213 @@ El primer recorrido completo encontró una DLL ocupada por el servidor de revisi
 8. Verificar hasta cinco eventos, Ver más según perfil, anclas desde otra página y después de la carga asíncrona, una sola opción activa, móvil/teclado y pie de desarrollo únicamente en Development. Simular indisponibilidad sólo en el entorno de pruebas: limpiar indicadores, informar error y permitir reintentar sin reutilizar valores previos.
 
 No se consultó ni modificó ASEISA_BD durante esta fase; no se publicaron los objetos, no se ejecutaron escrituras en ninguna base, no se realizó commit ni push. La validación integral con SQL real queda pendiente de la sincronización y pruebas manuales autorizadas.
+
+## Integración de main posterior a SES008
+
+Se preservaron los PDF y Tablas Dinámicas incorporados por main y las funciones de REP001–005. Las exportaciones quedan restringidas a Administrador/Contador. Ad-Hoc filtra empresa en cada fuente y los errores técnicos conservan el manejo centralizado. Por autorización expresa, el reporte de CxC ahora separa totales por moneda en Web/Excel/PDF y aclara que muestra saldos actuales con fecha de referencia de vencimiento, no saldos históricos. La sincronización financiera dejó de ejecutarse durante consultas. Detalles, scripts, cambios de contrato y pruebas en INTEGRACION-MAIN-SES008.md.
+
+## Corrección de referencia de vencimiento CxC/CxP
+
+### Causa y decisión funcional
+
+El formulario CxC enviaba automáticamente cada cambio de fecha y no comprobaba ModelState antes de consultar/exportar. Flujo rechazaba exactamente DateTime.MinValue, pero admitía otros años anteriores a 1753. DA no declaraba DATE explícitamente, pese al parámetro DATE del procedimiento, permitiendo el desbordamiento de SqlDateTime durante el transporte.
+
+Se adopta el rango de fechas 01/01/1753–31/12/9999, compartido entre Web y Flujo. CxC y CxP admiten referencias futuras para anticipar vencimientos; son saldos actuales, no históricos ni una proyección de cobros/pagos. Se conservan las reglas de futuro de los demás reportes (en particular Balance General). La ausencia de fecha conserva el valor predeterminado actual; una fecha suministrada vacía, incompleta o inválida se rechaza, no se reemplaza silenciosamente.
+
+### Cambios de esta incidencia
+
+| Archivo | Cambio |
+|---|---|
+| Compartido/Reportes/FechasReporte.cs | Límite inferior y mensaje de validación compartidos |
+| ASEISA.API/Abstracciones/Abstracciones.csproj | Enlace de la regla compartida |
+| ASEISA.Web/Abstracciones/Abstracciones.csproj | Mismo enlace para Web |
+| ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorCobrar.cshtml | Botón Aplicar filtros; sin onchange; mínimo, obligatoriedad, error de campo y resumen |
+| ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorCobrar.cshtml.cs | ModelState y rango antes de GET/Excel/PDF; mensaje de fecha en español |
+| ASEISA.API/API/Controllers/ReportesController.cs | Rechazo de referencia vacía explícita en consultas/PDF CxC y CxP |
+| ASEISA.API/Flujo/ReportesFlujo.cs | Rango mínimo, futuros sólo según reglas existentes de cada reporte y rechazo de fecha de referencia vacía en Excel |
+| ASEISA.API/DA/ReportesDA.cs | DbType.Date explícito para fechas de CxC, CxP, Balance General, Libro Mayor, Flujo de Efectivo, Estado de Resultados y Balance de Comprobación; conserva demás parámetros |
+| Compartido/Errores/ErroresApi.cs | Evitar escritura si cliente canceló y controlar cancelación durante la escritura |
+| tests/FechasReportes/FechasReportes.csproj y Program.cs | Pruebas de Flujo, HTTP API, Dapper/SqlCommand sin conexión, Excel/PDF y cancelaciones |
+| tests/ReportesVentas/Web/Program.cs | GET/POST reales Razor con fechas inválidas, futuro y filtros combinados |
+| tests/RevalidacionIdentidad/ASEISA/RevalidacionIdentidad.ASEISA.csproj | Enlace de nueva regla para fuentes compiladas por esta suite |
+| tests/Ejecutar-Regresiones.ps1 | Incorporación de FechasReportes |
+| MODULO-REPORTES.md y MANEJO-ERRORES.md | Documentación de la incidencia y verificaciones |
+
+Los cambios anteriores pendientes en estos mismos archivos pertenecen a la integración ya existente y se conservaron. No se modificaron procedimientos, modelos financieros, cálculos SQL, saldos, monedas, permisos ni resolución de empresa. No se agregó un nuevo selector de fecha en CxP; su API y sus exportaciones admiten la referencia futura que reciban.
+
+### Verificaciones y pruebas manuales necesarias
+
+Las pruebas nuevas cubren valores omitidos, mínimo admitido, años 0002/1752, fechas incompletas/vacías, futuros, rechazo antes de DA, filtros combinados, empresa manipulada, roles, exportación Excel real y generación PDF real. Se verifica con Dapper/SqlCommand real que fecha y fecha nullable se materializan como SqlDbType.Date, sin abrir conexión. Razor se ejecuta mediante HTTP y API simulada; la API mediante HTTP, contexto y DA simulados. Las pruebas de error verifican no escribir tras cancelación, cancelación durante escritura con registro original, 500 real y propagación de cancelaciones ajenas a RequestAborted.
+
+No se ejecutaron procedimientos contra SQL real. La clasificación y DATEDIFF de vencimientos permanecen en el procedimiento sin cambios; sus valores integrales deben verificarse manualmente. Generar XLSX/PDF con datos sintéticos verifica la ejecución del exportador, no constituye una revisión visual de todos los documentos reales.
+
+Después de compilar, reiniciar ASEISA.API y ASEISA.Web (y Seguridad.API por el middleware compartido). No se necesita sincronización SQL por esta incidencia. Repetir:
+
+1. Abrir CxC sin fecha: usa hoy. Editar la fecha por teclado y calendario: no debe consultar hasta Aplicar filtros.
+2. Probar fecha actual, pasada y futura, combinada con cliente/vencidas; comprobar fecha de vencimiento igual a referencia (cero atraso) y anterior a referencia (diferencia de días).
+3. Conservar los mismos filtros al ordenar y al exportar; comprobar saldos/monedas equivalentes en pantalla, Excel y PDF. La referencia futura no debe reconstruir saldos pasados ni descontar cobros futuros hipotéticos.
+4. Probar fecha incompleta, vacía, año anterior a 1753 y URL manipulada: mensaje de validación, sin error 500 ni sustitución por hoy. Limpiar filtros debe volver al estado predeterminado.
+5. Navegar fuera durante una consulta o interrumpirla: sin segunda excepción por intentar escribir al cliente desconectado. Un error real no cancelado debe conservar su respuesta y referencia.
+6. Verificar CxP con referencia futura por API/exportación y regresión de Balance General/otros reportes. Confirmar roles, empresa y exportaciones SES-008 con sus identidades de prueba.
+
+No se ejecutaron scripts, conexiones o escrituras contra bases reales; no hubo publicación, commit ni push.
+
+### Resultado final de ejecución de esta corrección
+
+- Suite completa: **6961 comprobaciones aprobadas en 26 suites**, cero fallidas, omitidas o bloqueadas entre las ejecutadas. FechasReportes: 62; Reportes Web: 263; Reportes API: 458; SES008 API/Web/Seguridad: 2514/2361/249. El resto corresponde a las regresiones existentes de identidad, negocio y JavaScript. No se eliminaron ni debilitaron pruebas.
+- La primera ejecución general detectó una referencia de compilación faltante en la suite que enlaza ReportesFlujo directamente. Se agregó FechasReporte a su proyecto y se repitió toda la suite; el resultado anterior corresponde a la ejecución final posterior a esa corrección.
+- Resultados/logs: %TEMP%/ASEISA-Fechas-Regresiones-Final/resultados.json y un log por suite. Las integraciones contra SQL real no se ejecutaron y están fuera del total.
+- Rebuild completo Release: ASEISA.API 0 errores/84 advertencias; ASEISA.Web 0/48; Seguridad.API 0/56. Persisten advertencias de nulabilidad, API obsoletas y referencias de paquetes existentes; los conteos son por compilación y no equivalen a problemas únicos. Logs: %TEMP%/ASEISA-Fechas-Compilacion/{API,Web,Seguridad}.log.
+- git diff --check satisfactorio. No se modificó el proyecto SQL ni se recompiló SSDT por esta incidencia: no hay nuevos objetos que sincronizar. Los cambios SQL ya pendientes en el árbol pertenecen a trabajos anteriores y se preservaron.
+- No se ejecutó una prueba integral navegador → API real → SQL real. La revisión visual final, el cálculo efectivo de días de atraso en SQL y la cancelación con el navegador real deben repetirse conforme a la lista anterior.
+
+## Selector de fecha de corte en Cuentas por Pagar
+
+Se incorporó FechaCorte al filtro Web, con hoy como valor predeterminado, fechas pasadas/futuras y mínimo 01/01/1753. El formulario utiliza Aplicar filtros, como CxC, para evitar envíos mientras se edita. ModelState y FechasReporte se comprueban antes de consultar o exportar; los errores se muestran junto al campo y no se reemplaza una entrada inválida por hoy.
+
+La fecha se conserva en consultas, filtro de vencidas, los tres enlaces de ordenamiento, campos ocultos de Excel/PDF y redirecciones por errores de exportación. Limpiar filtros navega sin parámetros y restablece los valores predeterminados. El encabezado muestra la referencia efectiva devuelta por el backend; cuando falla la validación indica Sin aplicar.
+
+El procedimiento ObtenerReporteCuentasPorPagar trabaja con saldo_pendiente actual y compara fecha_vencimiento con @fecha_corte; calcula DATEDIFF(DAY, fecha_vencimiento, @fecha_corte). No reconstruye pagos ni saldos históricos. Una factura con vencimiento igual a la referencia no se considera vencida. Se agregó una aclaración visible de esta semántica; una fecha pasada no es un balance histórico y una fecha futura no proyecta pagos hipotéticos.
+
+### Archivos de esta funcionalidad
+
+- ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorPagar.cshtml: selector, Aplicar filtros, validación, aclaración y conservación de fecha en orden/exportaciones.
+- ASEISA.Web/Web/Pages/Reportes/ReporteCuentasPorPagar.cshtml.cs: enlace GET/POST, validación previa, fecha en consulta/Excel/PDF y redirecciones completas.
+- ASEISA.Web/Web/Servicios/ReportesApiService.cs: parámetro opcional compatible con consumidores anteriores para consulta/PDF; serialización ISO invariante y fecha del nombre de archivo alternativo.
+- tests/ReportesVentas/Web/Program.cs: pruebas HTTP Razor y transporte simulado de CxP, filtros, orden, fechas inválidas, exportaciones y limpieza.
+- tests/FechasReportes/Program.cs: pruebas de consulta y exportación real Excel/PDF con DA sintético, referencia seleccionada y documentos sin registros.
+- MODULO-REPORTES.md: documentación y pendientes.
+
+No fue necesario modificar el controlador API, Flujo, DA, contratos ni SQL: ya recibían fecha_corte/FechaCorte en los recorridos de consulta/Excel/PDF. El exportador CxP y DocumentoReportePdf conservan exactamente las modificaciones previas de exportación vacía y modo compacto. No se cambiaron permisos ni otros reportes; el árbol previo de trabajo se preservó.
+
+### Validación manual pendiente
+
+Reiniciar ASEISA.Web después de compilar. En Cuentas por Pagar seleccionar 01/02/2027, activar Solo mostrar facturas vencidas y presionar Aplicar filtros. Si los datos existentes no cambiaron, comprobar deuda total/vencida de ₡390.302,00, por vencer ₡0,00, cinco facturas y dos proveedores. Repetir orden ascendente/descendente y exportaciones, verificando la misma referencia e importes en Web, Excel y PDF. Probar desactivar vencidas sin perder fecha y Limpiar filtros para volver a hoy. Comprobar fechas pasadas, vacías, incompletas y anteriores a 1753, además de PDF compacto/exportación vacía y adaptación móvil.
+
+No se consultó ASEISA_BD ni se alteró ninguna base. Los valores del criterio de aceptación se reprodujeron con fixtures sintéticas, no se certifican como datos actuales de ASEISA_BD. La evaluación de vencimientos de SQL con datos reales y la revisión visual final en navegador quedan pendientes. No hay objetos SQL nuevos que sincronizar por esta funcionalidad.
+
+### Resultados del selector CxP
+
+- Suite general: **6988 comprobaciones aprobadas en 26 suites**, cero fallidas, omitidas o bloqueadas entre las ejecutadas. Reportes Web: 281; FechasReportes: 71. Se agregaron 27 comprobaciones respecto de la ejecución previa de 6961. Se conservan las suites SES-008, identidad, Compras, Ventas, Contabilidad y Reportes.
+- Rebuild Release de ASEISA.Web/ASEISA.Web.slnx: **0 errores y 53 advertencias** existentes de nulabilidad en la solución (incluye Reglas). No hay errores de compilación de la nueva funcionalidad. No se recompiló SSDT porque no se modificó SQL.
+- Logs/resultados: %TEMP%/ASEISA-CxP-Fecha-Regresiones/resultados.json y un log por suite; compilación en %TEMP%/ASEISA-CxP-Fecha-Compilacion.log.
+- Las pruebas HTTP Razor verifican transmisión de referencia, futuro/pasado, filtros combinados, tres criterios de orden, fechas inválidas sin llamada a API, POST de exportación y limpieza. Las pruebas API/exportadores generan XLSX/PDF reales en memoria usando DA sintético; comprueban referencia/filtros, totales de fixture y exportación sin registros. No constituyen una validación SQL real ni una revisión visual de los archivos de producción.
+- No se modificaron bases, configuraciones, permisos ni generadores PDF. No se realizó publicación, commit ni push.
+
+## Revisión final previa al commit de Reportes
+
+### Pruebas manuales completadas
+
+El usuario confirmó resultados satisfactorios desde la aplicación para el Reporte de Cuentas por Pagar en: selector de fecha de corte, ordenamientos, cálculo de vencimientos, exportaciones Excel/PDF, limpieza de filtros y accesos por roles. Esta confirmación actualiza el estado pendiente de la sección anterior para esos recorridos. Las operaciones fueron realizadas por el usuario; no se repitieron por Codex contra ASEISA_BD. No se atribuyen a esta confirmación pruebas adicionales de concurrencia, recuperación o publicación SQL.
+
+### Validación final repetida
+
+- tests/Ejecutar-Regresiones.ps1: **6988 comprobaciones aprobadas en 26 suites**, sin fallidas, omitidas o bloqueadas entre las suites ejecutadas. Integraciones SQL reales fuera del total, no ejecutadas.
+- Rebuild Release de ASEISA.Web/ASEISA.Web.slnx: 0 errores, 53 advertencias. ASEISA.API/API/API.csproj: 0 errores, 84 advertencias. Seguridad/Seguridad.API/API/API.csproj: 0 errores, 56 advertencias. Persisten advertencias existentes de nulabilidad/referencias/API obsoletas; son conteos por compilación, no problemas únicos.
+- Rebuild del BD autoritativo con Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider: DACPAC generado; sin errores ni advertencias detectadas en el log. Únicamente compilación, sin conexión o publicación a una base.
+- Logs de pruebas: %TEMP%/ASEISA-Reportes-PreCommit/resultados.json y archivos por suite. Compilaciones .NET: %TEMP%/ASEISA-Reportes-PreCommit-{Web,API,Seguridad}.log. DACPAC/log SQL: %TEMP%/ASEISA-Reportes-PreCommit-Sql160/.
+- git diff --check satisfactorio. No se cambiaron fuentes funcionales en esta revisión: sólo se actualizó esta documentación.
+
+### Auditoría del árbol y alcance del commit
+
+Se revisaron git status, git diff y el índice: **50 archivos modificados y 11 nuevos; cero archivos staged**. No se agregaron archivos al índice. Los nuevos archivos son fuentes compartidas, scripts preparados, documentación y pruebas; no aparecieron temporales, logs, bin/obj, DACPAC, PDF/XLSX, certificados o secretos entre los cambios visibles de Git. Los artefactos de esta revisión se guardaron fuera del repositorio, en TEMP.
+
+El examen de líneas añadidas y archivos nuevos no detectó valores de credenciales, claves privadas, tokens GitHub o JWT literales. No hay cambios de appsettings, secrets ni configuración de conexión en el diff. Es una revisión de los cambios pendientes, no una certificación de todo el historial del repositorio.
+
+**El árbol no contiene exclusivamente cambios de Reportes.** Conserva trabajos previos autorizados: integración de CxC operativas (procedimientos de consulta/reparación), limpieza de using de CuentasPorPagarController, inicialización de Comprador/PostDeploy, revalidación multirrol, pruebas de Seguridad y SEGURIDAD-SES008.md. No se eliminaron, revirtieron ni prepararon para commit esos cambios.
+
+La funcionalidad Reportes está validada para su integración, pero no se recomienda incluir automáticamente los 61 archivos en un commit rotulado sólo como selector CxP. Hay archivos compartidos que combinan modificaciones de distintas tareas (ReportesController, ReportesFlujo, ReportesDA, proyectos Abstracciones, servicios y suites). Al preparar el commit debe revisarse el alcance y conservar las dependencias: el selector utiliza FechasReporte y sus enlaces de proyecto; no basta seleccionar únicamente los tres archivos Web si esa dependencia todavía no está versionada. La separación de cambios se debe revisar por archivo/bloque, sin descartar los trabajos anteriores.
+
+### Sincronización de base de datos
+
+El selector CxP, la validación de fechas y sus exportaciones no requieren nuevos objetos SQL ni cambios de datos. No se generó un nuevo script por esta revisión.
+
+El árbol conserva **14 archivos SQL modificados previamente**, que no deben confundirse con nuevas necesidades del selector:
+
+- Cuatro procedimientos: ObtenerCuentasPorCobrar, ObtenerReporteCuentasPorCobrar, SincronizarCuentasPorCobrar y ObtenerReporteAdHoc.
+- Nueve vistas VW_AdHoc: Asientos, Compras, CuentasPorCobrar, CuentasPorPagar, DetalleFacturas, Facturas, Inventario, MovimientosInventario y Ventas.
+- Script.PostDeployment.sql: inicialización del rol Comprador.
+
+Consulte INTEGRACION-MAIN-SES008.md y los scripts preparados de IntegracionMain/SES008. Sin consultar las definiciones instaladas no es posible confirmar si esas diferencias anteriores ya están sincronizadas; no se recomienda ejecutarlas nuevamente por asumir que siguen pendientes. El éxito de la prueba manual CxP no demuestra la instalación de todos los objetos de CxC/Ad-Hoc/Comprador.
+
+No se modificaron bases, no se publicaron cambios, no hubo escrituras, commit, push ni merge. El cierre funcional de CxP es satisfactorio; la preparación del commit debe delimitar los trabajos previos que todavía comparten el árbol.
+
+## Cierre de los pendientes posteriores al commit de Reportes
+
+Los cambios operativos de CxC y el cierre de SES-008 se revisaron separadamente para su incorporación por funcionalidad; no son nuevas funciones de Reportes. Suite conjunta final: 6989 comprobaciones aprobadas en 26 suites. Los procedimientos pendientes coinciden con ASEISA_BD mediante lectura de definiciones; Comprador ya existe activo y no requiere reinserción local. El diagnóstico de Azure, los paquetes locales, las limitaciones de configuración/recursos y el procedimiento de migración no ejecutado están en INTEGRACION-MAIN-SES008.md. No se modificaron bases ni se desplegó el sistema.
+
+## CxC PDF vacío y retornos ISO — 2026-12-14
+Se permite PDF válido sin pendientes, compacto de una página y moneda base empresarial sólo cuando está documentada. Fechas de retorno invariables y filtros conservados en CxC/CxP/Balance General/Resultados/Comprobación. MonedaEmpresa se conserva sin reconstruir conexiones. No hay cambios SQL ni nuevos paquetes de Seguridad. Informe y publicación/reversión: deploy/azure/CXC-PDF-FECHAS-ISO.md.
+
+## Cierre de validación
+
+- Suite general: 34 suites, 7586 comprobaciones aprobadas y 0 fallidas.
+- FechasReportes: 75 (incluidas en la suite general); también repetidas con API/Servicio/contratos exactos extraídos del ZIP, con DA simulada y datos con/sin pendientes.
+- Razor: 349 (incluidas en la suite general); también repetidas en Production con Web.dll exacto del ZIP, antiforgery, es-CR y en-US. El primer intento del ejecutor copiado no encontró sus recursos; se parametrizó sólo su raíz y se repitió satisfactoriamente. No fue un fallo del ERP.
+- Procesos API/Web desde ZIP: 25 aprobadas (incluye PDF/Excel anónimo 401 y Auxiliar 403), fixture existente de cartera pagada, Seguridad simulada local y errores 503 inducidos por proxy sólo de pruebas.
+- MonedaEmpresa: 144 aprobadas sobre el nuevo ZIP de API, consultas consecutivas y exportaciones de los reportes afectados; dos guardas se repiten en la suite general. Sin cambios en la huella financiera.
+- PDF vacío con CRC, sin moneda y final desde Web: una página, mensaje, filtros y fecha comprobados mediante lectura del PDF. Excel vacío válido conservando el comportamiento existente (Reporte/Filtros; no se impone una hoja Resumen inexistente cuando no hay filas).
+- Release API/Web sin errores; advertencias previas NU1510/nulabilidad permanecen sin suprimir. Auditorías NuGet de ambas aplicaciones sin dependencias vulnerables informadas; riesgo residual del runtime 10.0.15 aceptado temporalmente, sin afirmar su corrección.
+- No se ejecutó el antiguo integrador que instala/repara esquema o fixtures SQL; se usaron sólo consultas sobre la fixture ya existente. No hay cambios SQL para publicar.
+
+## Cierre manual financiero Azure — registrado 2026-12-14
+El usuario confirmó regresión satisfactoria de Balance de Comprobación, Resultados, General, Mayor, Efectivo, CxC y CxP, con filtros, Excel/PDF, CRC, ausencia de registros y fechas. MonedaEmpresa/503 y PDF de CxC vacío corregidos. Débitos/créditos CRC 299.450; Bancos 107.350; CxC 0; CxP 84.750; ingresos 95.000; utilidad reportada 20.000; activos 117.100; pasivos 97.100; patrimonio 20.000. Evidencia comunicada por el usuario, no ejecución remota de Codex. Informe: deploy/azure/CIERRE-FINANCIERO-AZURE.md. Diagnóstico separado de Costo de Ventas: CONTABILIDAD-COSTO-VENTAS-DIAGNOSTICO.md; no implementado ni corregido contablemente. Paquetes persistentes: C:\Users\jacru\ASEISA-Respaldos\2026-12-14-Cierre-Financiero. Runtime 10.0.15 conserva deuda temporal. Sin nuevos despliegues, escrituras SQL ni commits.
+
+Comprobación local de cierre: 34 suites y 7586 comprobaciones aprobadas, sin escrituras SQL. Estado Git/inventario y propuesta por responsabilidad: deploy/azure/CIERRE-FINANCIERO-GIT.md. Se verificaron seis copias persistentes con SHA256, sin ZIP en el repositorio. Sin commit/push.
+
+## REP-005 — cierre manual de permisos Auxiliar en Azure (2026-12-14)
+
+Resultados confirmados por el usuario con una sesión que posee únicamente el rol Auxiliar:
+
+| Comprobación manual en Web | Resultado |
+|---|---|
+| Acceso y consulta de Existencias | Permitidos; resultados consistentes con Inventario |
+| Botones de exportación Excel y PDF | Ocultos |
+| GET /Reportes/Existencias?handler=Exportar&formato=Excel | HTTP 403 |
+| GET /Reportes/Existencias?handler=Exportar&formato=Pdf | HTTP 403 |
+| Página de acceso denegado | Visualización correcta |
+
+Las solicitudes GET se realizaron desde la sesión actual del navegador y no requieren token antifalsificación. Queda completada la comprobación manual pendiente de ambas exportaciones en Web. No se probaron directamente los endpoints de API en Azure; su cobertura automatizada y la matriz SES-008 permanecen como evidencia separada, no como prueba manual remota. Fuente: resultados informados por el usuario; Codex no accedió a Azure. Sólo actualización documental, sin cambios funcionales, SQL, despliegues, commits ni push.
+
+## Ad-Hoc — estabilización local autorizada (2026-12-15)
+
+Interfaz conserva módulo/columnas y distingue cinco estados; elimina Excel duplicado y resultados obsoletos. Presentación compartida y exportador Ad-Hoc exclusivo preservan columnas, IdentificacionCliente, tipos Excel, empresa y vacíos. PDF divide columnas en bloques legibles. Validaciones de duplicados/alias/módulo y códigos funcionales seguros; SES008 intacta. No cambian helpers genéricos ni cálculos financieros. Moneda sólo documentada de la propia fuente seleccionada; sin conversión horaria.
+
+Informe y archivos: ADHOC-ESTABILIZACION.md. Relaciones Facturas/Detalle/Ventas, claves, cardinalidades y semántica contable quedan propuestas, sin implementar SQL. Las exportaciones reconsultan; no se garantiza instantánea ni subconjunto TOP estable. scripts/Diagnostico-AdHoc-Relaciones.sql es sólo lectura y no se ejecutó. Sin bases modificadas, Azure, paquetes, commit o push. Se preservan las pruebas manuales de REP005 documentadas previamente.
+
+Validación final Ad-Hoc: 37 suites/7776 comprobaciones aprobadas, cero fallidas; API/Web Release sin errores. 99 específicas, 10 JS y 402 Razor incluidas en ese total. No hubo pruebas contra Azure ni autenticación SQL real; relaciones nuevas e instantánea exacta pendientes de decisión. Evidencias, advertencias previas y guía manual en ADHOC-ESTABILIZACION.md. No hay cambios SQL de publicación ni paquetes definitivos.
+
+## Ad-Hoc — relaciones e instantáneas (fase 2 local, 2026-12-15)
+
+Sustituye los pendientes de relaciones, TOP e instantánea descritos en la fase anterior: implementados los pares Facturas–Detalle por id_factura (fila física) y Facturas–Ventas por id_venta (factura base), con aislamiento por empresa y sin DISTINCT. Las nueve vistas tienen orden físico verificable antes del límite; sonda de una fila adicional determina truncamiento sin falsos positivos. Claves técnicas ocultas del diccionario/semilla y no seleccionables. Medidas de encabezado repetidas se etiquetan no sumables por línea.
+
+API conserva instantáneas privadas de cinco minutos, hasta 2 MiB por consulta/8 MiB globales/cuatro por usuario-empresa y dos exportaciones simultáneas. ID opaco ligado a contexto y selección; caducidad/reinicio pide regenerar, sin reconsulta silenciosa. Web/Excel/PDF usan los mismos registros capturados, incluido vacío. Semántica histórica de vendedor y reconocimiento contable sigue sin modificar.
+
+Actualización y reversión: scripts/AdHoc-ActualizarRelaciones.sql y scripts/AdHoc-RevertirRelaciones.sql; aprobación desactivada y guardas Azure, no ejecutados remotamente. Definiciones de proyecto y semilla de instalaciones nuevas sincronizadas. No hay cambios de tablas ni registros comerciales. Detalle, advertencias de compatibilidad, pruebas y mantenimiento en ADHOC-ESTABILIZACION.md. No hay paquetes definitivos, despliegue, commit ni push.
+
+Cierre fase 2: **37 suites/7797 comprobaciones aprobadas**, más **26 SQL reales sintéticas y 7 de actualización/reversión**. Release API/Web, Sql160 y Azure SQL correctos; 24 bloques ScriptDom sin errores. Autenticación SQL real sigue pendiente (LocalDB integrada no la acredita). Instancia sintética nueva detenida y conservada. No hubo Azure, bases reales, paquetes definitivos, commit ni push. Actualización SQL y API/Web deben coordinarse en mantenimiento después de autorización; exportar requiere ConsultaId, no hay fallback silencioso a reconsulta. Evidencias y reversión en ADHOC-ESTABILIZACION.md.
+
+### Preparación consolidada del 15/12/2026
+
+Entrega local y guía: `deploy/azure/REPORTES-CONSOLIDADO.md`. API/Web Release en `C:\Users\jacru\ASEISA-Respaldos\2026-12-15-Reportes-Consolidado-112940`; hashes SHA256 en SHA256.json. Seguridad compilada pero no empaquetada. Regresión repetida: 37 suites/7797 comprobaciones, cero fallos; pruebas adicionales sobre ensamblados de los ZIP: AdHoc 117 y Razor Production 403. Migración/reversión repetida en LocalDB sintética: 7/7; integración SQL previa sin cambios funcionales: 26/26. Modelos Sql160 y AzureV12 compilados; cuatro scripts completos validados con ScriptDom. No se probó autenticación SQL real ni se accedió a Azure.
+
+Se agregaron consultas exclusivamente de lectura `AdHoc-RespaldarDefiniciones.sql` y `AdHoc-VerificarActualizacion.sql`. La guía exige respaldo de once definiciones instaladas y contraste antes de usar la reversión del repositorio. No ejecutar inicializadores ni publicar DACPAC completo. Inventario perpetuo permanece sólo como documentación. Las correcciones financieras y de inhabilitación se conservaron.
+
+Advertencia pendiente: Seguridad resuelve Microsoft.AspNetCore.Mvc.Core 2.3.12 (NU1903, GHSA-c35g-x539-955v/CVE-2026-133298); el mismo aviso afecta ASP.NET Core 10.0.15. No se cambió la dependencia ni el mínimo temporal autorizado. Requiere revisión/aceptación explícita antes del despliegue; no se declara ausencia de vulnerabilidades. No hubo publicación, cambios remotos, commit ni push.
+
+
+## Cierre manual confirmado en Azure — 15/12/2026
+
+Estado actual: despliegue consolidado completado por el usuario. Las secciones de implementación local y preparación siguientes se conservan como historial; las referencias antiguas a «sin despliegue» o a propuestas de relaciones/instantáneas no describen este cierre.
+
+El usuario confirmó actualización de nueve vistas y dos procedimientos, publicación de los paquetes API y Web y resultado satisfactorio de las once pruebas principales PA-01 a PA-11. Confirmó relaciones Facturas–Detalle y Facturas–Ventas, rechazo controlado de combinaciones no autorizadas, columnas/registros de Excel y PDF, conservación de configuración, cambio de módulo, limpieza y caducidad de la instantánea. Los reportes financieros/comerciales conservaron sus resultados esperados. Los logs descargados de API/Web fueron revisados por el usuario sin coincidencias con los patrones SQL, HTTP y errores inesperados buscados. Esa búsqueda no demuestra ausencia absoluta de errores ni constituye inspección remota realizada por Codex.
+
+Evidencia automatizada independiente: 37 suites y 7797 comprobaciones satisfactorias en la preparación local; no confundirlas con las once pruebas manuales ni sumar nuevamente las 117 AdHoc/403 Razor incluidas. Los logs originales y las pruebas sobre ZIP se conservan fuera de Git en las rutas de preparación documentadas. El resumen de la última repetición previa al commit se registra en el cierre de validación local.
+
+Pendientes expresos: inventario perpetuo (sin iniciar ninguna etapa); reconocimiento y clasificación de Costo de Ventas (sin alterar el tratamiento validado); dependencias/runtime vulnerables pospuestos temporalmente; diferencias de zona horaria (sin conversión histórica implementada); comprobaciones manuales complementarias de aislamiento entre empresas/usuarios e inmutabilidad del snapshot en Azure. No se acredita prueba manual específica de cada exportación financiera, de cada origen individual ni de cada celda de exportación cuando no exista registro detallado de ese recorrido. Las validaciones de rondas anteriores conservan su fecha y alcance, sin extenderlas a este despliegue.
+
+## Regresión tras el lote visual Web A-01 a A-06 — 15/12/2026
+
+El usuario confirmó regresión manual general satisfactoria de Reportes después de publicar únicamente aseisa-web (21:43:10 UTC / 15:43:10 Costa Rica). Libro Mayor presenta BAN-1 50 000,00 y BAN-2 57 350,00, saldo final 107 350,00 CRC, con formato es-CR y sin cambiar importes. No se modificaron API, Seguridad, BD, consultas ni exportaciones por este lote. No se acredita una nueva prueba individual de todas las exportaciones/roles: los alcances manuales previos conservan su registro original.
+
+Suite local de estas mismas fuentes: 37 suites/8075 comprobaciones, incluyendo 669 Razor y 22 de modales JavaScript; 152 comprobaciones de navegador adicionales. Las búsquedas de patrones de error en logs descargados no dieron coincidencias; los registros recientes correspondían al despliegue, por lo que no prueban ausencia completa de errores de ejecución. Paquete publicado, SHA256, rollback y pendientes manuales/técnicos en [WEB-VISUALES-A01-A06.md](deploy/azure/WEB-VISUALES-A01-A06.md). Se conservan los pendientes de Ad-Hoc y seguridad, y se posponen inventario perpetuo/Costo de Ventas sin implementar cambios.

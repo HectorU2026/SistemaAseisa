@@ -87,7 +87,7 @@ internal static class PruebasVentasVendedor
    transicion.SinExistencias=false;
    Caso((await cliente.PutAsync(aceptar,null)).IsSuccessStatusCode&&transicion.Aceptaciones==aceptacionesAntes+1,"actor "+rol+" acepta operación de otro responsable (6 frente a actor 17)");
    transicion.Empresa=99;aceptacionesAntes=transicion.Aceptaciones;
-   Caso((await cliente.PutAsync(aceptar,null)).StatusCode==HttpStatusCode.Forbidden&&transicion.Aceptaciones==aceptacionesAntes,"aceptación mantiene aislamiento para "+rol);transicion.Empresa=23;
+   Caso((await cliente.PutAsync(aceptar,null)).StatusCode==HttpStatusCode.NotFound&&transicion.Aceptaciones==aceptacionesAntes,"aceptación mantiene aislamiento para "+rol);transicion.Empresa=23;
   }
   cliente.DefaultRequestHeaders.Remove("X-Rol");cliente.DefaultRequestHeaders.Add("X-Rol","Cliente");
   Caso((await cliente.PutAsync(aceptar,null)).StatusCode==HttpStatusCode.Forbidden,"Cliente no puede aceptar cotizaciones");

@@ -1,4 +1,4 @@
-﻿using Abstracciones.Modelos;
+using Abstracciones.Modelos;
 using System.Globalization;
 
 namespace Servicio;
@@ -9,6 +9,7 @@ public static class ExportadorLibroMayor
 
     public static byte[] Pdf(LibroMayorResponse datos, LibroMayorRequest request, string empresa = "ASEISA")
     {
+        string FormatearMoneda(decimal valor)=>valor.ComoMoneda(datos.Moneda);
         var cta = datos.Cuenta;
 
         var filtros = new Dictionary<string, string>
@@ -82,7 +83,4 @@ public static class ExportadorLibroMayor
             $"Movimientos de la cuenta {cta.CodigoCuenta} · {cta.NombreCuenta}"
         );
     }
-
-    private static string FormatearMoneda(decimal valor) =>
-        $"₡{valor.ToString("N2", CulturaCr)}";
 }

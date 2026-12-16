@@ -20,7 +20,7 @@ BEGIN
 
     BEGIN TRY
         BEGIN TRANSACTION;
-        EXEC dbo.ValidarActorContable @empresa=@id_empresa,@actor=@id_usuario;
+        EXEC dbo.ValidarActorContable @empresa=@id_empresa,@actor=@id_usuario,@administrar=1;
         IF @clave_operacion IS NOT NULL BEGIN
         DECLARE @lock_cobro INT,@recurso_cobro NVARCHAR(255)=CONCAT('COBRO-',CONVERT(VARCHAR(36),@clave_operacion));
         EXEC @lock_cobro=sys.sp_getapplock @Resource=@recurso_cobro,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=8000;

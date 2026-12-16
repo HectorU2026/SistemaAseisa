@@ -196,7 +196,8 @@ namespace DA
                     pagina = filtro.Pagina,
                     tamano_pagina = filtro.TamanoPagina,
                     busqueda = filtro.Busqueda,
-                    id_estado_cotizacion = filtro.IdEstado
+                    id_estado_cotizacion = filtro.IdEstado,
+                    solo_ordenes_facturables = filtro.SoloOrdenesFacturables
                 }, commandType: System.Data.CommandType.StoredProcedure);
 
             var total = await resultado.ReadFirstOrDefaultAsync<int>();

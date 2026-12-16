@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+ <PropertyGroup>
+  <TargetDatabaseName>ASEISA_BD</TargetDatabaseName>
+  <TargetConnectionString>Data Source=tcp:aseisa-sql-server.database.windows.net,1433;Initial Catalog=ASEISA_BD;Encrypt=True;TrustServerCertificate=False;</TargetConnectionString>
+  <BlockOnPossibleDataLoss>True</BlockOnPossibleDataLoss>
+  <DropObjectsNotInSource>False</DropObjectsNotInSource>
+  <VerifyDeployment>True</VerifyDeployment>
+  <IgnorePostDeployScript>True</IgnorePostDeployScript>
+  <AllowIncompatiblePlatform>False</AllowIncompatiblePlatform>
+ </PropertyGroup>
+</Project>

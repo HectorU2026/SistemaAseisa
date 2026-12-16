@@ -1,4 +1,4 @@
-﻿using Abstracciones.Interfaces.DA;
+using Abstracciones.Interfaces.DA;
 using Abstracciones.Modelos;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -22,50 +22,64 @@ namespace DA
         }
 
 
+        // ConnectionString puede ocultar credenciales tras abrirse; no reconstruir la conexión.
+        private Task<string> MonedaEmpresa(int empresa) => _sqlConnection.QuerySingleAsync<string>("SELECT moneda_base FROM dbo.EMPRESA WHERE id_empresa=@empresa", new { empresa });
+        private static DynamicParameters ParametrosFecha(object valores, params (string Nombre, DateTime? Valor)[] fechas)
+        {
+            var parametros = new DynamicParameters(valores);
+            foreach (var fecha in fechas)
+                parametros.Add(fecha.Nombre, fecha.Valor?.Date, DbType.Date);
+            return parametros;
+        }
+
         public async Task<FlujoEfectivoResponse> ObtenerFlujoEfectivo(int idEmpresa, FlujoEfectivoRequest request)
         {
-            using var multi = await _sqlConnection.QueryMultipleAsync(
+            FlujoEfectivoResponse response;
+            using (var multi = await _sqlConnection.QueryMultipleAsync(
                 "ObtenerFlujoEfectivo",
-                new
+                ParametrosFecha(new
                 {
                     id_empresa = idEmpresa,
                     fecha_inicio = request.FechaInicio,
                     fecha_fin = request.FechaFin,
                     incluir_pendientes = request.IncluirPendientes
-                },
-                commandType: CommandType.StoredProcedure);
-
-            return new FlujoEfectivoResponse
+                }, ("fecha_inicio", request.FechaInicio), ("fecha_fin", request.FechaFin)),
+                    commandType: CommandType.StoredProcedure))
             {
-                Categorias = (await multi.ReadAsync<FlujoEfectivoCategoria>()).ToList(),
-                Resumen = await multi.ReadSingleAsync<FlujoEfectivoResumen>(),
-                Conciliacion = (await multi.ReadAsync<FlujoEfectivoConciliacion>()).ToList()
-            };
+
+                response = new FlujoEfectivoResponse
+                {
+                    Categorias = (await multi.ReadAsync<FlujoEfectivoCategoria>()).ToList(),
+                    Resumen = await multi.ReadSingleAsync<FlujoEfectivoResumen>(),
+                    Conciliacion = (await multi.ReadAsync<FlujoEfectivoConciliacion>()).ToList()
+                };
+            }
+            response.Moneda = await MonedaEmpresa(idEmpresa);
+            return response;
         }
         public async Task<BalanceGeneralResponse> ObtenerBalanceGeneral(int idEmpresa, BalanceGeneralFiltro filtro)
         {
-            using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
-
-            var datosFiltro = new
+            var datosFiltro = ParametrosFecha(new
             {
                 id_empresa = idEmpresa,
                 fecha_corte_1 = filtro.FechaCorte1,
                 fecha_corte_2 = filtro.FechaCorte2,
                 incluir_sin_mov = filtro.IncluirSinMovimiento
-            };
+            }, ("fecha_corte_1", filtro.FechaCorte1), ("fecha_corte_2", filtro.FechaCorte2));
 
-            var detalle = await conexion.QueryAsync<BalanceGeneralDetalle>(
+            var detalle = await _sqlConnection.QueryAsync<BalanceGeneralDetalle>(
                 "ObtenerBalanceGeneralDetalle",
                 datosFiltro,
                 commandType: CommandType.StoredProcedure);
 
-            var totales = await conexion.QueryAsync<BalanceGeneralTotal>(
+            var totales = await _sqlConnection.QueryAsync<BalanceGeneralTotal>(
                 "ObtenerBalanceGeneralTotales",
                 datosFiltro,
                 commandType: CommandType.StoredProcedure);
 
             return new BalanceGeneralResponse
             {
+                Moneda = await MonedaEmpresa(idEmpresa),
                 Detalle = detalle.ToList(),
                 Totales = totales.ToList()
             };
@@ -75,22 +89,27 @@ namespace DA
         {
             var sql = "ObtenerLibroMayor";
 
-            using var multi = await _sqlConnection.QueryMultipleAsync(
+            LibroMayorResponse response;
+            using (var multi = await _sqlConnection.QueryMultipleAsync(
                 sql,
-                new
+                ParametrosFecha(new
                 {
                     id_empresa = idEmpresa,
                     id_cuenta_contable = request.IdCuentaContable,
                     fecha_inicio = request.FechaInicio,
                     fecha_fin = request.FechaFin
-                },
-                commandType: CommandType.StoredProcedure);
-
-            return new LibroMayorResponse
+                }, ("fecha_inicio", request.FechaInicio), ("fecha_fin", request.FechaFin)),
+                    commandType: CommandType.StoredProcedure))
             {
-                Cuenta = await multi.ReadSingleAsync<LibroMayorEncabezado>(),
-                Movimientos = (await multi.ReadAsync<LibroMayorMovimiento>()).ToList()
-            };
+
+                response = new LibroMayorResponse
+                {
+                    Cuenta = await multi.ReadSingleAsync<LibroMayorEncabezado>(),
+                    Movimientos = (await multi.ReadAsync<LibroMayorMovimiento>()).ToList()
+                };
+            }
+            response.Moneda = await MonedaEmpresa(idEmpresa);
+            return response;
         }
 
 
@@ -98,18 +117,20 @@ namespace DA
         {
             var sql = "ObtenerReporteCuentasPorPagar";
 
-            var parametros = new
+            var parametros = ParametrosFecha(new
             {
                 id_empresa = idEmpresa,
                 id_proveedor = request.IdProveedor,
                 solo_vencidas = request.SoloVencidas,
                 fecha_corte = request.FechaCorte ?? DateTime.Today
-            };
+            }, ("fecha_corte", request.FechaCorte ?? DateTime.Today));
 
             var listaPlana = (await _sqlConnection.QueryAsync<ReporteCuentaPorPagarDetalle>(
                 sql,
                 parametros, commandType: CommandType.StoredProcedure)).ToList();
 
+            var monedaBase = await MonedaEmpresa(idEmpresa);
+            if (listaPlana.Any(x => string.IsNullOrWhiteSpace(x.Moneda) || x.Moneda != monedaBase)) throw new System.ComponentModel.DataAnnotations.ValidationException("No es posible consolidar Cuentas por Pagar: existen facturas sin moneda documentada o distintas de la base. Solicite revisión contable.");
             var proveedoresAgrupados = listaPlana
                 .GroupBy(x => new { x.IdProveedor, x.Proveedor })
                 .Select(g => new ReporteCuentaPorPagarProveedor
@@ -125,10 +146,11 @@ namespace DA
 
             var response = new ReporteCuentaPorPagarResponse
             {
+                Moneda = monedaBase,
                 Proveedores = proveedoresAgrupados,
                 Resumen = new ReporteCuentaPorPagarResumen
                 {
-                    FechaCorte = parametros.fecha_corte,
+                    FechaCorte = parametros.Get<DateTime>("fecha_corte"),
                     CantidadFacturas = listaPlana.Count,
                     TotalPorPagar = listaPlana.Sum(x => x.SaldoPendiente),
                     TotalVencido = listaPlana.Where(x => x.EstadoVencimiento == "Vencida").Sum(x => x.SaldoPendiente),
@@ -173,6 +195,8 @@ namespace DA
                 throw new Exception($"Error al ejecutar el SP {nombreSP}: {ex.Message}", ex);
             }
         }
+
+        public Task<string> EmpresaAdHoc(int empresa) => _sqlConnection.QuerySingleAsync<string>("SELECT razon_social FROM dbo.EMPRESA WHERE id_empresa=@empresa", new { empresa });
 
         public async Task<List<DiccionarioVista>> ObtenerDiccionarioAsync()
         {
@@ -223,7 +247,7 @@ namespace DA
 
             var parametros = new
             {
-                columnas = columnasJson, 
+                columnas = columnasJson,
                 id_empresa = idEmpresa,
                 limite = request.Limite
             };
@@ -239,14 +263,14 @@ namespace DA
                 var diccionario = (IDictionary<string, object>)fila;
                 lista.Add(new Dictionary<string, object>(diccionario));
             }
+            request.Truncado=lista.Count>request.Limite;
+            if(request.Truncado)lista.RemoveRange(request.Limite,lista.Count-request.Limite);
             return lista;
         }
 
         public async Task<EstadoResultadosResponse> ObtenerEstadoResultados(int idEmpresa, EstadoResultadosFiltro filtro)
         {
-            using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
-
-            var parametros = new
+            var parametros = ParametrosFecha(new
             {
                 id_empresa = idEmpresa,
                 fecha_inicio_1 = filtro.FechaInicio1.Date,
@@ -254,28 +278,30 @@ namespace DA
                 fecha_inicio_2 = filtro.FechaInicio2?.Date,
                 fecha_fin_2 = filtro.FechaFin2?.Date,
                 incluir_sin_mov = filtro.IncluirSinMovimiento
-            };
+            }, ("fecha_inicio_1", filtro.FechaInicio1.Date), ("fecha_fin_1", filtro.FechaFin1.Date), ("fecha_inicio_2", filtro.FechaInicio2?.Date), ("fecha_fin_2", filtro.FechaFin2?.Date));
 
-            using var multi = await conexion.QueryMultipleAsync(
+            EstadoResultadosResponse response;
+            using (var multi = await _sqlConnection.QueryMultipleAsync(
                 "dbo.ObtenerEstadoResultados",
                 parametros,
-                commandType: CommandType.StoredProcedure);
-
-            var detalle = (await multi.ReadAsync<EstadoResultadosDetalle>()).ToList();
-            var resumen = await multi.ReadSingleOrDefaultAsync<EstadoResultadosResumen>() ?? new EstadoResultadosResumen();
-
-            return new EstadoResultadosResponse
+                commandType: CommandType.StoredProcedure))
             {
-                Detalle = detalle,
-                Resumen = resumen
-            };
+                var detalle = (await multi.ReadAsync<EstadoResultadosDetalle>()).ToList();
+                var resumen = await multi.ReadSingleOrDefaultAsync<EstadoResultadosResumen>() ?? new EstadoResultadosResumen();
+
+                response = new EstadoResultadosResponse
+                {
+                    Detalle = detalle,
+                    Resumen = resumen
+                };
+            }
+            response.Moneda = await MonedaEmpresa(idEmpresa);
+            return response;
         }
 
         public async Task<BalanceComprobacionResponse> ObtenerBalanceComprobacion(int idEmpresa, BalanceComprobacionFiltro filtro)
         {
-            using var conexion = new SqlConnection(_sqlConnection.ConnectionString);
-
-            var parametros = new
+            var parametros = ParametrosFecha(new
             {
                 id_empresa = idEmpresa,
                 fecha_inicio = filtro.FechaInicio.Date,
@@ -283,21 +309,25 @@ namespace DA
                 codigo_cuenta_inicio = string.IsNullOrWhiteSpace(filtro.CodigoCuentaInicio) ? null : filtro.CodigoCuentaInicio.Trim(),
                 codigo_cuenta_fin = string.IsNullOrWhiteSpace(filtro.CodigoCuentaFin) ? null : filtro.CodigoCuentaFin.Trim(),
                 incluir_sin_mov = filtro.IncluirSinMovimiento
-            };
+            }, ("fecha_inicio", filtro.FechaInicio.Date), ("fecha_fin", filtro.FechaFin.Date));
 
-            using var multi = await conexion.QueryMultipleAsync(
+            BalanceComprobacionResponse response;
+            using (var multi = await _sqlConnection.QueryMultipleAsync(
                 "dbo.ObtenerBalanceComprobacion",
                 parametros,
-                commandType: CommandType.StoredProcedure);
-
-            var detalle = (await multi.ReadAsync<BalanceComprobacionDetalle>()).ToList();
-            var resumen = await multi.ReadSingleOrDefaultAsync<BalanceComprobacionResumen>() ?? new BalanceComprobacionResumen();
-
-            return new BalanceComprobacionResponse
+                commandType: CommandType.StoredProcedure))
             {
-                Detalle = detalle,
-                Resumen = resumen
-            };
+                var detalle = (await multi.ReadAsync<BalanceComprobacionDetalle>()).ToList();
+                var resumen = await multi.ReadSingleOrDefaultAsync<BalanceComprobacionResumen>() ?? new BalanceComprobacionResumen();
+
+                response = new BalanceComprobacionResponse
+                {
+                    Detalle = detalle,
+                    Resumen = resumen
+                };
+            }
+            response.Moneda = await MonedaEmpresa(idEmpresa);
+            return response;
         }
 
 
@@ -305,55 +335,23 @@ namespace DA
         {
             var fechaCorte = (request.FechaCorte ?? DateTime.Today).Date;
 
-            var parametros = new
+            var parametros = ParametrosFecha(new
             {
                 id_empresa = idEmpresa,
                 id_cliente = request.IdCliente,
                 solo_vencidas = request.SoloVencidas,
                 fecha_corte = fechaCorte
-            };
+            }, ("fecha_corte", fechaCorte));
 
             var listaPlana = (await _sqlConnection.QueryAsync<ReporteCuentaPorCobrarDetalle>(
                 "dbo.ObtenerReporteCuentasPorCobrar",
                 parametros,
                 commandType: CommandType.StoredProcedure)).ToList();
 
-            var clientesAgrupados = listaPlana
-                .GroupBy(x => new { x.IdCliente, x.Cliente })
-                .Select(g => new ReporteCuentaPorCobrarCliente
-                {
-                    IdCliente = g.Key.IdCliente,
-                    NombreCliente = g.Key.Cliente,
-                    TotalAdeudado = g.Sum(x => x.SaldoPendiente),
-                    TotalVencido = g.Where(x => x.EstadoVencimiento == "Vencida").Sum(x => x.SaldoPendiente),
-                    TotalVigente = g.Where(x => x.EstadoVencimiento == "Vigente").Sum(x => x.SaldoPendiente),
-                    Facturas = g.ToList()
-                })
-                .OrderBy(x => x.NombreCliente)
-                .ToList();
-
-            var response = new ReporteCuentaPorCobrarResponse
-            {
-                Clientes = clientesAgrupados,
-                Resumen = new ReporteCuentaPorCobrarResumen
-                {
-                    FechaCorte = fechaCorte,
-                    CantidadFacturas = listaPlana.Count,
-                    TotalPorCobrar = listaPlana.Sum(x => x.SaldoPendiente),
-                    TotalVencido = listaPlana.Where(x => x.EstadoVencimiento == "Vencida").Sum(x => x.SaldoPendiente),
-                    TotalVigente = listaPlana.Where(x => x.EstadoVencimiento == "Vigente").Sum(x => x.SaldoPendiente)
-                }
-            };
-
-            if (!listaPlana.Any())
-            {
-                response.Resumen.Mensaje = "La empresa no tiene cuentas por cobrar para los filtros que se seleccionaron.";
-            }
-
-            return response;
+            var resultado = ConsolidacionCuentasPorCobrar.Crear(listaPlana, fechaCorte);
+            if (listaPlana.Count == 0)
+                resultado.Resumen.MonedaBase = await MonedaEmpresa(idEmpresa);
+            return resultado;
         }
     }
 }
-    
-
-

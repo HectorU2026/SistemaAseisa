@@ -74,38 +74,36 @@
 
                 </nav>
 
-                <div class="erp-sidebar-caption">
-                    GESTIÓN EMPRESARIAL
-                </div>
+                @if(new[]{"comercial","operaciones","finanzas"}.Any(g=>PermisosSistema.Categoria(User,g))){<div class="erp-sidebar-caption">GESTIÓN EMPRESARIAL</div>}
 
                 <nav class="erp-nav">
 
-                    <a asp-page="/Index"
+                    @if(PermisosSistema.Categoria(User,"comercial")){<a asp-page="/Index"
                        asp-fragment="comercial"
                        class="erp-nav-link">
 
                         <i class="bi bi-cart3"></i>
                         <span>Gestión comercial</span>
 
-                    </a>
+                    </a>}
 
-                    <a asp-page="/Index"
+                    @if(PermisosSistema.Categoria(User,"operaciones")){<a asp-page="/Index"
                        asp-fragment="operaciones"
                        class="erp-nav-link">
 
                         <i class="bi bi-box-seam"></i>
                         <span>Operaciones</span>
 
-                    </a>
+                    </a>}
 
-                    <a asp-page="/Index"
+                    @if(PermisosSistema.Categoria(User,"finanzas")){<a asp-page="/Index"
                        asp-fragment="finanzas"
                        class="erp-nav-link">
 
                         <i class="bi bi-bank"></i>
                         <span>Finanzas</span>
 
-                    </a>
+                    </a>}
 
 
 

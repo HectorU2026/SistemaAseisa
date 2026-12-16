@@ -28,6 +28,7 @@ public sealed class ExistenciasModel(ReportesApiService api):PageModel
  }
  public async Task<IActionResult> OnGetExportarAsync(string formato)
  {
+  if(!ASEISA.Autorizacion.PermisosSistema.Tiene(User,"reportes.exportar"))return Forbid();
   if(string.IsNullOrEmpty(Token))return Challenge();
   if(ModelState.IsValid){
    try{var archivo=await api.ExportarExistencias(Filtro,formato,Token,HttpContext.RequestAborted);

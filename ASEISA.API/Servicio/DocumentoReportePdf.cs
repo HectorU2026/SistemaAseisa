@@ -15,10 +15,19 @@ public static class DocumentoReportePdf
    ??throw new InvalidOperationException("No se encontró el recurso gráfico del reporte.");
   using var copia=new MemoryStream();entrada.CopyTo(copia);return copia.ToArray();
  });
- public static byte[] Generar(string titulo,string empresa,IReadOnlyDictionary<string,string> filtros,IEnumerable<IndicadorReportePdf> indicadores,ColumnaReportePdf[] columnas,IEnumerable<string[]> filas,string tituloResultados="Detalle de operaciones",bool expandirIndicadores=false)
- {
+public static byte[] Generar(
+    string titulo,
+    string empresa,
+    IReadOnlyDictionary<string, string> filtros,
+    IEnumerable<IndicadorReportePdf> indicadores,
+    ColumnaReportePdf[] columnas,
+    IEnumerable<string[]> filas,
+    string tituloResultados = "Detalle de operaciones",
+    bool expandirIndicadores = false,
+    bool modoCompacto = false)
+{
   return Document.Create(documento=>documento.Page(pagina=>{
-   pagina.Size(PageSizes.A4.Landscape());pagina.Margin(24);pagina.DefaultTextStyle(x=>x.FontSize(8).FontColor(Oscuro));
+   pagina.Size(PageSizes.A4.Landscape()); pagina.Margin(modoCompacto ? 20 : 24); pagina.DefaultTextStyle(x=>x.FontSize(8).FontColor(Oscuro));
    pagina.Header().Column(col=>{
     col.Item().Row(row=>{
      row.ConstantItem(44).Height(58).Image(Logo.Value).FitArea();
@@ -34,19 +43,20 @@ public static class DocumentoReportePdf
     });
     col.Item().PaddingTop(8).LineHorizontal(3).LineColor(Rojo);
    });
-   pagina.Content().PaddingVertical(12).Column(col=>{
-    col.Spacing(10);
-    foreach(var grupo in indicadores.Chunk(3))col.Item().ShowEntire().Row(row=>{
+    pagina.Content().PaddingVertical(modoCompacto ? 8 : 12).Column(col => {
+        col.Spacing(modoCompacto ? 6 : 10);
+          foreach (var grupo in indicadores.Chunk(3))col.Item().ShowEntire().Row(row=>{
      row.Spacing(10);
-     foreach(var indicador in grupo)row.RelativeItem().Border(1).BorderColor(Borde).Background("#F8FAFC").Padding(10).Column(c=>{
-      c.Item().Text(indicador.Titulo).FontSize(8).FontColor(Gris).SemiBold();
+     foreach(var indicador in grupo)row.RelativeItem().Border(1).BorderColor(Borde).Background("#F8FAFC").Padding(modoCompacto ? 7 : 10).Column(c => {
+         c.Item().Text(indicador.Titulo).FontSize(8).FontColor(Gris).SemiBold();
       c.Item().PaddingVertical(4).Text(indicador.Valor).FontSize(15).Bold().FontColor(Oscuro);
       c.Item().Text(indicador.Detalle).FontSize(8).FontColor(Gris);
      });
      if(!expandirIndicadores)for(var i=grupo.Length;i<3;i++)row.RelativeItem();
     });
-    col.Item().Border(1).BorderColor(Borde).Padding(9).Column(c=>{
-     c.Item().Text("FILTROS APLICADOS").FontSize(8).SemiBold().FontColor(Gris);
+    col.Item().Border(1).BorderColor(Borde)
+    .Padding(modoCompacto ? 6 : 9).Column(c => {
+            c.Item().Text("FILTROS APLICADOS").FontSize(8).SemiBold().FontColor(Gris);
      foreach(var filtro in filtros.Where(x=>x.Key!="Reglas"))c.Item().PaddingTop(3).Text(t=>{t.Span(filtro.Key+": ").SemiBold();t.Span(filtro.Value);});
     });
     if(filtros.TryGetValue("Reglas",out var reglas))col.Item().BorderLeft(3).BorderColor(Rojo).Background("#F1F5F9").Padding(9).Column(c=>{
@@ -56,8 +66,8 @@ public static class DocumentoReportePdf
     col.Item().Table(tabla=>{
      tabla.ColumnsDefinition(c=>{foreach(var columna in columnas)c.RelativeColumn(columna.Ancho);});
      tabla.Header(h=>{foreach(var columna in columnas){
-      var celda=h.Cell().Background(Oscuro).PaddingVertical(8).PaddingHorizontal(5);
-      if(columna.Monetaria)celda=celda.AlignRight();
+      var celda=h.Cell().Background(Oscuro).PaddingVertical(modoCompacto ? 5 : 8).PaddingHorizontal(5);
+             if (columna.Monetaria)celda=celda.AlignRight();
       celda.Text(columna.Titulo).FontColor(Colors.White).FontSize(7.5f).SemiBold();
      }});
      var indice=0;

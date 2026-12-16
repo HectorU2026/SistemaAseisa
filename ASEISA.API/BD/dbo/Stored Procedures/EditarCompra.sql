@@ -14,6 +14,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+ EXEC dbo.ValidarActorCompra @empresa=@id_empresa,@actor=@id_usuario;
     IF @@TRANCOUNT <> 0
         THROW 51200, 'Ejecute este SP sin una transaccion externa.', 1;
     IF @porcentaje_descuento IS NULL OR @porcentaje_descuento NOT BETWEEN 0 AND 100

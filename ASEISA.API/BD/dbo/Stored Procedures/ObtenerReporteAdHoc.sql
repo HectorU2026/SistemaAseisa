@@ -1,4 +1,4 @@
-﻿
+
 CREATE   PROCEDURE dbo.ObtenerReporteAdHoc
     @columnas    NVARCHAR(MAX),
     @id_empresa  INT,
@@ -7,6 +7,9 @@ CREATE   PROCEDURE dbo.ObtenerReporteAdHoc
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF @id_empresa IS NULL OR @id_empresa<=0 THROW 50004,'Contexto empresarial no válido.',1;
+    IF @limite IS NULL OR @limite NOT BETWEEN 1 AND 10000 THROW 50002,'El límite debe estar entre 1 y 10000.',1;
+    IF @col_empresa NOT IN ('IdEmpresa','id_empresa') OR @col_empresa IS NULL THROW 50004,'Columna de aislamiento no válida.',1;
 
     IF @columnas IS NULL OR ISJSON(@columnas) <> 1
         THROW 50002, 'Debe enviar un JSON válido con las columnas seleccionadas.', 1;
@@ -20,6 +23,7 @@ BEGIN
     SELECT CAST([key] AS INT), JSON_VALUE(value, '$.vista'), JSON_VALUE(value, '$.columna')
     FROM OPENJSON(@columnas);
 
+    IF (SELECT COUNT(*) FROM #sel)>64 THROW 50002,'Seleccione como máximo 64 columnas.',1;
     IF NOT EXISTS (SELECT 1 FROM #sel)
         THROW 50002, 'Debe seleccionar al menos una columna.', 1;
 
@@ -31,14 +35,14 @@ BEGIN
     CREATE TABLE #vistas (
         idx INT IDENTITY(1,1), vista VARCHAR(100), esquema SYSNAME, alias VARCHAR(10),
         unida BIT NOT NULL DEFAULT 0, orden_union INT NULL, condicion NVARCHAR(MAX) NULL,
-        tiene_empresa BIT NULL
+        tiene_empresa BIT NULL, columna_empresa SYSNAME NULL
     );
 
     INSERT INTO #vistas (vista, esquema)
     SELECT s.vista, sc.name
     FROM (SELECT vista, MIN(orden) AS o FROM #sel GROUP BY vista) s
     JOIN sys.views   sv ON sv.name = s.vista
-    JOIN sys.schemas sc ON sc.schema_id = sv.schema_id
+    JOIN sys.schemas sc ON sc.schema_id = sv.schema_id AND sc.name='dbo'
     ORDER BY s.o;
 
     IF (SELECT COUNT(DISTINCT vista) FROM #sel) <> (SELECT COUNT(*) FROM #vistas)
@@ -50,11 +54,12 @@ BEGIN
 
     UPDATE #vistas
     SET alias = 'v' + CAST(idx AS VARCHAR(5)),
-        tiene_empresa = CASE WHEN COL_LENGTH(QUOTENAME(esquema) + '.' + QUOTENAME(vista), @col_empresa) IS NOT NULL
-                             THEN 1 ELSE 0 END;
-
-    IF EXISTS (SELECT 1 FROM #vistas WHERE idx = 1 AND tiene_empresa = 0)
-        THROW 50004, 'La vista base no tiene la columna de empresa.', 1;
+        columna_empresa = CASE
+          WHEN COL_LENGTH(QUOTENAME(esquema)+'.'+QUOTENAME(vista),'IdEmpresa') IS NOT NULL THEN 'IdEmpresa'
+          WHEN COL_LENGTH(QUOTENAME(esquema)+'.'+QUOTENAME(vista),'id_empresa') IS NOT NULL THEN 'id_empresa' END;
+    UPDATE #vistas SET tiene_empresa=CASE WHEN columna_empresa IS NOT NULL THEN 1 ELSE 0 END;
+    IF EXISTS(SELECT 1 FROM #vistas WHERE tiene_empresa=0)
+        THROW 50004,'Todas las fuentes deben permitir aislamiento empresarial.',1;
 
     UPDATE #vistas SET unida = 1, orden_union = 0 WHERE idx = 1;
     UPDATE s SET alias_tabla = v.alias FROM #sel s JOIN #vistas v ON v.vista = s.vista;
@@ -68,35 +73,29 @@ BEGIN
     FROM #sel s
     JOIN dbo.DICCIONARIO_DATOS d ON d.vista = s.vista AND d.columna = s.columna;
 
-    DECLARE @n INT = 1, @ni INT, @ji INT, @cond NVARCHAR(MAX);
-
-    WHILE EXISTS (SELECT 1 FROM #vistas WHERE unida = 0)
-    BEGIN
-        SET @ni = NULL; SET @ji = NULL; SET @cond = NULL;
-
-        SELECT TOP (1) @ni = n.idx, @ji = j.idx
-        FROM #vistas n
-        JOIN #vistas j ON j.unida = 1
-        JOIN dbo.DICCIONARIO_DATOS dn ON dn.vista = n.vista AND dn.llave IS NOT NULL
-        JOIN dbo.DICCIONARIO_DATOS dj ON dj.vista = j.vista AND dj.llave = dn.llave
-        WHERE n.unida = 0
-        ORDER BY n.idx, j.idx;
-
-        IF @ni IS NULL
-            THROW 50003, 'Las vistas seleccionadas no tienen una relación definida entre sí.', 1;
-
-        SELECT @cond = STRING_AGG(
-                   CAST(j.alias + '.' + QUOTENAME(dj.columna) + ' = ' + n.alias + '.' + QUOTENAME(dn.columna)
-                        AS NVARCHAR(MAX)), ' AND ')
-        FROM #vistas n
-        JOIN #vistas j ON j.idx = @ji
-        JOIN dbo.DICCIONARIO_DATOS dn ON dn.vista = n.vista AND dn.llave IS NOT NULL
-        JOIN dbo.DICCIONARIO_DATOS dj ON dj.vista = j.vista AND dj.llave = dn.llave
-        WHERE n.idx = @ni;
-
-        UPDATE #vistas SET unida = 1, orden_union = @n, condicion = @cond WHERE idx = @ni;
-        SET @n += 1;
-    END
+    -- Relaciones explícitas: no se infieren de nombres ni de DICCIONARIO_DATOS.llave.
+    DECLARE @cantidad INT=(SELECT COUNT(*) FROM #vistas);
+    IF EXISTS(SELECT 1 FROM #vistas WHERE vista NOT IN
+      ('VW_AdHoc_Asientos','VW_AdHoc_Compras','VW_AdHoc_CuentasPorCobrar','VW_AdHoc_CuentasPorPagar',
+       'VW_AdHoc_DetalleFacturas','VW_AdHoc_Facturas','VW_AdHoc_Inventario','VW_AdHoc_MovimientosInventario','VW_AdHoc_Ventas'))
+      THROW 50001,'Origen no autorizado.',1;
+    IF @cantidad>1 AND (@cantidad<>2 OR NOT EXISTS(SELECT 1 FROM #vistas WHERE vista='VW_AdHoc_Facturas')
+       OR NOT EXISTS(SELECT 1 FROM #vistas WHERE vista IN('VW_AdHoc_DetalleFacturas','VW_AdHoc_Ventas')))
+      THROW 50003,'Esta combinación no tiene una relación autorizada.',1;
+    -- Base canónica: detalle para 1:N; factura para N:1; conserva cada fila física.
+    DECLARE @base VARCHAR(100)=CASE WHEN EXISTS(SELECT 1 FROM #vistas WHERE vista='VW_AdHoc_DetalleFacturas')
+       THEN 'VW_AdHoc_DetalleFacturas' WHEN EXISTS(SELECT 1 FROM #vistas WHERE vista='VW_AdHoc_Facturas')
+       THEN 'VW_AdHoc_Facturas' ELSE (SELECT TOP(1) vista FROM #vistas) END;
+    UPDATE #vistas SET orden_union=CASE WHEN vista=@base THEN 0 ELSE 1 END;
+    DECLARE @aliasbase VARCHAR(10)=(SELECT alias FROM #vistas WHERE vista=@base);
+    UPDATE #vistas SET condicion=@aliasbase+'.'+QUOTENAME(CASE WHEN @base='VW_AdHoc_DetalleFacturas' THEN 'AdHocFacturaId' ELSE 'AdHocVentaId' END)
+      +' = '+alias+'.'+QUOTENAME(CASE WHEN @base='VW_AdHoc_DetalleFacturas' THEN 'AdHocFacturaId' ELSE 'AdHocVentaId' END)
+      WHERE orden_union=1;
+    IF EXISTS(SELECT 1 FROM #sel WHERE columna LIKE 'AdHoc%') THROW 50001,'Columna técnica no seleccionable.',1;
+    IF EXISTS(SELECT vista,columna FROM #sel GROUP BY vista,columna HAVING COUNT(*)>1)
+      THROW 50002,'Columna repetida.',1;
+    IF EXISTS(SELECT alias_col FROM #sel GROUP BY alias_col HAVING COUNT(*)>1)
+      THROW 50002,'Alias de salida repetido.',1;
 
     DECLARE @select NVARCHAR(MAX), @from NVARCHAR(MAX), @joins NVARCHAR(MAX), @sql NVARCHAR(MAX);
 
@@ -112,16 +111,18 @@ BEGIN
                CAST('LEFT JOIN ' + QUOTENAME(esquema) + '.' + QUOTENAME(vista) + ' ' + alias
                     + ' ON ' + condicion
                     + CASE WHEN tiene_empresa = 1
-                           THEN ' AND ' + alias + '.' + QUOTENAME(@col_empresa) + ' = @id_empresa'
+                           THEN ' AND ' + alias + '.' + QUOTENAME(columna_empresa) + ' = @id_empresa'
                            ELSE '' END AS NVARCHAR(MAX)), CHAR(10))
                WITHIN GROUP (ORDER BY orden_union)
     FROM #vistas WHERE orden_union > 0;
 
-    SET @sql = N'SELECT TOP (@limite) ' + @select + CHAR(10)
+    DECLARE @columna_base SYSNAME=(SELECT columna_empresa FROM #vistas WHERE orden_union=0);
+    SET @sql = N'SELECT TOP (@limite_lectura) ' + @select + CHAR(10)
              + N'FROM ' + @from + CHAR(10)
              + ISNULL(@joins, N'') + CHAR(10)
-             + N'WHERE v1.' + QUOTENAME(@col_empresa) + N' = @id_empresa;';
+             + N'WHERE '+@aliasbase+'.' + QUOTENAME(@columna_base) + N' = @id_empresa ORDER BY '+@aliasbase+'.[AdHocId1],'+@aliasbase+'.[AdHocId2];';
 
-    EXEC sp_executesql @sql, N'@limite INT, @id_empresa INT',
-         @limite = @limite, @id_empresa = @id_empresa;
+    DECLARE @limite_lectura INT=@limite+1;
+    EXEC sp_executesql @sql, N'@limite_lectura INT, @id_empresa INT',
+         @limite_lectura = @limite_lectura, @id_empresa = @id_empresa;
 END

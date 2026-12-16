@@ -27,8 +27,9 @@ namespace API.Controllers
             var contexto = await ObtenerContextoUsuario();
             if (contexto == null) return Unauthorized("No se pudo identificar al usuario.");
 
-            var (idEmpresa, _) = contexto.Value;
+            var (idEmpresa, idUsuario) = contexto.Value;
             cuentaBancaria.IdEmpresa = idEmpresa;
+            cuentaBancaria.IdUsuario = idUsuario;
 
             await _bancoFlujo.RegistrarCuentaBancaria(cuentaBancaria);
             return Ok();
@@ -41,7 +42,14 @@ namespace API.Controllers
             if (contexto == null) return Unauthorized("No se pudo identificar al usuario.");
 
             var (idEmpresa, _) = contexto.Value;
-            return await _bancoFlujo.ObtenerCuentasBancarias(idEmpresa);
+            var resultado=await _bancoFlujo.ObtenerCuentasBancarias(idEmpresa);
+            if(!ASEISA.Autorizacion.PermisosSistema.Tiene(User,"bancos.gestionar"))
+            {
+                if(resultado is OkObjectResult ok && ok.Value is IEnumerable<CuentaBancariaResponse> cuentas)
+                    return Ok(cuentas.Select(c=>new{c.IdCuentaBancaria,c.NumeroCuenta,c.TipoCuenta,c.Moneda,c.IdEstado}));
+                if(resultado is OkObjectResult) return StatusCode(503);
+            }
+            return resultado;
         }
 
         [HttpGet("ObtenerTiposCuenta")]
@@ -61,7 +69,7 @@ namespace API.Controllers
         }
 
         [HttpPost("RegistrarPagoCliente")]
-        [Microsoft.AspNetCore.Authorization.Authorize(Roles="Administrador,Contador,Auxiliar")]
+        [Microsoft.AspNetCore.Authorization.Authorize(Roles="Administrador,Contador")]
         public async Task<ActionResult> RegistrarPagoCliente(PagoClienteRequest pago)
         {
             var contexto = await ObtenerContextoUsuario();

@@ -17,11 +17,18 @@ public static class RespuestaErrorApi
     }
     public static async Task Escribir(HttpContext contexto,ErrorSistema error)
     {
-        if(contexto.Response.HasStarted)return;
+        if(contexto.Response.HasStarted || contexto.RequestAborted.IsCancellationRequested)return;
         contexto.Response.StatusCode=error.Estado;contexto.Response.Headers.CacheControl="no-store";
         contexto.Response.Headers["X-Correlation-ID"]=contexto.TraceIdentifier;
         if(error.Estado==401)contexto.Response.Headers.WWWAuthenticate="Bearer";
-        await contexto.Response.WriteAsJsonAsync(Crear(contexto,error),options:(JsonSerializerOptions?)null,contentType:"application/problem+json",cancellationToken:contexto.RequestAborted);
+        try
+        {
+            await contexto.Response.WriteAsJsonAsync(Crear(contexto,error),options:(JsonSerializerOptions?)null,contentType:"application/problem+json",cancellationToken:contexto.RequestAborted);
+        }
+        catch(OperationCanceledException) when(contexto.RequestAborted.IsCancellationRequested)
+        {
+            // El error original ya fue registrado; no escribir otra respuesta al cliente desconectado.
+        }
     }
 }
 public class MiddlewareErroresApi

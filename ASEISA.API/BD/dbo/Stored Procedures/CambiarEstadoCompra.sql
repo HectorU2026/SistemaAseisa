@@ -3,6 +3,7 @@ CREATE PROCEDURE dbo.CambiarEstadoCompra
 AS
 BEGIN
  SET NOCOUNT ON; SET XACT_ABORT ON;
+ EXEC dbo.ValidarActorCompra @empresa=@id_empresa,@actor=@id_usuario;
  IF @@TRANCOUNT<>0 THROW 51200,'Ejecute sin una transacción externa.',1;
  BEGIN TRY
   BEGIN TRANSACTION;

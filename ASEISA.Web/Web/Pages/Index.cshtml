@@ -91,7 +91,7 @@
                     "bi-bank",
                     "Bancos",
                     "Cuentas y movimientos",
-                    "/Banco/Bancos",
+                    User.IsInRole("Auxiliar")&&!User.IsInRole("Administrador")&&!User.IsInRole("Contador")?"/Banco/Movimientos":"/Banco/Bancos",
                     true
                 ),
                 (
@@ -230,7 +230,7 @@
         <!-- GRUPOS DE MÓDULOS -->
         @foreach (var grupo in grupos)
         {
-            if(grupo.Id=="administracion" && !grupo.Modulos.Any(m=>m.Disponible)){continue;}
+            if(!grupo.Modulos.Any(m=>m.Disponible && PermisosSistema.PuedePagina(User,m.Ruta))){continue;}
             <div class="module-group"
                  id="@grupo.Id">
 
@@ -243,7 +243,8 @@
 
                     @foreach (var modulo in grupo.Modulos)
                     {
-                        if(!modulo.Disponible){continue;}
+                        if(!modulo.Disponible || !PermisosSistema.PuedePagina(User,modulo.Ruta)){continue;}
+                        var nombreModulo=modulo.Ruta=="/Ventas/Ventas"&&!PermisosSistema.Tiene(User,"ventas.consultar")?"Órdenes por facturar":modulo.Nombre;
                         bool disponible = modulo.Disponible;
 
                         string? ruta = disponible
@@ -258,7 +259,7 @@
 
                             <div class="module-content">
 
-                                <h4>@modulo.Nombre</h4>
+                                <h4>@nombreModulo</h4>
 
                                 <p>
                                     @modulo.Descripcion

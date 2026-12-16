@@ -82,6 +82,7 @@
     <!-- LISTADO POR CATEGORÍAS -->
     @foreach (var categoria in categorias)
     {
+        if(!categoria.Reportes.Any(r=>PermisosSistema.PuedePagina(User,r.Ruta))){continue;}
         <section id="reportes-@categoria.Id" class="mb-5" aria-labelledby="titulo-reportes-@categoria.Id">
             <h5 id="titulo-reportes-@categoria.Id" class="fw-bold text-secondary mb-3 border-bottom pb-2">
                 <i class="bi @categoria.Icono me-2"></i> @categoria.Titulo
@@ -90,6 +91,7 @@
             <div class="row g-4">
                 @foreach (var rep in categoria.Reportes)
                 {
+                    if(!PermisosSistema.PuedePagina(User,rep.Ruta)){continue;}
                     if(rep.Ruta == "/Reportes/Existencias" && !User.IsInRole("Administrador") && !User.IsInRole("Contador") && !User.IsInRole("Auxiliar")){ continue; }
                     if((rep.Ruta == "/Reportes/AnalisisVentas" || rep.Ruta == "/Reportes/VentasVendedor" || rep.Ruta == "/Reportes/VentasCliente" || rep.Ruta == "/Reportes/AnalisisCompras") && !User.IsInRole("Administrador") && !User.IsInRole("Contador")){ continue; }
                     if (rep.Ruta == "/Reportes/TablasDinamicas" && !User.IsInRole("Administrador") && !User.IsInRole("Contador")) { continue; }

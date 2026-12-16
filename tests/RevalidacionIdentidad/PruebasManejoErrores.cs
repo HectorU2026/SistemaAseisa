@@ -33,11 +33,13 @@ internal static class PruebasManejoErrores
         Caso(ErroresSql.Traducir(51502,"RegistrarPagoFactura").Estado==400,"Pago sin clave válida se rechaza sin error interno");
         Caso(ErroresSql.Traducir(51502,"AsegurarCuentaPorCobrarFactura").Estado==400,"CxC inválida se informa como validación");
         Caso(ErroresSql.Traducir(51506,"AsegurarCuentaPorCobrarFactura").Estado==409,"CxC inconsistente impide confirmar sin ocultar el conflicto");
-        Caso(ErroresSql.Traducir(51508,"AsegurarCuentaPorCobrarFactura").Estado==503,"Catálogo de CxC ausente se distingue de validación");
-        Caso(ErroresSql.Traducir(51508,"RegistrarPagoCliente").Estado==503,"Catálogo de cobros ausente se distingue de error interno");
+        Caso(ErroresSql.Traducir(51508,"AsegurarCuentaPorCobrarFactura").Estado==409&&ErroresSql.Traducir(51508,"AsegurarCuentaPorCobrarFactura").Codigo=="CONTABILIDAD_51508","Catálogo de CxC ausente es precondición funcional específica, no indisponibilidad");
+        Caso(ErroresSql.Traducir(51508,"RegistrarPagoCliente").Estado==409&&ErroresSql.Traducir(51508,"RegistrarPagoCliente").Codigo=="CONTABILIDAD_51508","Catálogo de cobros ausente es precondición funcional específica, no indisponibilidad");
         Caso(ErroresSql.Traducir(51303,"ProtegerRolesUsuario").Codigo=="ULTIMO_ADMINISTRADOR"&&ErroresSql.Traducir(51303,"AgregarDistribucionAnalitica").Estado==400,"Número SQL repetido se traduce según procedimiento");
         Caso(ErroresSql.Traducir(208,"procedimiento-inexistente").Estado==500&&ErroresSql.Traducir(51999,"desconocido").Estado==500,"SQL técnico/desconocido no se convierte en validación 400");
         Caso(ErroresSql.Traducir(-2,null).Estado==504&&ErroresSql.Traducir(53,null).Estado==503&&ErroresSql.Traducir(2627,null).Estado==409,"Timeout, indisponibilidad y duplicidad SQL se distinguen");
+        Caso(ErroresSql.Traducir(51410,"InhabilitarCuentaContable").Codigo=="CUENTA_SUBCUENTAS_ACTIVAS"&&ErroresSql.Traducir(51410,"InhabilitarCuentaContable").Estado==409,"Cuenta raíz con subcuentas explica restricción legítima");
+        Caso(ErroresSql.Traducir(51412,"HabilitarCuentaContable").Codigo=="CUENTA_PRINCIPAL_INACTIVA"&&MensajesErrores.Codigo("CUENTA_PRINCIPAL_INACTIVA",409).Mensaje.Contains("principal"),"Hija bloqueada explica cómo habilitar la principal");
         foreach(var exception in new Exception[]{new InvalidOperationException("System.Exception dbo.USUARIO Password=secreto"),new SqlFake(208,"desconocido"),new HttpRequestException("Bearer ficticio",null,HttpStatusCode.ServiceUnavailable),new TimeoutException("privado")}){
             var c=Contexto();var ejecutada=false;var middleware=new MiddlewareErroresApi(_=>{ejecutada=true;throw exception;},NullLogger.Instance);await middleware.InvokeAsync(c);
             Caso(ejecutada&&!Contenido(c).Contains("dbo.")&&!Contenido(c).Contains("secreto")&&!Contenido(c).Contains("Bearer ficticio")&&c.Response.StatusCode>=500,"Excepción controlada sin información técnica: "+exception.GetType().Name);

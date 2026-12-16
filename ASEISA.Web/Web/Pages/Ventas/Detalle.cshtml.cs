@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace Web.Pages.Ventas
 {
 
-    [Authorize(Roles = "Administrador,Vendedor")]
+    [Authorize(Roles = "Administrador,Vendedor,Contador")]
     public class DetalleModel : PageModel
     {
         private readonly IConfiguracion _configuracion;
